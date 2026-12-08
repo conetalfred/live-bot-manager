@@ -1,28 +1,36 @@
-# LIVE BOT MANAGER — starter
+# LIVE BOT MANAGER — base corregida 0.1.1
 
-Base inicial del proyecto: interfaz web adaptable + API Node.js, preparada para desplegar en Railway.
-
-## Requisitos
-- Node.js 20+
-- PostgreSQL (Railway)
-- npm
+Monorepo con interfaz React/Vite y API Express. Esta versión corrige los comandos de workspace, añade la ruta raíz de la API y muestra en el panel web si la API responde.
 
 ## Estructura
+- `apps/API`: API Express.
 - `apps/web`: interfaz React + Vite.
-- `apps/api`: API Express con endpoint de salud.
-- `prisma/schema.prisma`: modelo inicial de usuarios, planes y suscripciones.
+- `prisma/schema.prisma`: esquema inicial de usuarios, planes y suscripciones.
+
+## Despliegue en Railway
+
+### Servicio API
+1. Conecta el repositorio.
+2. Usa la raíz del repositorio como Root Directory (no establezcas `apps/api`).
+3. Railway utilizará `railway.json`: instala dependencias, compila la web y arranca `@live-bot-manager/api`.
+4. Comprueba `https://TU-API.up.railway.app/health` y `https://TU-API.up.railway.app/`.
+
+### Servicio Web
+1. Crea un segundo servicio desde el mismo repositorio.
+2. Root Directory: `/`.
+3. Build Command: `npm install --include=dev && npm run build --workspace @live-bot-manager/web`.
+4. Start Command: `npm run preview --workspace @live-bot-manager/web -- --host 0.0.0.0 --port $PORT`.
+5. Añade la variable `VITE_API_URL` con la URL pública del servicio API, sin `/` al final.
+6. Añade `WEB_ORIGIN` al servicio API con el dominio público de la web.
+
+> Nota: `VITE_API_URL` se incorpora durante el build. Si la cambias, vuelve a desplegar el servicio Web.
 
 ## Desarrollo local
-1. Copia `.env.example` a `.env` y completa `DATABASE_URL`.
-2. Instala dependencias desde la raíz: `npm install`.
-3. Ejecuta `npm run dev`.
+- Node.js 20+
+- `npm install`
+- `npm run dev`
 
-## Railway
-1. Sube este proyecto a un repositorio privado de GitHub.
-2. En Railway crea un proyecto desde ese repositorio.
-3. Añade un servicio PostgreSQL.
-4. Configura `DATABASE_URL` en el servicio API con la referencia de la base de datos.
-5. Configura `NODE_ENV=production`.
-6. El comando de inicio de la API es `npm run start --workspace apps/api`.
+## Estado real del proyecto
+La API ofrece actualmente `/`, `/health`, `/api/v1` y `/api/v1/status`. La interfaz consulta `/health` y muestra el estado de conexión. El esquema Prisma es inicial: todavía faltan migraciones, autenticación, permisos, aislamiento por usuario, gestión real de dispositivos, suscripciones y pagos. No se deben tratar los módulos visuales como funciones ya implementadas.
 
-Este starter todavía no procesa pagos ni controla dispositivos. Es la base técnica; antes de producción hay que implementar autenticación segura, permisos, aislamiento de datos por usuario, pagos y pruebas.
+El laboratorio Android está destinado a pruebas, QA y supervisión autorizada; la plataforma no incluye herramientas para inflar contadores de espectadores ni fabricar interacciones.
