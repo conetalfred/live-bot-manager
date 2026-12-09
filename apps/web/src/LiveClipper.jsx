@@ -44,7 +44,7 @@ export default function LiveClipper() {
       chunksRef.current = [];
       const recorder = new MediaRecorder(stream, { mimeType: mime });
       recorderRef.current = recorder;
-      recorder.ondataavailable = event => { if (event.data?.size) chunksRef.current.push({ blob: event.data, at: Date.now() }); };
+      recorder.ondataavailable = event => { if (event.data?.size) { const now = Date.now(); chunksRef.current.push({ blob: event.data, at: now }); chunksRef.current = chunksRef.current.filter(item => item.at >= now - 120000); } };
       recorder.onerror = () => { setState('error'); setMessage('La captura se interrumpió. Comprueba los permisos del navegador.'); };
       recorder.onstop = () => { setState('idle'); if (timerRef.current) window.clearInterval(timerRef.current); };
       recorder.start(1000);
