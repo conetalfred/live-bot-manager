@@ -121,7 +121,14 @@ function AdminSection({ section, token }) {
       if (failed >= 0) throw new Error(bodies[failed].message || 'No se pudieron cargar los datos.');
       setData(bodies[0]);
       if (bodies[1]?.subscriptions) setSubscriptions(bodies[1].subscriptions);
-      if (bodies[0].plans) setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, max_live_connections: p.max_live_connections ?? 1, max_stored_events: p.max_stored_events ?? 300, active: p.active }])));
+      if (bodies[0].plans) {
+        const activePaidPlans = bodies[0].plans.filter(p => p.active && Number(p.price_usd) > 0);
+        setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, max_live_connections: p.max_live_connections ?? 1, max_stored_events: p.max_stored_events ?? 300, active: p.active }])));
+        setAssign(current => ({
+          ...current,
+          plan_code: activePaidPlans.some(p => p.code === current.plan_code) ? current.plan_code : (activePaidPlans[0]?.code || '')
+        }));
+      }
     } catch (e) { setError(e.message); }
   }, [section, token]);
   React.useEffect(() => { load(); }, [load]);
@@ -182,9 +189,10 @@ function AdminSection({ section, token }) {
       <div className="panel admin-table-wrap"><h3>Suscripciones y control de acceso</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Usuario</th><th>Plan</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody>{subscriptions.map(s=><tr key={s.id}><td><b>{s.user_name}</b><br/><small>{s.user_email}</small></td><td>{s.plan_name}<br/><small>US$ {Number(s.price_usd).toFixed(2)}</small></td><td><span className={'state-pill '+(s.status==='active'?'is-active':'')}>{s.status}</span></td><td>{s.ends_at?new Date(s.ends_at).toLocaleDateString():'Sin fecha'}</td><td className="subscription-actions">{s.status==='active' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'extend',30)}>+30 días</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'cancel')}>Cancelar</button></> : <button disabled={busy} onClick={()=>updateSubscription(s.id,'activate',30)}>Activar 30 días</button>}</td></tr>)}</tbody></table></div></div>
       <form className="panel assign-form" onSubmit={activateSubscription}><h3>Activar suscripción manualmente</h3><p className="muted">Asigna acceso a un usuario después de verificar su pago.</p>
         <label>Correo del usuario<input type="email" required value={assign.email} onChange={e=>setAssign(a=>({...a,email:e.target.value}))} placeholder="usuario@correo.com"/></label>
-        <label>Plan<select value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.map(p=><option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
+        <label>Plan<select required disabled={!data.plans.some(p=>p.active && Number(p.price_usd)>0)} value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.filter(p=>p.active && Number(p.price_usd)>0).map(p=><option key={p.code} value={p.code}>{p.name} · US$ {Number(p.price_usd).toFixed(2)}</option>)}</select></label>
+        {!data.plans.some(p=>p.active && Number(p.price_usd)>0) && <p className="muted">No hay planes pagados habilitados. Activa y configura un plan antes de asignar una suscripción.</p>}
         <label>Duración en días<input type="number" min="1" max="3660" value={assign.days} onChange={e=>setAssign(a=>({...a,days:Number(e.target.value)}))}/></label>
-        <button className="auth-submit" disabled={busy}>Activar suscripción</button>
+        <button className="auth-submit" disabled={busy || !data.plans.some(p=>p.active && Number(p.price_usd)>0)}>Activar suscripción</button>
       </form>
     </>}
   </div>;
