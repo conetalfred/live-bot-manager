@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import { checkDatabase } from './db.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -48,10 +49,10 @@ app.get('/api/v1', (_req, res) => {
   });
 });
 
-app.get('/api/v1/status', (_req, res) => {
+app.get('/api/v1/status', async (_req, res) => {
   res.status(200).json({
     api: 'online',
-    database: process.env.DATABASE_URL ? 'configured' : 'not_configured',
+    database: await checkDatabase(),
     timestamp: new Date().toISOString()
   });
 });
