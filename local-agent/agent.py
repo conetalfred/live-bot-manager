@@ -28,7 +28,7 @@ class H(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
     def cors(self):
         o=self.headers.get("Origin","")
-        if o in ("http://localhost:5173","http://127.0.0.1:5173") or o.endswith(".up.railway.app"):
+        if o in ("http://localhost:5173","http://127.0.0.1:5173","https://live-bot-managerweb-production.up.railway.app"):
             self.send_header("Access-Control-Allow-Origin",o); self.send_header("Vary","Origin")
             self.send_header("Access-Control-Allow-Methods","GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers","Content-Type")
