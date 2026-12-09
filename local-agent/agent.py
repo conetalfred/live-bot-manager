@@ -35,6 +35,10 @@ def emulator_exe(root):
                     "emulator.exe" if os.name == "nt" else "emulator")
 
 
+def tool_command(path):
+    return ["cmd.exe", "/c", str(path)] if os.name == "nt" else [str(path)]
+
+
 def avds(exe):
     if not exe:
         return []
@@ -62,7 +66,7 @@ def device_profiles(root):
     if not manager:
         return []
     try:
-        out = subprocess.run([str(manager), "list", "device", "-c"], capture_output=True, text=True, timeout=20)
+        out = subprocess.run(tool_command(manager) + ["list", "device", "-c"], capture_output=True, text=True, timeout=20)
         values = []
         for line in (out.stdout + "\n" + out.stderr).splitlines():
             item = line.strip()
@@ -156,7 +160,7 @@ class H(BaseHTTPRequestHandler):
                 name = "LBM_Slot_" + str(slot)
                 if name in avds(exe):
                     return self.out(409, {"error": "Este espacio ya tiene un AVD. Selecciónalo para iniciarlo."})
-                command = [str(manager), "create", "avd", "-n", name, "-k", image, "-d", device, "--force"]
+                command = tool_command(manager) + ["create", "avd", "-n", name, "-k", image, "-d", device, "--force"]
                 result = subprocess.run(command, input="no\n", capture_output=True, text=True, timeout=180)
                 if result.returncode != 0 or name not in avds(exe):
                     detail = (result.stderr or result.stdout or "No se pudo crear el AVD.")[-500:]
