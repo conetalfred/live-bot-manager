@@ -66,19 +66,21 @@ export async function initializeDatabase() {
   const adminName = process.env.ADMIN_NAME?.trim() || 'Superadministrador';
   if (adminEmail && adminPassword) {
     const { hashPassword } = await import('./security.js');
+    const passwordHash = await hashPassword(adminPassword);
     const existing = await pool.query('SELECT id FROM users WHERE email = $1', [adminEmail]);
     if (existing.rowCount === 0) {
       await pool.query(
         'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)',
-        [adminName, adminEmail, await hashPassword(adminPassword), 'superadmin']
+        [adminName, adminEmail, passwordHash, 'superadmin']
       );
       console.log('Initial superadmin account created.');
     } else {
-      // Promote the configured owner account without changing its password.
+      // Synchronize the configured owner account with Railway's admin credentials.
       await pool.query(
-        "UPDATE users SET role = 'superadmin' WHERE email = $1 AND role <> 'superadmin'",
-        [adminEmail]
+        "UPDATE users SET name = $1, password_hash = $2, role = 'superadmin' WHERE email = $3",
+        [adminName, passwordHash, adminEmail]
       );
+      console.log('Configured superadmin account promoted and credentials synchronized.');
     }
   }
   return true;
