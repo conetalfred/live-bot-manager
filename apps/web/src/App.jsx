@@ -185,7 +185,7 @@ function AdminSection({ section, token }) {
         <button className="auth-submit" disabled={busy} onClick={()=>savePlan(plan.code)}>Guardar cambios</button>
       </article>)}</div>
 
-      <div className="panel admin-table-wrap"><h3>Suscripciones y control de acceso</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Usuario</th><th>Plan</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody>{subscriptions.map(s=><tr key={s.id}><td><b>{s.user_name}</b><br/><small>{s.user_email}</small></td><td>{s.plan_name}<br/><small>US$ {Number(s.price_usd).toFixed(2)}</small></td><td><span className={'state-pill '+(s.status==='active'?'is-active':'')}>{s.status}</span></td><td>{s.ends_at?new Date(s.ends_at).toLocaleDateString():'Sin fecha'}</td><td className="subscription-actions">{s.status==='active' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'extend',30)}>+30 días</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'cancel')}>Cancelar</button></> : <button disabled={busy} onClick={()=>updateSubscription(s.id,'activate',30)}>Activar 30 días</button>}</td></tr>)}</tbody></table></div></div>
+      <div className="panel admin-table-wrap"><h3>Solicitudes y suscripciones</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Usuario</th><th>Plan</th><th>Referencia / nota</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody>{subscriptions.map(s=><tr key={s.id}><td><b>{s.user_name}</b><br/><small>{s.user_email}</small></td><td>{s.plan_name}<br/><small>US$ {Number(s.price_usd).toFixed(2)}</small><br/><small>{s.billing_period==='yearly'?'Anual':'Mensual'}</small></td><td><small>{s.provider_reference || 'Sin referencia'}</small>{s.request_note && <p className="muted">{s.request_note}</p>}{s.reviewed_by_name && <small>Revisó: {s.reviewed_by_name}</small>}</td><td><span className={'state-pill '+(s.status==='active'?'is-active':'')}>{s.status==='pending'?'Pendiente':s.status==='active'?'Activa':s.status==='rejected'?'Rechazada':s.status==='cancelled'?'Cancelada':s.status}</span></td><td>{s.ends_at?new Date(s.ends_at).toLocaleDateString():'Sin fecha'}</td><td className="subscription-actions">{s.status==='pending' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'approve')}>Aprobar</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'reject')}>Rechazar</button></> : s.status==='active' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'extend',30)}>+30 días</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'cancel')}>Cancelar</button></> : ['expired','cancelled'].includes(s.status) ? <button disabled={busy} onClick={()=>updateSubscription(s.id,'activate',30)}>Reactivar 30 días</button> : <span>—</span>}</td></tr>)}</tbody></table></div></div>
       <form className="panel assign-form" onSubmit={activateSubscription}><h3>Activar suscripción manualmente</h3><p className="muted">Asigna acceso a un usuario después de verificar su pago.</p>
         <label>Correo del usuario<input type="email" required value={assign.email} onChange={e=>setAssign(a=>({...a,email:e.target.value}))} placeholder="usuario@correo.com"/></label>
         <label>Plan<select required disabled={!data.plans.some(p=>p.active && Number(p.price_usd)>0)} value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.filter(p=>p.active && Number(p.price_usd)>0).map(p=><option key={p.code} value={p.code}>{p.name} · US$ {Number(p.price_usd).toFixed(2)}</option>)}</select></label>
@@ -202,6 +202,13 @@ function SubscriptionSection({ session, token, onSessionChange }) {
   const [plans, setPlans] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
+  const [requests, setRequests] = React.useState([]);
+  const [requestLoading, setRequestLoading] = React.useState(true);
+  const [requestError, setRequestError] = React.useState('');
+  const [requestMessage, setRequestMessage] = React.useState('');
+  const [requestingPlan, setRequestingPlan] = React.useState('');
+  const [paymentReference, setPaymentReference] = React.useState('');
+  const [requestNote, setRequestNote] = React.useState('');
   React.useEffect(() => {
     let cancelled = false;
     fetch(API + '/api/v1/plans', { headers: { Authorization: 'Bearer ' + token } })
@@ -216,13 +223,56 @@ function SubscriptionSection({ session, token, onSessionChange }) {
     return () => { cancelled = true; };
   }, [token]);
 
+  const loadRequests = React.useCallback(async () => {
+    setRequestError('');
+    try {
+      const response = await fetch(API + '/api/v1/subscriptions/me', { headers: { Authorization: 'Bearer ' + token } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'No se pudo cargar el historial de solicitudes.');
+      setRequests(body.subscriptions || []);
+    } catch (err) {
+      setRequestError(err.message || 'No se pudo cargar el historial.');
+    } finally {
+      setRequestLoading(false);
+    }
+  }, [token]);
+  React.useEffect(() => { loadRequests(); }, [loadRequests]);
+
   const current = session.subscription;
+  const pendingRequest = requests.find(item => item.status === 'pending');
+  async function requestPlan(plan) {
+    setRequestingPlan(plan.code);
+    setRequestError('');
+    setRequestMessage('');
+    try {
+      const response = await fetch(API + '/api/v1/subscriptions/request', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plan_code: plan.code,
+          payment_reference: paymentReference,
+          request_note: requestNote
+        })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'No se pudo enviar la solicitud.');
+      setPaymentReference('');
+      setRequestNote('');
+      setRequestMessage('Solicitud enviada. El administrador revisará la referencia y confirmará tu acceso.');
+      await loadRequests();
+    } catch (err) {
+      setRequestError(err.message || 'No se pudo enviar la solicitud.');
+    } finally {
+      setRequestingPlan('');
+    }
+  }
   async function refreshAccount() {
     try {
       const response = await fetch(API + '/api/v1/auth/me', { headers: { Authorization: 'Bearer ' + token } });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'No se pudo actualizar el estado de la suscripción.');
       onSessionChange(body);
+      await loadRequests();
       setError('');
     } catch (err) {
       setError(err.message || 'No se pudo actualizar el estado de la suscripción.');
@@ -248,8 +298,26 @@ function SubscriptionSection({ session, token, onSessionChange }) {
         <strong>US$ {Number(plan.price_usd).toFixed(2)}</strong>
         <div className="plan-row"><span>Conexiones LIVE</span><b>{plan.max_live_connections}</b></div>
         <div className="plan-row"><span>Historial de eventos</span><b>{Number(plan.max_stored_events).toLocaleString()}</b></div>
+        <button className="auth-submit" disabled={!!requestingPlan || !!pendingRequest || (session.access && session.user?.role !== 'superadmin')} onClick={()=>requestPlan(plan)}>{requestingPlan===plan.code?'Enviando…':pendingRequest?'Solicitud pendiente':session.access && session.user?.role!=='superadmin'?'Plan activo':'Solicitar activación'}</button>
       </article>)}
     </div>}
+    {!!plans.length && <div className="panel assign-form">
+      <h3>Datos de tu pago</h3>
+      <p className="muted">Realiza el pago por el canal indicado por el administrador e incluye aquí la referencia para que puedan identificarlo. Esta pantalla no procesa cobros.</p>
+      <label>Referencia o número de transacción (opcional)<input value={paymentReference} maxLength={160} onChange={e=>setPaymentReference(e.target.value)} placeholder="Ej. número de operación"/></label>
+      <label>Nota adicional (opcional)<textarea rows="3" maxLength={500} value={requestNote} onChange={e=>setRequestNote(e.target.value)} placeholder="Nombre del titular, fecha del pago u otra información útil."/></label>
+      {requestError && <div className="admin-feedback">{requestError}</div>}
+      {requestMessage && <div className="admin-feedback">{requestMessage}</div>}
+      {pendingRequest && <p className="muted">Ya tienes una solicitud pendiente para {pendingRequest.plan_name}. No necesitas enviarla otra vez.</p>}
+      {session.access && session.user?.role!=='superadmin' && <p className="muted">Tu suscripción está activa. Podrás enviar una nueva solicitud cuando termine tu plan actual.</p>}
+    </div>}
+    <div className="panel admin-table-wrap">
+      <h3>Historial de solicitudes</h3>
+      {requestLoading && <p className="muted">Cargando historial…</p>}
+      {requestError && <div className="admin-feedback">{requestError}</div>}
+      {!requestLoading && !requests.length && <p className="muted">Todavía no has enviado solicitudes.</p>}
+      {!!requests.length && <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Plan</th><th>Importe</th><th>Estado</th><th>Fecha</th><th>Referencia</th></tr></thead><tbody>{requests.map(item=><tr key={item.id}><td>{item.plan_name}</td><td>US$ {Number(item.price_usd).toFixed(2)}</td><td><span className={'state-pill '+(item.status==='active'?'is-active':'')}>{item.status==='pending'?'Pendiente':item.status==='active'?'Activa':item.status==='rejected'?'Rechazada':item.status==='cancelled'?'Cancelada':item.status}</span></td><td>{new Date(item.created_at).toLocaleDateString()}</td><td>{item.provider_reference || '—'}</td></tr>)}</tbody></table></div>}
+    </div>
     <div className="panel"><h3>Activación y pagos</h3><p className="muted">El checkout y el cobro automático todavía no están habilitados. Por ahora, el administrador verifica el pago y activa la suscripción manualmente.</p></div>
   </div>;
 }
