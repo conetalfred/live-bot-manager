@@ -11,7 +11,8 @@ Plataforma SaaS multiusuario para administrar herramientas de TikTok LIVE. Monor
 - Protección de módulos mediante suscripción activa y separación de datos por usuario.
 - Gestión de conexiones de TikTok LIVE: crear, listar, iniciar, detener y eliminar conexiones.
 - Recepción y almacenamiento de comentarios, regalos, follows, shares y entradas de espectadores.
-- Historial de hasta 300 eventos por conexión; el panel consulta los últimos 100.
+- Límites de conexiones LIVE e historial de eventos configurables desde el panel de planes.
+- Límites de intentos para registro e inicio de sesión y cabeceras básicas de seguridad.
 - Verificación automatizada de sintaxis API y compilación web en GitHub Actions.
 
 ## Integración TikTok LIVE: limitaciones importantes
@@ -73,7 +74,7 @@ El servicio API y el servicio Web usan la raíz del repositorio. Railway instala
 2. Reconexión controlada y worker persistente para reinicios de Railway.
 3. Configuración de reglas y respuestas automáticas.
 4. Flujo seguro y autorizado para envío de mensajes.
-5. Límites por plan, checkout y webhooks de pago.
+5. Checkout y webhooks de pago; los límites iniciales de conexiones e historial ya se administran desde los planes.
 6. LIVE Clipper y laboratorio Android.
 
 No se deben presentar módulos pendientes como funciones ya disponibles.
