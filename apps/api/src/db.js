@@ -54,6 +54,30 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS subscriptions_user_status_idx ON subscriptions(user_id, status, ends_at);
+    CREATE TABLE IF NOT EXISTS live_connections (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name VARCHAR(80) NOT NULL,
+      tiktok_username VARCHAR(24) NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'stopped' CHECK (status IN ('stopped','connecting','connected','disconnected','error')),
+      room_id VARCHAR(80),
+      last_error TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS live_connections_user_idx ON live_connections(user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS live_events (
+      id BIGSERIAL PRIMARY KEY,
+      connection_id BIGINT NOT NULL REFERENCES live_connections(id) ON DELETE CASCADE,
+      event_type VARCHAR(20) NOT NULL,
+      username VARCHAR(80) NOT NULL,
+      nickname VARCHAR(80) NOT NULL,
+      comment TEXT,
+      gift_name VARCHAR(120),
+      gift_count INTEGER,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS live_events_connection_idx ON live_events(connection_id, created_at DESC);
   `);
   await pool.query(`
     INSERT INTO plans (code, name, billing_period, price_usd)
