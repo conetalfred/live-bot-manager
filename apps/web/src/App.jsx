@@ -100,6 +100,7 @@ function AdminSection({ section, token }) {
   const [busy, setBusy] = React.useState(false);
   const [prices, setPrices] = React.useState({});
   const [assign, setAssign] = React.useState({ email: '', plan_code: 'monthly', days: 30 });
+  const [subscriptions, setSubscriptions] = React.useState([]);
   const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
   const load = React.useCallback(async () => {
     setError('');
@@ -124,6 +125,17 @@ function AdminSection({ section, token }) {
       const response = await fetch(API + '/api/v1/admin/plans/' + encodeURIComponent(code), { method: 'PATCH', headers, body: JSON.stringify(prices[code]) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'No se pudo guardar el plan.');
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function updateSubscription(id, action, days = 30) {
+    setBusy(true); setError('');
+    try {
+      const response = await fetch(API + '/api/v1/admin/subscriptions/' + id, { method: 'PATCH', headers, body: JSON.stringify({ action, days }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'No se pudo actualizar la suscripción.');
       await load();
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -158,6 +170,8 @@ function AdminSection({ section, token }) {
         <label className="admin-toggle"><input type="checkbox" checked={prices[plan.code]?.active ?? plan.active} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],active:e.target.checked}}))}/> Plan visible para compra</label>
         <button className="auth-submit" disabled={busy} onClick={()=>savePlan(plan.code)}>Guardar cambios</button>
       </article>)}</div>
+
+      <div className="panel admin-table-wrap"><h3>Suscripciones y control de acceso</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Usuario</th><th>Plan</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody>{subscriptions.map(s=><tr key={s.id}><td><b>{s.user_name}</b><br/><small>{s.user_email}</small></td><td>{s.plan_name}<br/><small>US$ {Number(s.price_usd).toFixed(2)}</small></td><td><span className={'state-pill '+(s.status==='active'?'is-active':'')}>{s.status}</span></td><td>{s.ends_at?new Date(s.ends_at).toLocaleDateString():'Sin fecha'}</td><td className="subscription-actions">{s.status==='active' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'extend',30)}>+30 días</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'cancel')}>Cancelar</button></> : <button disabled={busy} onClick={()=>updateSubscription(s.id,'activate',30)}>Activar 30 días</button>}</td></tr>)}</tbody></table></div></div>
       <form className="panel assign-form" onSubmit={activateSubscription}><h3>Activar suscripción manualmente</h3><p className="muted">Asigna acceso a un usuario después de verificar su pago.</p>
         <label>Correo del usuario<input type="email" required value={assign.email} onChange={e=>setAssign(a=>({...a,email:e.target.value}))} placeholder="usuario@correo.com"/></label>
         <label>Plan<select value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.map(p=><option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
