@@ -193,6 +193,7 @@ function AdminSection({ section, token }) {
 
 function LiveManager({ token }) {
   const [connections, setConnections] = React.useState([]);
+  const [limits, setLimits] = React.useState({ maxLiveConnections: null, maxStoredEvents: null });
   const [selected, setSelected] = React.useState(null);
   const [events, setEvents] = React.useState([]);
   const [name, setName] = React.useState('');
@@ -207,6 +208,7 @@ function LiveManager({ token }) {
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'No se pudieron cargar las conexiones.');
       setConnections(body.connections || []);
+      setLimits(body.limits || { maxLiveConnections: null, maxStoredEvents: null });
       if (selected && !body.connections.some(item => item.id === selected)) setSelected(null);
     } catch (error) { setMessage(error.message); }
   }, [token, selected]);
@@ -252,7 +254,7 @@ function LiveManager({ token }) {
   }
 
   return <div className="admin-section">
-    <div className="admin-section-head"><div><span className="hero-tag">TIKTOK LIVE · CONECTOR DE EVENTOS</span><h2>Gestión de LIVE</h2><p>Conecta transmisiones públicas y recibe comentarios y eventos en tiempo real.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
+    <div className="admin-section-head"><div><span className="hero-tag">TIKTOK LIVE · CONECTOR DE EVENTOS</span><h2>Gestión de LIVE</h2><p>Conecta transmisiones públicas y recibe comentarios y eventos en tiempo real. Conexiones: {connections.length} / {limits.maxLiveConnections ?? '—'}.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
     {message && <div className="admin-feedback">{message}</div>}
     <form className="panel assign-form" onSubmit={addConnection}>
       <h3>Agregar una transmisión</h3><p className="muted">Escribe el nombre que identifica esta conexión y el usuario público de TikTok, sin necesidad de poner @.</p>
