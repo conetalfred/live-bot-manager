@@ -39,6 +39,8 @@ export async function initializeDatabase() {
       name VARCHAR(100) NOT NULL,
       billing_period VARCHAR(20) NOT NULL CHECK (billing_period IN ('monthly','yearly')),
       price_usd NUMERIC(10,2) NOT NULL CHECK (price_usd >= 0),
+      max_live_connections INTEGER NOT NULL DEFAULT 1,
+      max_stored_events INTEGER NOT NULL DEFAULT 300,
       active BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
@@ -82,6 +84,8 @@ export async function initializeDatabase() {
   // Connections live only inside the current API process. Clear stale runtime states after a restart.
   await pool.query("UPDATE live_connections SET status = 'stopped', room_id = NULL, updated_at = NOW() WHERE status IN ('connecting','connected')");
 
+  await pool.query("ALTER TABLE plans ADD COLUMN IF NOT EXISTS max_live_connections INTEGER NOT NULL DEFAULT 1");
+  await pool.query("ALTER TABLE plans ADD COLUMN IF NOT EXISTS max_stored_events INTEGER NOT NULL DEFAULT 300");
   await pool.query("ALTER TABLE plans ALTER COLUMN active SET DEFAULT FALSE");
   // Never expose a zero-priced plan as a free plan: the product has no free tier or trial.
   await pool.query("UPDATE plans SET active = FALSE WHERE price_usd <= 0");
