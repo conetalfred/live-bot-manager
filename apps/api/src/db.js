@@ -39,7 +39,7 @@ export async function initializeDatabase() {
       name VARCHAR(100) NOT NULL,
       billing_period VARCHAR(20) NOT NULL CHECK (billing_period IN ('monthly','yearly')),
       price_usd NUMERIC(10,2) NOT NULL CHECK (price_usd >= 0),
-      active BOOLEAN NOT NULL DEFAULT TRUE,
+      active BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE TABLE IF NOT EXISTS subscriptions (
@@ -82,9 +82,12 @@ export async function initializeDatabase() {
   // Connections live only inside the current API process. Clear stale runtime states after a restart.
   await pool.query("UPDATE live_connections SET status = 'stopped', room_id = NULL, updated_at = NOW() WHERE status IN ('connecting','connected')");
 
+  await pool.query("ALTER TABLE plans ALTER COLUMN active SET DEFAULT FALSE");
+  // Never expose a zero-priced plan as a free plan: the product has no free tier or trial.
+  await pool.query("UPDATE plans SET active = FALSE WHERE price_usd <= 0");
   await pool.query(`
-    INSERT INTO plans (code, name, billing_period, price_usd)
-    VALUES ('monthly', 'Plan mensual', 'monthly', 0), ('yearly', 'Plan anual', 'yearly', 0)
+    INSERT INTO plans (code, name, billing_period, price_usd, active)
+    VALUES ('monthly', 'Plan mensual', 'monthly', 0, FALSE), ('yearly', 'Plan anual', 'yearly', 0, FALSE)
     ON CONFLICT (code) DO NOTHING
   `);
 
