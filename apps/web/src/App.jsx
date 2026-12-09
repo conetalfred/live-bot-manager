@@ -39,12 +39,16 @@ function AuthScreen({ onAuthenticated }) {
     if (!API) { setError('La dirección de la API no está configurada.'); return; }
     setBusy(true);
     try {
-      const response = await fetch(API + '/api/v1/auth/' + (mode === 'login' ? 'login' : 'register'), {
+      const endpoint = API + '/api/v1/auth/' + (mode === 'login' ? 'login' : 'register');
+      const response = await fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ name, email, password })
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'No se pudo completar la solicitud.');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = data.message || data.error || 'No se pudo completar la solicitud.';
+        throw new Error(detail + ' (HTTP ' + response.status + ' · ' + endpoint + ')');
+      }
       localStorage.setItem('lbm_token', data.token);
       onAuthenticated(data);
     } catch (err) { setError(err.message || 'No se pudo conectar con el servidor.'); }
