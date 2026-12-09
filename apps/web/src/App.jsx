@@ -303,8 +303,8 @@ function SubscriptionSection({ session, token, onSessionChange }) {
     </div>}
     {!!plans.length && <div className="panel assign-form">
       <h3>Datos de tu pago</h3>
-      <p className="muted">Realiza el pago por el canal indicado por el administrador e incluye aquí la referencia para que puedan identificarlo. Esta pantalla no procesa cobros.</p>
-      <label>Referencia o número de transacción (opcional)<input value={paymentReference} maxLength={160} onChange={e=>setPaymentReference(e.target.value)} placeholder="Ej. número de operación"/></label>
+      <p className="muted">Realiza el pago por el canal indicado por el administrador e incluye la referencia de la operación para que puedan identificarlo. Esta pantalla no procesa cobros.</p>
+      <label>Referencia o número de transacción<input value={paymentReference} minLength={3} maxLength={160} required onChange={e=>setPaymentReference(e.target.value)} placeholder="Escribe el número de operación"/></label>
       <label>Nota adicional (opcional)<textarea rows="3" maxLength={500} value={requestNote} onChange={e=>setRequestNote(e.target.value)} placeholder="Nombre del titular, fecha del pago u otra información útil."/></label>
       {requestError && <div className="admin-feedback">{requestError}</div>}
       {requestMessage && <div className="admin-feedback">{requestMessage}</div>}
