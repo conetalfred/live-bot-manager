@@ -5,7 +5,8 @@ import {
   ArrowRight, ShieldCheck, Zap, LogOut, LockKeyhole, Mail, UserRound
 } from 'lucide-react';
 
-const API = (import.meta.env.VITE_API_URL || '').trim().split(/[?#]/, 1)[0].replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
+const configuredApi = (import.meta.env.VITE_API_URL || 'https://live-bot-managerapi-production-328864f4.up.railway.app').trim().split(/[?#]/, 1)[0];
+const API = configuredApi.replace(/^https:\/\/live-bot-managerapi-production\.up\.railway\.app(?=\/|$)/i, 'https://live-bot-managerapi-production-328864f4.up.railway.app').replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
 const navigation = [
   [LayoutDashboard, 'Panel principal'],
   [Smartphone, 'Laboratorio Android'],
