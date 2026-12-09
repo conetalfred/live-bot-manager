@@ -14,5 +14,8 @@
     "express": "^4.21.2",
     "pg": "^8.23.1",
     "tiktok-live-connector": "^2.5.0"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
