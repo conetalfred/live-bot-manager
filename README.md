@@ -11,7 +11,8 @@ Plataforma SaaS multiusuario para administrar herramientas de TikTok LIVE. Monor
 - Protección de módulos mediante suscripción activa y separación de datos por usuario.
 - Gestión de conexiones de TikTok LIVE: crear, listar, iniciar, detener y eliminar conexiones.
 - Recepción y almacenamiento de comentarios, regalos, follows, shares y entradas de espectadores.
-- Límites de conexiones LIVE e historial de eventos configurables desde el panel de planes.
+- Límites de conexiones LIVE e historial de eventos configurables desde el panel de planes (valores iniciales: 1 conexión y 300 eventos).
+- Supervisión periódica de suscripción: una conexión LIVE de usuario se detiene cuando su suscripción deja de estar activa.
 - Límites de intentos para registro e inicio de sesión y cabeceras básicas de seguridad.
 - Verificación automatizada de sintaxis API y compilación web en GitHub Actions.
 
