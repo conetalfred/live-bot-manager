@@ -135,8 +135,8 @@ app.patch('/api/v1/admin/plans/:code', requireDatabase, authenticate, requireSup
     const name = String(req.body?.name || '').trim();
     const price = Number(req.body?.price_usd);
     const active = req.body?.active;
-    if (name.length < 2 || name.length > 100 || !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean') {
-      return res.status(400).json({ error: 'invalid_plan', message: 'Revisa el nombre, precio en USD y estado del plan.' });
+    if (name.length < 2 || name.length > 100 || !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean' || (active && price <= 0)) {
+      return res.status(400).json({ error: 'invalid_plan', message: 'Revisa el nombre, precio en USD mayor que cero y estado del plan. Los planes gratuitos no están habilitados.' });
     }
     const result = await pool.query(
       'UPDATE plans SET name = $1, price_usd = $2, active = $3 WHERE code = $4 RETURNING id, code, name, billing_period, price_usd, active',
@@ -389,7 +389,7 @@ app.delete('/api/v1/live/connections/:id', requireDatabase, authenticate, requir
 
 app.get('/api/v1/plans', requireDatabase, async (_req, res, next) => {
   try {
-    const result = await pool.query('SELECT code, name, billing_period, price_usd, active FROM plans WHERE active = TRUE ORDER BY price_usd ASC');
+    const result = await pool.query('SELECT code, name, billing_period, price_usd, active FROM plans WHERE active = TRUE AND price_usd > 0 ORDER BY price_usd ASC');
     res.json({ currency: 'USD', freeTrial: false, plans: result.rows });
   } catch (error) { next(error); }
 });
