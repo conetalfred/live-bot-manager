@@ -1,5 +1,3 @@
-import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
-
 const active = new Map();
 
 function safeEvent(type, data) {
@@ -25,6 +23,19 @@ export async function startLiveConnection(record, onEvent, onStatus) {
   if (active.has(id)) return getLiveRuntime(id);
   const username = String(record.tiktok_username || '').replace(/^@/, '').trim();
   if (!/^[a-zA-Z0-9._]{2,24}$/.test(username)) throw new Error('El usuario de TikTok no es válido.');
+
+  // Load the community connector only when the user explicitly starts a LIVE.
+  // A missing or incompatible connector must never prevent the core API from booting.
+  let TikTokLiveConnection;
+  let WebcastEvent;
+  let ControlEvent;
+  try {
+    ({ TikTokLiveConnection, WebcastEvent, ControlEvent } = await import('tiktok-live-connector'));
+  } catch (error) {
+    const detail = error?.code ? ` (${error.code})` : '';
+    throw new Error(`No se pudo cargar el conector de TikTok LIVE${detail}. Revisa la instalación de dependencias y la versión de Node.js.`);
+  }
+
   const connection = new TikTokLiveConnection(username, {
     processInitialData: false,
     fetchRoomInfoOnConnect: true,
