@@ -342,7 +342,21 @@ app.get('/api/v1/live/connections', requireDatabase, authenticate, requireActive
       'SELECT id, name, tiktok_username, status, room_id, last_error, created_at, updated_at FROM live_connections WHERE user_id = $1 ORDER BY created_at DESC',
       [req.user.id]
     );
-    res.json({ connections: result.rows.map(item => ({ ...item, runtime: getLiveRuntime(item.id) })) });
+    const plan = req.user.role === 'superadmin'
+      ? { max_live_connections: 100, max_stored_events: 10000 }
+      : (await pool.query(
+          `SELECT p.max_live_connections, p.max_stored_events
+           FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+           WHERE s.user_id = $1 AND s.status = 'active'
+             AND (s.ends_at IS NULL OR s.ends_at > NOW())
+           ORDER BY s.ends_at DESC NULLS LAST LIMIT 1`,
+          [req.user.id]
+        )).rows[0] || { max_live_connections: 1, max_stored_events: 300 };
+    res.json({
+      connections: result.rows.map(item => ({ ...item, runtime: getLiveRuntime(item.id) })),
+      limits: { maxLiveConnections: Number(plan.max_live_connections), maxStoredEvents: Number(plan.max_stored_events) },
+      usage: { liveConnections: result.rowCount }
+    });
   } catch (error) { next(error); }
 });
 
