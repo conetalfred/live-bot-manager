@@ -1,7 +1,12 @@
 import pg from 'pg';
 
 export const pool = process.env.DATABASE_URL
-  ? new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 3000 })
+  ? new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 5,
+      connectionTimeoutMillis: 5000,
+      ...(process.env.PGSSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {})
+    })
   : null;
 
 if (pool) pool.on('error', (error) => console.error('Postgres pool error:', error.message));
@@ -15,4 +20,60 @@ export async function checkDatabase() {
     console.error('Postgres check failed:', error.message);
     return 'unreachable';
   }
+}
+
+export async function initializeDatabase() {
+  if (!pool) return false;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id BIGSERIAL PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(255) NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role VARCHAR(20) NOT NULL DEFAULT 'user' CHECK (role IN ('user','superadmin')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS plans (
+      id BIGSERIAL PRIMARY KEY,
+      code VARCHAR(40) NOT NULL UNIQUE,
+      name VARCHAR(100) NOT NULL,
+      billing_period VARCHAR(20) NOT NULL CHECK (billing_period IN ('monthly','yearly')),
+      price_usd NUMERIC(10,2) NOT NULL CHECK (price_usd >= 0),
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS subscriptions (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      plan_id BIGINT NOT NULL REFERENCES plans(id),
+      status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','active','expired','cancelled')),
+      starts_at TIMESTAMPTZ,
+      ends_at TIMESTAMPTZ,
+      payment_provider VARCHAR(40),
+      provider_reference VARCHAR(255),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS subscriptions_user_status_idx ON subscriptions(user_id, status, ends_at);
+  `);
+  await pool.query(`
+    INSERT INTO plans (code, name, billing_period, price_usd)
+    VALUES ('monthly', 'Plan mensual', 'monthly', 0), ('yearly', 'Plan anual', 'yearly', 0)
+    ON CONFLICT (code) DO NOTHING
+  `);
+
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  const adminName = process.env.ADMIN_NAME?.trim() || 'Superadministrador';
+  if (adminEmail && adminPassword) {
+    const { hashPassword } = await import('./security.js');
+    const existing = await pool.query('SELECT id FROM users WHERE email = $1', [adminEmail]);
+    if (existing.rowCount === 0) {
+      await pool.query(
+        'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)',
+        [adminName, adminEmail, await hashPassword(adminPassword), 'superadmin']
+      );
+      console.log('Initial superadmin account created.');
+    }
+  }
+  return true;
 }
