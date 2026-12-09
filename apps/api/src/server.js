@@ -125,7 +125,7 @@ app.get('/api/v1/admin/users', requireDatabase, authenticate, requireSuperadmin,
 
 app.get('/api/v1/admin/plans', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {
-    const result = await pool.query('SELECT id, code, name, billing_period, price_usd, active FROM plans ORDER BY billing_period, id');
+    const result = await pool.query('SELECT id, code, name, billing_period, price_usd, max_live_connections, max_stored_events, active FROM plans ORDER BY billing_period, id');
     res.json({ currency: 'USD', plans: result.rows });
   } catch (error) { next(error); }
 });
@@ -135,12 +135,14 @@ app.patch('/api/v1/admin/plans/:code', requireDatabase, authenticate, requireSup
     const name = String(req.body?.name || '').trim();
     const price = Number(req.body?.price_usd);
     const active = req.body?.active;
-    if (name.length < 2 || name.length > 100 || !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean' || (active && price <= 0)) {
-      return res.status(400).json({ error: 'invalid_plan', message: 'Revisa el nombre, precio en USD mayor que cero y estado del plan. Los planes gratuitos no están habilitados.' });
+    const maxLiveConnections = Number(req.body?.max_live_connections);
+    const maxStoredEvents = Number(req.body?.max_stored_events);
+    if (name.length < 2 || name.length > 100 || !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean' || (active && price <= 0) || !Number.isInteger(maxLiveConnections) || maxLiveConnections < 1 || maxLiveConnections > 100 || !Number.isInteger(maxStoredEvents) || maxStoredEvents < 50 || maxStoredEvents > 10000) {
+      return res.status(400).json({ error: 'invalid_plan', message: 'Revisa el nombre, precio en USD, estado y límites: conexiones LIVE de 1 a 100 e historial de 50 a 10,000 eventos.' });
     }
     const result = await pool.query(
-      'UPDATE plans SET name = $1, price_usd = $2, active = $3 WHERE code = $4 RETURNING id, code, name, billing_period, price_usd, active',
-      [name, price, active, req.params.code]
+      'UPDATE plans SET name = $1, price_usd = $2, active = $3, max_live_connections = $4, max_stored_events = $5 WHERE code = $6 RETURNING id, code, name, billing_period, price_usd, max_live_connections, max_stored_events, active',
+      [name, price, active, maxLiveConnections, maxStoredEvents, req.params.code]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'plan_not_found', message: 'No se encontró ese plan.' });
     res.json({ plan: result.rows[0] });
@@ -314,18 +316,53 @@ app.get('/api/v1/live/connections', requireDatabase, authenticate, requireActive
 });
 
 app.post('/api/v1/live/connections', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
+  const name = String(req.body?.name || '').trim();
+  const username = String(req.body?.tiktok_username || '').trim().replace(/^@/, '');
+  if (name.length < 2 || name.length > 80 || !/^[a-zA-Z0-9._]{2,24}$/.test(username)) {
+    return res.status(400).json({ error: 'invalid_live_connection', message: 'Escribe un nombre y un usuario de TikTok válidos.' });
+  }
+  const client = await pool.connect();
   try {
-    const name = String(req.body?.name || '').trim();
-    const username = String(req.body?.tiktok_username || '').trim().replace(/^@/, '');
-    if (name.length < 2 || name.length > 80 || !/^[a-zA-Z0-9._]{2,24}$/.test(username)) {
-      return res.status(400).json({ error: 'invalid_live_connection', message: 'Escribe un nombre y un usuario de TikTok válidos.' });
+    await client.query('BEGIN');
+    // Serialize creations per account so two simultaneous requests cannot exceed its plan limit.
+    await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [req.user.id]);
+    let maxConnections = 100;
+    if (req.user.role !== 'superadmin') {
+      const plan = await client.query(
+        `SELECT p.max_live_connections FROM subscriptions s
+         JOIN plans p ON p.id = s.plan_id
+         WHERE s.user_id = $1 AND s.status = 'active'
+           AND (s.ends_at IS NULL OR s.ends_at > NOW())
+         ORDER BY s.ends_at DESC NULLS LAST LIMIT 1`,
+        [req.user.id]
+      );
+      if (!plan.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'subscription_required', message: 'Necesitas una suscripción activa para crear conexiones.' });
+      }
+      maxConnections = Number(plan.rows[0].max_live_connections);
     }
-    const result = await pool.query(
+    const count = await client.query('SELECT COUNT(*)::int AS total FROM live_connections WHERE user_id = $1', [req.user.id]);
+    if (count.rows[0].total >= maxConnections) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        error: 'live_connection_limit',
+        message: `Tu plan permite hasta ${maxConnections} conexión(es) LIVE. Elimina una conexión existente o mejora tu plan.`,
+        limit: maxConnections
+      });
+    }
+    const result = await client.query(
       'INSERT INTO live_connections (user_id, name, tiktok_username) VALUES ($1, $2, $3) RETURNING id, name, tiktok_username, status, created_at',
       [req.user.id, name, username]
     );
-    res.status(201).json({ connection: result.rows[0] });
-  } catch (error) { next(error); }
+    await client.query('COMMIT');
+    res.status(201).json({ connection: result.rows[0], limit: maxConnections });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally {
+    client.release();
+  }
 });
 
 app.post('/api/v1/live/connections/:id/start', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
@@ -333,6 +370,17 @@ app.post('/api/v1/live/connections/:id/start', requireDatabase, authenticate, re
     const found = await pool.query('SELECT * FROM live_connections WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
     if (!found.rowCount) return res.status(404).json({ error: 'connection_not_found', message: 'No se encontró esa conexión.' });
     const record = found.rows[0];
+    const planLimit = req.user.role === 'superadmin'
+      ? { max_stored_events: 10000 }
+      : (await pool.query(
+          `SELECT p.max_stored_events FROM subscriptions s
+           JOIN plans p ON p.id = s.plan_id
+           WHERE s.user_id = $1 AND s.status = 'active'
+             AND (s.ends_at IS NULL OR s.ends_at > NOW())
+           ORDER BY s.ends_at DESC NULLS LAST LIMIT 1`,
+          [req.user.id]
+        )).rows[0] || { max_stored_events: 300 };
+    const maxStoredEvents = Number(planLimit.max_stored_events);
     await pool.query("UPDATE live_connections SET status = 'connecting', last_error = NULL, updated_at = NOW() WHERE id = $1", [record.id]);
     const onEvent = async (event) => {
       await pool.query(
@@ -340,8 +388,8 @@ app.post('/api/v1/live/connections/:id/start', requireDatabase, authenticate, re
         [record.id, event.type, event.username, event.nickname, event.comment, event.giftName, event.giftCount]
       );
       await pool.query(
-        'DELETE FROM live_events WHERE connection_id = $1 AND id NOT IN (SELECT id FROM live_events WHERE connection_id = $1 ORDER BY created_at DESC LIMIT 300)',
-        [record.id]
+        'DELETE FROM live_events WHERE connection_id = $1 AND id NOT IN (SELECT id FROM live_events WHERE connection_id = $1 ORDER BY created_at DESC LIMIT $2)',
+        [record.id, maxStoredEvents]
       );
     };
     const onStatus = async (status, roomId = null) => {
@@ -389,7 +437,7 @@ app.delete('/api/v1/live/connections/:id', requireDatabase, authenticate, requir
 
 app.get('/api/v1/plans', requireDatabase, async (_req, res, next) => {
   try {
-    const result = await pool.query('SELECT code, name, billing_period, price_usd, active FROM plans WHERE active = TRUE AND price_usd > 0 ORDER BY price_usd ASC');
+    const result = await pool.query('SELECT code, name, billing_period, price_usd, max_live_connections, max_stored_events, active FROM plans WHERE active = TRUE AND price_usd > 0 ORDER BY price_usd ASC');
     res.json({ currency: 'USD', freeTrial: false, plans: result.rows });
   } catch (error) { next(error); }
 });
