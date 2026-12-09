@@ -18,7 +18,7 @@ const rateBuckets = new Map();
 function rateLimit({ windowMs, max, message }) {
   return (req, res, next) => {
     const now = Date.now();
-    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = req.path + ':' + (req.ip || req.socket.remoteAddress || 'unknown');
     let bucket = rateBuckets.get(key);
     if (!bucket || now >= bucket.resetAt) {
       bucket = { count: 0, resetAt: now + windowMs };
