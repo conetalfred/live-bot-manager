@@ -10,6 +10,45 @@ const port = Number(process.env.PORT || 3001);
 const configuredOrigins = (process.env.WEB_ORIGIN || '*').split(',').map((value) => value.trim()).filter(Boolean);
 
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+// Lightweight per-process protection for public account endpoints.
+// Limits are intentionally separate so registration abuse cannot lock out logins.
+const rateBuckets = new Map();
+function rateLimit({ windowMs, max, message }) {
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    let bucket = rateBuckets.get(key);
+    if (!bucket || now >= bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateBuckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (bucket.count > max) {
+      res.set('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+      return res.status(429).json({ error: 'too_many_requests', message });
+    }
+    next();
+  };
+}
+const limitLogin = rateLimit({ windowMs: 15 * 60 * 1000, max: 12, message: 'Demasiados intentos. Espera 15 minutos antes de volver a intentar.' });
+const limitRegister = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, message: 'Se alcanzó el límite de registros desde esta conexión. Inténtalo más tarde.' });
+const cleanupRateBuckets = setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of rateBuckets) if (now >= bucket.resetAt) rateBuckets.delete(key);
+}, 5 * 60 * 1000);
+cleanupRateBuckets.unref();
+
+app.use((_req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+  });
+  next();
+});
 app.use(cors({
   origin(origin, callback) {
     if (!origin || configuredOrigins.includes('*') || configuredOrigins.includes(origin)) return callback(null, true);
@@ -191,7 +230,7 @@ app.get('/api/v1', (_req, res) => res.json({
     { id: 'auth', name: 'Registro e inicio de sesión', status: 'available' },
     { id: 'subscriptions', name: 'Suscripciones', status: 'foundation' },
     { id: 'devices-lab', name: 'Laboratorio Android', status: 'planned' },
-    { id: 'live-manager', name: 'Gestión de LIVE', status: 'planned' },
+    { id: 'live-manager', name: 'Gestión de LIVE', status: 'foundation' },
     { id: 'live-clipper', name: 'LIVE Clipper', status: 'planned' },
     { id: 'user-management', name: 'Gestión de usuarios', status: 'foundation' }
   ],
@@ -202,7 +241,7 @@ app.get('/api/v1/status', async (_req, res) => res.json({
   api: 'online', database: await checkDatabase(), timestamp: new Date().toISOString()
 }));
 
-app.post('/api/v1/auth/register', requireDatabase, async (req, res, next) => {
+app.post('/api/v1/auth/register', limitRegister, requireDatabase, async (req, res, next) => {
   try {
     const name = String(req.body?.name || '').trim();
     const email = String(req.body?.email || '').trim().toLowerCase();
@@ -226,7 +265,7 @@ app.post('/api/v1/auth/register', requireDatabase, async (req, res, next) => {
   }
 });
 
-app.post('/api/v1/auth/login', requireDatabase, async (req, res, next) => {
+app.post('/api/v1/auth/login', limitLogin, requireDatabase, async (req, res, next) => {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
