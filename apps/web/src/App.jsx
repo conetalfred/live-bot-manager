@@ -158,6 +158,7 @@ function AdminSection({ section, token }) {
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || 'No se pudo activar la suscripción.');
       setAssign({ ...assign, email: '' });
+      await load();
       setError('Suscripción activada correctamente.');
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -197,7 +198,7 @@ function AdminSection({ section, token }) {
 }
 
 
-function SubscriptionSection({ session, token }) {
+function SubscriptionSection({ session, token, onSessionChange }) {
   const [plans, setPlans] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
@@ -216,8 +217,19 @@ function SubscriptionSection({ session, token }) {
   }, [token]);
 
   const current = session.subscription;
+  async function refreshAccount() {
+    try {
+      const response = await fetch(API + '/api/v1/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'No se pudo actualizar el estado de la suscripción.');
+      onSessionChange(body);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'No se pudo actualizar el estado de la suscripción.');
+    }
+  }
   return <div className="admin-section">
-    <div className="admin-section-head"><div><span className="hero-tag">CUENTA Y FACTURACIÓN</span><h2>Mi suscripción</h2><p>Consulta tu plan actual y los planes disponibles.</p></div></div>
+    <div className="admin-section-head"><div><span className="hero-tag">CUENTA Y FACTURACIÓN</span><h2>Mi suscripción</h2><p>Consulta tu plan actual y los planes disponibles.</p></div><button className="refresh-button" onClick={refreshAccount}>Actualizar estado</button></div>
     <div className="panel">
       <h3>Tu acceso actual</h3>
       <div className="plan-row"><span>Estado</span><b>{session.access ? 'Activo' : 'Sin suscripción activa'}</b></div>
@@ -399,7 +411,7 @@ function App() {
       <section className="content">
         <div className="welcome-row"><div><p className="eyebrow">CENTRO DE CONTROL</p><h1>{active}</h1><p className="muted">Hola, {user.name || 'bienvenido'}. Administra tu plataforma desde aquí.</p></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'API conectada':apiState==='checking'?'Comprobando API…':apiState==='missing'?'Falta configurar API':'API sin conexión'}</div></div>
         {!hasAccess && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Panel principal'?<>
+        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Panel principal'?<>
           <div className="hero"><div><span className="hero-tag">PLATAFORMA MULTIPLATAFORMA</span><h2>Todo tu entorno LIVE,<br/><em>en un solo panel.</em></h2><p>Dispositivos, transmisiones y clips organizados en un espacio de trabajo.</p></div><div className="hero-art"><div className="orb orb-one"/><div className="orb orb-two"/><Monitor size={72} strokeWidth={1.1}/></div></div>
           <div className="section-heading"><h3>Módulos principales</h3><span>LIVE BOT MANAGER</span></div>
           <div className="module-grid">
