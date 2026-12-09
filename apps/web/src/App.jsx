@@ -188,6 +188,101 @@ function AdminSection({ section, token }) {
   </div>;
 }
 
+
+function LiveManager({ token }) {
+  const [connections, setConnections] = React.useState([]);
+  const [selected, setSelected] = React.useState(null);
+  const [events, setEvents] = React.useState([]);
+  const [name, setName] = React.useState('');
+  const [username, setUsername] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [message, setMessage] = React.useState('');
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+
+  const load = React.useCallback(async () => {
+    try {
+      const response = await fetch(API + '/api/v1/live/connections', { headers });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'No se pudieron cargar las conexiones.');
+      setConnections(body.connections || []);
+      if (selected && !body.connections.some(item => item.id === selected)) setSelected(null);
+    } catch (error) { setMessage(error.message); }
+  }, [token, selected]);
+
+  React.useEffect(() => { load(); }, [load]);
+  React.useEffect(() => {
+    if (!selected) { setEvents([]); return; }
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const response = await fetch(API + '/api/v1/live/connections/' + selected + '/events', { headers });
+        const body = await response.json();
+        if (response.ok && !cancelled) setEvents(body.events || []);
+      } catch {}
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 3000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [selected, token]);
+
+  async function request(path, method = 'POST', body = {}) {
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch(API + path, { method, headers, ...(method === 'DELETE' ? {} : { body: JSON.stringify(body) }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'No se pudo completar la operación.');
+      await load();
+      return data;
+    } catch (error) { setMessage(error.message); return null; }
+    finally { setBusy(false); }
+  }
+  async function addConnection(e) {
+    e.preventDefault();
+    const result = await request('/api/v1/live/connections', 'POST', { name, tiktok_username: username });
+    if (result) { setName(''); setUsername(''); setSelected(result.connection.id); setMessage('Conexión guardada. Ahora puedes iniciarla cuando la cuenta esté en directo.'); }
+  }
+  async function start(id) { await request('/api/v1/live/connections/' + id + '/start'); }
+  async function stop(id) { await request('/api/v1/live/connections/' + id + '/stop'); }
+  async function remove(id) {
+    if (!window.confirm('¿Eliminar esta conexión y su historial?')) return;
+    await request('/api/v1/live/connections/' + id, 'DELETE');
+    if (selected === id) setSelected(null);
+  }
+
+  return <div className="admin-section">
+    <div className="admin-section-head"><div><span className="hero-tag">TIKTOK LIVE · CONECTOR DE EVENTOS</span><h2>Gestión de LIVE</h2><p>Conecta transmisiones públicas y recibe comentarios y eventos en tiempo real.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
+    {message && <div className="admin-feedback">{message}</div>}
+    <form className="panel assign-form" onSubmit={addConnection}>
+      <h3>Agregar una transmisión</h3><p className="muted">Escribe el nombre que identifica esta conexión y el usuario público de TikTok, sin necesidad de poner @.</p>
+      <label>Nombre de la conexión<input required minLength="2" maxLength="80" value={name} onChange={e=>setName(e.target.value)} placeholder="Mi LIVE principal"/></label>
+      <label>Usuario de TikTok<input required minLength="2" maxLength="24" value={username} onChange={e=>setUsername(e.target.value.replace(/^@/,''))} placeholder="usuario_tiktok"/></label>
+      <button className="auth-submit" disabled={busy}>Guardar conexión</button>
+    </form>
+    <div className="section-heading"><h3>Mis conexiones</h3><span>{connections.length} REGISTRADAS</span></div>
+    <div className="module-grid">
+      {connections.map(item=><article className="module-card" key={item.id}>
+        <div className="module-icon violet"><RadioTower/></div><h4>{item.name}</h4><p>@{item.tiktok_username}</p>
+        <span className={item.status==='connected'?'state-pill is-active':'state-pill'}>{item.status==='connected'?'Conectado':item.status==='connecting'?'Conectando':item.status==='error'?'Error':item.status==='disconnected'?'Desconectado':'Detenido'}</span>
+        {item.last_error && <p className="muted">{item.last_error}</p>}
+        <div className="subscription-actions">
+          <button disabled={busy || item.status==='connected'} onClick={()=>{setSelected(item.id);start(item.id);}}>Iniciar</button>
+          <button disabled={busy || item.status!=='connected'} onClick={()=>stop(item.id)}>Detener</button>
+          <button disabled={busy} onClick={()=>setSelected(item.id)}>Eventos</button>
+          <button disabled={busy} onClick={()=>remove(item.id)}>Eliminar</button>
+        </div>
+      </article>)}
+      {!connections.length && <div className="panel"><h3>Aún no tienes conexiones</h3><p className="muted">Agrega una cuenta pública de TikTok para comenzar a supervisar sus transmisiones en directo.</p></div>}
+    </div>
+    {selected && <div className="panel admin-table-wrap"><h3>Actividad reciente</h3><p className="muted">Se actualiza automáticamente cada 3 segundos. Se guardan los últimos eventos de esta conexión.</p>
+      <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Tipo</th><th>Usuario</th><th>Mensaje / detalle</th><th>Hora</th></tr></thead><tbody>
+        {events.map(event=><tr key={event.id}><td>{event.event_type}</td><td>{event.nickname} <small>@{event.username}</small></td><td>{event.comment || (event.gift_name ? event.gift_name + ' × ' + event.gift_count : 'Evento recibido')}</td><td>{new Date(event.created_at).toLocaleTimeString()}</td></tr>)}
+        {!events.length && <tr><td colSpan="4">Todavía no se han recibido eventos. La transmisión debe estar activa y conectada.</td></tr>}
+      </tbody></table></div>
+    </div>}
+    <div className="panel"><h3>Importante sobre TikTok</h3><p className="muted">Este primer conector lee eventos de transmisiones públicas mediante una biblioteca comunitaria no oficial. No garantiza disponibilidad permanente. El envío automático de comentarios no está habilitado: requiere autenticación y autorización adicional de una cuenta emisora.</p></div>
+  </div>;
+}
+
 function App() {
   const [session, setSession] = React.useState(null);
   const [active, setActive] = React.useState('Panel principal');
@@ -227,7 +322,7 @@ function App() {
       <section className="content">
         <div className="welcome-row"><div><p className="eyebrow">CENTRO DE CONTROL</p><h1>{active}</h1><p className="muted">Hola, {user.name || 'bienvenido'}. Administra tu plataforma desde aquí.</p></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'API conectada':apiState==='checking'?'Comprobando API…':apiState==='missing'?'Falta configurar API':'API sin conexión'}</div></div>
         {!hasAccess && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Panel principal'?<>
+        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Panel principal'?<>
           <div className="hero"><div><span className="hero-tag">PLATAFORMA MULTIPLATAFORMA</span><h2>Todo tu entorno LIVE,<br/><em>en un solo panel.</em></h2><p>Dispositivos, transmisiones y clips organizados en un espacio de trabajo.</p></div><div className="hero-art"><div className="orb orb-one"/><div className="orb orb-two"/><Monitor size={72} strokeWidth={1.1}/></div></div>
           <div className="section-heading"><h3>Módulos principales</h3><span>LIVE BOT MANAGER</span></div>
           <div className="module-grid">
