@@ -12,9 +12,7 @@ const navigation = [
   [Smartphone, 'Laboratorio Android'],
   [RadioTower, 'Gestión de LIVE'],
   [Scissors, 'LIVE Clipper'],
-  [Users, 'Usuarios'],
-  [CreditCard, 'Suscripciones'],
-  [Settings, 'Configuración']
+  [CreditCard, 'Mi suscripción']
 ];
 
 function AuthScreen({ onAuthenticated }) {
@@ -199,6 +197,52 @@ function AdminSection({ section, token }) {
 }
 
 
+function SubscriptionSection({ session, token }) {
+  const [plans, setPlans] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState('');
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch(API + '/api/v1/plans', { headers: { Authorization: 'Bearer ' + token } })
+      .then(async response => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || 'No se pudieron cargar los planes.');
+        return body;
+      })
+      .then(body => { if (!cancelled) setPlans(body.plans || []); })
+      .catch(err => { if (!cancelled) setError(err.message || 'No se pudo consultar la suscripción.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  const current = session.subscription;
+  return <div className="admin-section">
+    <div className="admin-section-head"><div><span className="hero-tag">CUENTA Y FACTURACIÓN</span><h2>Mi suscripción</h2><p>Consulta tu plan actual y los planes disponibles.</p></div></div>
+    <div className="panel">
+      <h3>Tu acceso actual</h3>
+      <div className="plan-row"><span>Estado</span><b>{session.access ? 'Activo' : 'Sin suscripción activa'}</b></div>
+      <div className="plan-row"><span>Plan</span><b>{current?.plan_name || (session.user?.role === 'superadmin' ? 'Acceso de propietario' : 'Ninguno')}</b></div>
+      <div className="plan-row"><span>Facturación</span><b>{current?.billing_period === 'yearly' ? 'Anual' : current?.billing_period === 'monthly' ? 'Mensual' : '—'}</b></div>
+      <div className="plan-row"><span>Vencimiento</span><b>{current?.ends_at ? new Date(current.ends_at).toLocaleDateString() : (session.user?.role === 'superadmin' ? 'Sin vencimiento' : '—')}</b></div>
+    </div>
+    <div className="section-heading"><h3>Planes disponibles</h3><span>PRECIOS EN USD</span></div>
+    {loading && <div className="panel">Cargando planes…</div>}
+    {error && <div className="admin-feedback">{error}</div>}
+    {!loading && !error && !plans.length && <div className="panel"><h3>No hay planes publicados</h3><p className="muted">Todavía no hay planes pagados habilitados. Consulta con el administrador de la plataforma.</p></div>}
+    {!!plans.length && <div className="admin-plan-grid">
+      {plans.map(plan => <article className="panel admin-plan" key={plan.code}>
+        <div className="plan-period">{plan.billing_period === 'monthly' ? 'MENSUAL' : 'ANUAL'}</div>
+        <h3>{plan.name}</h3>
+        <strong>US$ {Number(plan.price_usd).toFixed(2)}</strong>
+        <div className="plan-row"><span>Conexiones LIVE</span><b>{plan.max_live_connections}</b></div>
+        <div className="plan-row"><span>Historial de eventos</span><b>{Number(plan.max_stored_events).toLocaleString()}</b></div>
+      </article>)}
+    </div>}
+    <div className="panel"><h3>Activación y pagos</h3><p className="muted">El checkout y el cobro automático todavía no están habilitados. Por ahora, el administrador verifica el pago y activa la suscripción manualmente.</p></div>
+  </div>;
+}
+
+
 function LiveManager({ token }) {
   const [connections, setConnections] = React.useState([]);
   const [limits, setLimits] = React.useState({ maxLiveConnections: null, maxStoredEvents: null });
@@ -334,7 +378,7 @@ function App() {
       <section className="content">
         <div className="welcome-row"><div><p className="eyebrow">CENTRO DE CONTROL</p><h1>{active}</h1><p className="muted">Hola, {user.name || 'bienvenido'}. Administra tu plataforma desde aquí.</p></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'API conectada':apiState==='checking'?'Comprobando API…':apiState==='missing'?'Falta configurar API':'API sin conexión'}</div></div>
         {!hasAccess && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Panel principal'?<>
+        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Panel principal'?<>
           <div className="hero"><div><span className="hero-tag">PLATAFORMA MULTIPLATAFORMA</span><h2>Todo tu entorno LIVE,<br/><em>en un solo panel.</em></h2><p>Dispositivos, transmisiones y clips organizados en un espacio de trabajo.</p></div><div className="hero-art"><div className="orb orb-one"/><div className="orb orb-two"/><Monitor size={72} strokeWidth={1.1}/></div></div>
           <div className="section-heading"><h3>Módulos principales</h3><span>LIVE BOT MANAGER</span></div>
           <div className="module-grid">
