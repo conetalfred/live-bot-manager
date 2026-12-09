@@ -45,5 +45,7 @@ jobs:
           node --check apps/api/src/server.js
           node --check apps/api/src/db.js
           node --check apps/api/src/live.js
+      - name: Check local Android agent syntax
+        run: python -m py_compile local-agent/agent.py
       - name: Build web application
         run: npm run build --workspace @live-bot-manager/web
