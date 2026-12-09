@@ -32,6 +32,7 @@ Las conexiones activas viven en memoria del proceso API. Un reinicio o redeploy 
 - `apps/api/src/live.js`: ciclo de vida de conexiones TikTok LIVE.
 - `apps/api/src/server.js`: autenticación, suscripciones, administración y API LIVE.
 - `railway.json`: configuración de despliegue.
+- `local-agent/`: agente Windows local para descubrir, iniciar y detener emuladores Android en el propio PC.
 - `.github/workflows/verify.yml`: validación de sintaxis y build.
 
 ## Variables de entorno
@@ -77,6 +78,11 @@ El servicio API y el servicio Web usan la raíz del repositorio. Railway instala
 3. Configuración de reglas y respuestas automáticas.
 4. Flujo seguro y autorizado para envío de mensajes.
 5. Checkout y webhooks de pago; los límites iniciales de conexiones e historial ya se administran desde los planes.
-6. LIVE Clipper y laboratorio Android.
+6. LIVE Clipper.
+7. Ampliar el agente Android local con instalador guiado y pruebas en Windows.
 
 No se deben presentar módulos pendientes como funciones ya disponibles.
+
+## Laboratorio Android local (primera versión)
+
+El panel web puede comunicarse con `local-agent/agent.py`, un agente Python sin dependencias externas que escucha exclusivamente en `127.0.0.1:8765`. En Windows, instala Python 3 y Android Studio, instala Android Emulator desde SDK Manager, crea AVD distintos en Device Manager y ejecuta `local-agent/start-agent.bat`. Luego abre Laboratorio Android y pulsa Buscar dispositivos. Cada espacio inicia un AVD distinto en puertos separados. Comienza con un emulador; diez simultáneos pueden requerir recursos importantes. Los emuladores y sus datos permanecen en el PC, no en Railway. Esta primera versión administra procesos locales; no instala automáticamente Android Studio ni crea AVD por sí sola.
