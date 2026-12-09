@@ -128,9 +128,9 @@ app.get('/api/v1/admin/overview', requireDatabase, authenticate, requireSuperadm
   try {
     const [users, activeSubs, pendingSubs, revenue] = await Promise.all([
       pool.query('SELECT COUNT(*)::int AS total FROM users WHERE role = $1', ['user']),
-      pool.query("SELECT COUNT(*)::int AS total FROM subscriptions WHERE status = 'active' AND (ends_at IS NULL OR ends_at > NOW())"),
+      pool.query("SELECT COUNT(*)::int AS total FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.status = 'active' AND p.price_usd > 0 AND (s.ends_at IS NULL OR s.ends_at > NOW())"),
       pool.query("SELECT COUNT(*)::int AS total FROM subscriptions WHERE status = 'pending'"),
-      pool.query("SELECT COALESCE(SUM(p.price_usd), 0)::numeric(12,2) AS total FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.status = 'active' AND (s.ends_at IS NULL OR s.ends_at > NOW())")
+      pool.query("SELECT COALESCE(SUM(p.price_usd), 0)::numeric(12,2) AS total FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.status = 'active' AND p.price_usd > 0 AND (s.ends_at IS NULL OR s.ends_at > NOW())")
     ]);
     res.json({ users: users.rows[0].total, activeSubscriptions: activeSubs.rows[0].total, pendingSubscriptions: pendingSubs.rows[0].total, activePlanValueUsd: revenue.rows[0].total });
   } catch (error) { next(error); }
@@ -144,8 +144,11 @@ app.get('/api/v1/admin/users', requireDatabase, authenticate, requireSuperadmin,
         p.name AS plan_name, p.billing_period
       FROM users u
       LEFT JOIN LATERAL (
-        SELECT * FROM subscriptions WHERE user_id = u.id
-        ORDER BY created_at DESC LIMIT 1
+        SELECT s.* FROM subscriptions s
+        JOIN plans eligible_plan ON eligible_plan.id = s.plan_id
+        WHERE s.user_id = u.id AND s.status = 'active' AND eligible_plan.price_usd > 0
+          AND (s.ends_at IS NULL OR s.ends_at > NOW())
+        ORDER BY s.created_at DESC LIMIT 1
       ) s ON TRUE
       LEFT JOIN plans p ON p.id = s.plan_id
       ORDER BY u.created_at DESC LIMIT 500
@@ -328,7 +331,8 @@ app.get('/api/v1/auth/me', requireDatabase, authenticate, async (req, res, next)
     const subscription = await pool.query(
       `SELECT s.status, s.starts_at, s.ends_at, p.name AS plan_name, p.billing_period
        FROM subscriptions s JOIN plans p ON p.id = s.plan_id
-       WHERE s.user_id = $1 AND s.status = 'active' AND (s.ends_at IS NULL OR s.ends_at > NOW())
+       WHERE s.user_id = $1 AND s.status = 'active' AND p.price_usd > 0
+         AND (s.ends_at IS NULL OR s.ends_at > NOW())
        ORDER BY s.ends_at DESC NULLS LAST LIMIT 1`,
       [req.user.id]
     );
