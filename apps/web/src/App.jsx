@@ -109,12 +109,13 @@ function AdminSection({ section, token }) {
         ? ['/api/v1/admin/overview']
         : section === 'Usuarios'
           ? ['/api/v1/admin/users']
-          : ['/api/v1/admin/plans'];
+          : ['/api/v1/admin/plans', '/api/v1/admin/subscriptions'];
       const results = await Promise.all(paths.map(path => fetch(API + path, { headers })));
       const bodies = await Promise.all(results.map(r => r.json()));
       const failed = results.findIndex(r => !r.ok);
       if (failed >= 0) throw new Error(bodies[failed].message || 'No se pudieron cargar los datos.');
       setData(bodies[0]);
+      if (bodies[1]?.subscriptions) setSubscriptions(bodies[1].subscriptions);
       if (bodies[0].plans) setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, active: p.active }])));
     } catch (e) { setError(e.message); }
   }, [section, token]);
