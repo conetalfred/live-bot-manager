@@ -50,7 +50,8 @@ Las conexiones activas viven en memoria del proceso API. Un reinicio o redeploy 
 
 ## Endpoints principales
 
-- `GET /health`
+- `GET /health` (liveness del proceso)
+- `GET /ready` (readiness de API y conexión PostgreSQL; usado por Railway)
 - `GET /api/v1/status`
 - `POST /api/v1/auth/register`
 - `POST /api/v1/auth/login`
