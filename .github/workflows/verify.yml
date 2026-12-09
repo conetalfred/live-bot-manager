@@ -1,5 +1,9 @@
 name: LIVE BOT MANAGER checks
 
+concurrency:
+  group: live-bot-manager-main-checks
+  cancel-in-progress: false
+
 on:
   push:
     branches: [main]
@@ -22,12 +26,16 @@ jobs:
         run: npm install --include=dev
       - name: Commit synchronized npm lockfile
         run: |
+          git fetch origin main
+          git restore package-lock.json
+          git checkout -B main origin/main
+          npm install --package-lock-only --include=dev
           if ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git config user.email "41898282+users.noreply.github.com"
             git add package-lock.json
             git commit -m "chore: sync npm lockfile"
-            git push
+            git push origin main
           fi
       - name: Check API syntax
         run: |
