@@ -79,6 +79,8 @@ export default function LiveClipper() {
   const [capabilities, setCapabilities] = React.useState({ screen: false, recorder: false, indexedDb: false, platform: 'unknown' });
   const [hasAudio, setHasAudio] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [autoDetect, setAutoDetect] = React.useState(false);
+  const [audioLevel, setAudioLevel] = React.useState(0);
   const streamRef = React.useRef(null);
   const clipRecorderRef = React.useRef(null);
   const clipChunksRef = React.useRef([]);
@@ -86,6 +88,15 @@ export default function LiveClipper() {
   const clockRef = React.useRef(null);
   const captureStartedRef = React.useRef(0);
   const clipsRef = React.useRef([]);
+  const audioContextRef = React.useRef(null);
+  const audioFrameRef = React.useRef(null);
+  const autoDetectRef = React.useRef(false);
+  const durationRef = React.useRef(duration);
+  const platformRef = React.useRef(platform);
+  const lastAutoClipRef = React.useRef(0);
+  autoDetectRef.current = autoDetect;
+  durationRef.current = duration;
+  platformRef.current = platform;
 
   React.useEffect(() => {
     setCapabilities({
@@ -110,6 +121,8 @@ export default function LiveClipper() {
       if (clockRef.current) window.clearInterval(clockRef.current);
       if (clipRecorderRef.current && clipRecorderRef.current.state !== 'inactive') clipRecorderRef.current.stop();
       streamRef.current?.getTracks().forEach(track => track.stop());
+      if (audioFrameRef.current) cancelAnimationFrame(audioFrameRef.current);
+      audioContextRef.current?.close?.();
       clipsRef.current.forEach(clip => { if (clip.url) URL.revokeObjectURL(clip.url); });
     };
   }, []);
@@ -122,6 +135,11 @@ export default function LiveClipper() {
     }
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
+    if (audioFrameRef.current) cancelAnimationFrame(audioFrameRef.current);
+    audioFrameRef.current = null;
+    audioContextRef.current?.close?.();
+    audioContextRef.current = null;
+    setAudioLevel(0);
     setCaptureState('idle');
     setElapsed(0);
     setRemaining(0);
@@ -144,6 +162,7 @@ export default function LiveClipper() {
       if (!stream.getVideoTracks().length) throw new Error('No se recibió imagen de la pantalla compartida.');
       streamRef.current = stream;
       setHasAudio(stream.getAudioTracks().length > 0);
+      if (stream.getAudioTracks().length) startAudioMonitor(stream.getAudioTracks()[0]);
       captureStartedRef.current = Date.now();
       setCaptureState('recording');
       setElapsed(0);
@@ -154,6 +173,41 @@ export default function LiveClipper() {
       streamRef.current = null;
       setCaptureState('idle');
       setMessage(error.name === 'NotAllowedError' ? 'No se concedió el permiso para compartir la pantalla.' : error.message || 'No se pudo iniciar la captura.');
+    }
+  }
+
+  function startAudioMonitor(audioTrack) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    try {
+      const context = new AudioContextClass();
+      const source = context.createMediaStreamSource(new MediaStream([audioTrack]));
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 2048;
+      source.connect(analyser);
+      audioContextRef.current = context;
+      const samples = new Float32Array(analyser.fftSize);
+      let loudFrames = 0;
+      const scan = () => {
+        if (!streamRef.current || context.state === 'closed') return;
+        analyser.getFloatTimeDomainData(samples);
+        let sum = 0;
+        for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+        const rms = Math.sqrt(sum / samples.length);
+        setAudioLevel(Math.min(100, Math.round(rms * 300)));
+        if (rms > 0.16) loudFrames += 1;
+        else loudFrames = Math.max(0, loudFrames - 1);
+        const now = Date.now();
+        if (autoDetectRef.current && loudFrames >= 8 && now - lastAutoClipRef.current > Math.max(60000, durationRef.current * 2000) && !clipRecorderRef.current) {
+          lastAutoClipRef.current = now;
+          loudFrames = 0;
+          recordClip(true);
+        }
+        audioFrameRef.current = requestAnimationFrame(scan);
+      };
+      scan();
+    } catch {
+      setMessage('No se pudo activar el detector de audio en este navegador. Puedes seguir creando clips manualmente.');
     }
   }
 
@@ -170,8 +224,8 @@ export default function LiveClipper() {
       id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8),
       blob,
       name: 'live-clip-' + platform + '-' + new Date().toISOString().replace(/[:.]/g, '-'),
-      platform,
-      duration,
+      platform: platformRef.current,
+      duration: durationRef.current,
       mime: blob.type || mime || 'video/webm',
       size: blob.size,
       createdAt: Date.now(),
@@ -198,8 +252,8 @@ export default function LiveClipper() {
     });
   }
 
-  function recordClip() {
-    if (!streamRef.current || captureState !== 'recording' || clipState !== 'idle') return;
+  function recordClip(automatic = false) {
+    if (!streamRef.current || clipRecorderRef.current) return;
     const mime = chooseMime();
     if (!mime) {
       setMessage('Este navegador no ofrece un formato de video compatible para grabar el clip.');
@@ -217,16 +271,17 @@ export default function LiveClipper() {
       recorder.onstop = () => finishClip(recorder, mime);
       recorder.start(1000);
       setClipState('recording');
-      setRemaining(duration);
+      const clipDuration = durationRef.current;
+      setRemaining(clipDuration);
       const started = Date.now();
       const tick = () => {
-        const left = Math.max(0, Math.ceil(duration - (Date.now() - started) / 1000));
+        const left = Math.max(0, Math.ceil(clipDuration - (Date.now() - started) / 1000));
         setRemaining(left);
         if (left > 0 && clipRecorderRef.current === recorder) clipTimerRef.current = window.setTimeout(tick, 250);
         else if (clipRecorderRef.current === recorder && recorder.state !== 'inactive') recorder.stop();
       };
       clipTimerRef.current = window.setTimeout(tick, 250);
-      setMessage('Grabando clip. No cierres esta pantalla ni detengas la captura hasta que termine.');
+      setMessage(automatic ? 'El detector encontró un pico de audio y está guardando un clip automáticamente.' : 'Grabando clip. No cierres esta pantalla ni detengas la captura hasta que termine.');
     } catch (error) {
       setClipState('idle');
       setMessage(error.message || 'No se pudo crear el clip.');
@@ -330,6 +385,8 @@ export default function LiveClipper() {
           <li>Inicia la captura y selecciona la pestaña/ventana donde se reproduce el LIVE. Activa «Compartir audio» si aparece.</li>
           <li>Cuando ocurra el momento, pulsa «Grabar clip». Se guardará un archivo independiente al terminar el tiempo elegido.</li>
         </ol></div>
+        <label className="clip-auto-toggle"><input type="checkbox" checked={autoDetect} onChange={e => setAutoDetect(e.target.checked)} disabled={!hasAudio || captureState !== 'recording'}/> <span><b>Detección automática experimental</b><small>Graba un clip cuando detecta un pico fuerte de audio. Requiere audio compartido; no interpreta el contenido ni garantiza que sea un momento destacado.</small></span></label>
+        {captureState === 'recording' && hasAudio && <div className="clip-audio-meter"><span>Actividad de audio</span><div><i style={{ width: audioLevel + '%' }}/></div><b>{audioLevel}%</b></div>}
         <label className="clip-field">Duración de cada clip<select value={duration} disabled={clipState === 'recording'} onChange={e => setDuration(Number(e.target.value))}>{DURATIONS.map(n => <option value={n} key={n}>{n} segundos</option>)}</select></label>
         {captureState !== 'recording'
           ? <button className="auth-submit" disabled={!canCapture} onClick={startCapture}><Play size={17}/> Iniciar captura del LIVE</button>
