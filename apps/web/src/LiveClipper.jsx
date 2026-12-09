@@ -1,114 +1,367 @@
 import React from 'react';
-import { Scissors, RadioTower, MonitorPlay, CircleHelp, Download, Square, Play, ShieldCheck, Smartphone, AlertTriangle } from 'lucide-react';
+import {
+  Scissors, RadioTower, MonitorPlay, Download, Square, Play, ShieldCheck,
+  AlertTriangle, Smartphone, Film, Trash2, Clock3, Save, Upload, CircleStop
+} from 'lucide-react';
 
 const DURATIONS = [15, 30, 60, 90];
+const DB_NAME = 'lbm-live-clipper';
+const STORE = 'clips';
+
+function openClipDb() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('El almacenamiento local no está disponible en este navegador.'));
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('No se pudo abrir el almacenamiento local.'));
+  });
+}
+
+async function saveClipLocal(clip) {
+  const db = await openClipDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(clip);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('No se pudo guardar el clip.')); };
+  });
+}
+
+async function loadClipsLocal() {
+  const db = await openClipDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const request = tx.objectStore(STORE).getAll();
+    request.onsuccess = () => { db.close(); resolve(request.result || []); };
+    request.onerror = () => { db.close(); reject(request.error || new Error('No se pudieron cargar los clips.')); };
+  });
+}
+
+async function deleteClipLocal(id) {
+  const db = await openClipDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('No se pudo eliminar el clip.')); };
+  });
+}
+
+function formatTime(seconds) {
+  const value = Math.max(0, Math.floor(seconds || 0));
+  return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
+}
+
+function chooseMime() {
+  const candidates = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+    'video/mp4'
+  ];
+  return candidates.find(type => window.MediaRecorder?.isTypeSupported?.(type)) || '';
+}
 
 export default function LiveClipper() {
   const [platform, setPlatform] = React.useState('youtube');
   const [duration, setDuration] = React.useState(30);
-  const [state, setState] = React.useState('idle');
+  const [captureState, setCaptureState] = React.useState('idle');
+  const [clipState, setClipState] = React.useState('idle');
   const [message, setMessage] = React.useState('');
   const [clips, setClips] = React.useState([]);
   const [preview, setPreview] = React.useState(null);
-  const [supported, setSupported] = React.useState(false);
-  const recorderRef = React.useRef(null);
+  const [elapsed, setElapsed] = React.useState(0);
+  const [remaining, setRemaining] = React.useState(0);
+  const [capabilities, setCapabilities] = React.useState({ screen: false, recorder: false, indexedDb: false, platform: 'unknown' });
+  const [hasAudio, setHasAudio] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
   const streamRef = React.useRef(null);
-  const chunksRef = React.useRef([]);
-  const mimeRef = React.useRef('video/webm');
-  const timerRef = React.useRef(null);
+  const clipRecorderRef = React.useRef(null);
+  const clipChunksRef = React.useRef([]);
+  const clipTimerRef = React.useRef(null);
+  const clockRef = React.useRef(null);
+  const captureStartedRef = React.useRef(0);
+  const clipsRef = React.useRef([]);
 
   React.useEffect(() => {
-    setSupported(!!(navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder));
+    setCapabilities({
+      screen: !!navigator.mediaDevices?.getDisplayMedia,
+      recorder: !!window.MediaRecorder,
+      indexedDb: 'indexedDB' in window,
+      platform: /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android' : 'desktop'
+    });
+    let alive = true;
+    loadClipsLocal().then(items => {
+      if (!alive) return;
+      const sorted = items.sort((a, b) => b.createdAt - a.createdAt);
+      clipsRef.current = sorted;
+      setClips(sorted);
+      if (sorted.length) setPreview(sorted[0]);
+    }).catch(() => {
+      if (alive) setMessage('No se pudo leer el almacenamiento local. Podrás usar la captura mientras esta pestaña permanezca abierta.');
+    });
     return () => {
-      if (timerRef.current) window.clearInterval(timerRef.current);
-      if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
+      alive = false;
+      if (clipTimerRef.current) window.clearTimeout(clipTimerRef.current);
+      if (clockRef.current) window.clearInterval(clockRef.current);
+      if (clipRecorderRef.current && clipRecorderRef.current.state !== 'inactive') clipRecorderRef.current.stop();
       streamRef.current?.getTracks().forEach(track => track.stop());
-      clips.forEach(clip => URL.revokeObjectURL(clip.url));
+      clipsRef.current.forEach(clip => { if (clip.url) URL.revokeObjectURL(clip.url); });
     };
   }, []);
+
+  function stopCapture() {
+    if (clipTimerRef.current) window.clearTimeout(clipTimerRef.current);
+    if (clockRef.current) window.clearInterval(clockRef.current);
+    if (clipRecorderRef.current && clipRecorderRef.current.state !== 'inactive') {
+      try { clipRecorderRef.current.stop(); } catch {}
+    }
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    setCaptureState('idle');
+    setElapsed(0);
+    setRemaining(0);
+  }
 
   async function startCapture() {
     setMessage('');
     if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder) {
-      setMessage('Este navegador no permite capturar la pantalla. Prueba Chrome o Edge en Android/PC. En iPhone, iOS limita esta función desde el navegador.');
+      const explanation = capabilities.platform === 'ios'
+        ? 'En iPhone/iPad Safari no ofrece captura de pantalla desde esta página. Usa Grabación de pantalla del Centro de control y luego importa el video aquí.'
+        : 'Este navegador no admite captura de pantalla. Prueba un navegador compatible o importa una grabación del LIVE.';
+      setMessage(explanation);
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 30, max: 30 } },
+        audio: true
+      });
+      if (!stream.getVideoTracks().length) throw new Error('No se recibió imagen de la pantalla compartida.');
       streamRef.current = stream;
-      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' :
-        MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' :
-        MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '';
-      if (!mime) throw new Error('Este navegador no ofrece un formato de grabación compatible.');
-      mimeRef.current = mime;
-      chunksRef.current = [];
-      const recorder = new MediaRecorder(stream, { mimeType: mime });
-      recorderRef.current = recorder;
-      recorder.ondataavailable = event => { if (event.data?.size) { const now = Date.now(); chunksRef.current.push({ blob: event.data, at: now }); chunksRef.current = chunksRef.current.filter(item => item.at >= now - 120000); } };
-      recorder.onerror = () => { setState('error'); setMessage('La captura se interrumpió. Comprueba los permisos del navegador.'); };
-      recorder.onstop = () => { setState('idle'); if (timerRef.current) window.clearInterval(timerRef.current); };
-      recorder.start(1000);
-      stream.getVideoTracks()[0].addEventListener('ended', () => stopCapture());
-      setState('recording');
-      setMessage('Captura activa. Cambia a la pestaña o ventana del LIVE autorizado y vuelve aquí para marcar un clip.');
+      setHasAudio(stream.getAudioTracks().length > 0);
+      captureStartedRef.current = Date.now();
+      setCaptureState('recording');
+      setElapsed(0);
+      clockRef.current = window.setInterval(() => setElapsed(Math.floor((Date.now() - captureStartedRef.current) / 1000)), 1000);
+      stream.getVideoTracks()[0].addEventListener('ended', stopCapture, { once: true });
+      setMessage('LIVE compartido. Pulsa «Grabar clip» cuando ocurra el momento que quieras guardar. Cada clip se graba como un archivo independiente.');
     } catch (error) {
-      setMessage(error.name === 'NotAllowedError' ? 'No concediste el permiso para compartir pantalla.' : error.message || 'No se pudo iniciar la captura.');
-      setState('idle');
+      streamRef.current = null;
+      setCaptureState('idle');
+      setMessage(error.name === 'NotAllowedError' ? 'No se concedió el permiso para compartir la pantalla.' : error.message || 'No se pudo iniciar la captura.');
     }
   }
 
-  function stopCapture() {
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
-    streamRef.current?.getTracks().forEach(track => track.stop());
-    streamRef.current = null;
-    setState('idle');
-  }
-
-  function makeClip() {
-    const cutoff = Date.now() - duration * 1000;
-    const selected = chunksRef.current.filter(item => item.at >= cutoff).map(item => item.blob);
-    if (!selected.length) {
-      setMessage('Todavía no hay suficiente grabación. Espera unos segundos y vuelve a intentarlo.');
+  function finishClip(recorder, mime) {
+    const blob = new Blob(clipChunksRef.current, { type: mime || 'video/webm' });
+    clipChunksRef.current = [];
+    clipRecorderRef.current = null;
+    if (!blob.size) {
+      setClipState('idle');
+      setMessage('La grabación quedó vacía. Comprueba que compartiste la pestaña del LIVE.');
       return;
     }
-    const blob = new Blob(selected, { type: mimeRef.current });
-    const url = URL.createObjectURL(blob);
-    const clip = { id: Date.now(), url, blob, duration, platform, createdAt: new Date() };
-    setClips(items => [clip, ...items]);
-    setPreview(clip);
-    setMessage('Clip creado en este dispositivo. Puedes previsualizarlo y guardarlo.');
+    const clip = {
+      id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8),
+      blob,
+      name: 'live-clip-' + platform + '-' + new Date().toISOString().replace(/[:.]/g, '-'),
+      platform,
+      duration,
+      mime: blob.type || mime || 'video/webm',
+      size: blob.size,
+      createdAt: Date.now(),
+      source: 'screen'
+    };
+    setSaving(true);
+    saveClipLocal(clip).then(() => {
+      const next = [clip, ...clipsRef.current];
+      clipsRef.current = next;
+      setClips(next);
+      setPreview(clip);
+      setMessage('Clip guardado en el almacenamiento de este dispositivo.');
+    }).catch(error => {
+      const temporary = { ...clip, url: URL.createObjectURL(blob) };
+      const next = [temporary, ...clipsRef.current];
+      clipsRef.current = next;
+      setClips(next);
+      setPreview(temporary);
+      setMessage(error.message + ' El clip queda disponible mientras esta pestaña siga abierta; descárgalo para conservarlo.');
+    }).finally(() => {
+      setSaving(false);
+      setClipState('idle');
+      setRemaining(0);
+    });
+  }
+
+  function recordClip() {
+    if (!streamRef.current || captureState !== 'recording' || clipState !== 'idle') return;
+    const mime = chooseMime();
+    if (!mime) {
+      setMessage('Este navegador no ofrece un formato de video compatible para grabar el clip.');
+      return;
+    }
+    try {
+      clipChunksRef.current = [];
+      const recorder = new MediaRecorder(streamRef.current, { mimeType: mime });
+      clipRecorderRef.current = recorder;
+      recorder.ondataavailable = event => { if (event.data?.size) clipChunksRef.current.push(event.data); };
+      recorder.onerror = () => {
+        setClipState('idle');
+        setMessage('La grabación del clip falló. Comprueba que la captura siga activa.');
+      };
+      recorder.onstop = () => finishClip(recorder, mime);
+      recorder.start(1000);
+      setClipState('recording');
+      setRemaining(duration);
+      const started = Date.now();
+      const tick = () => {
+        const left = Math.max(0, Math.ceil(duration - (Date.now() - started) / 1000));
+        setRemaining(left);
+        if (left > 0 && clipRecorderRef.current === recorder) clipTimerRef.current = window.setTimeout(tick, 250);
+        else if (clipRecorderRef.current === recorder && recorder.state !== 'inactive') recorder.stop();
+      };
+      clipTimerRef.current = window.setTimeout(tick, 250);
+      setMessage('Grabando clip. No cierres esta pantalla ni detengas la captura hasta que termine.');
+    } catch (error) {
+      setClipState('idle');
+      setMessage(error.message || 'No se pudo crear el clip.');
+    }
+  }
+
+  function stopClipNow() {
+    if (clipTimerRef.current) window.clearTimeout(clipTimerRef.current);
+    if (clipRecorderRef.current && clipRecorderRef.current.state !== 'inactive') clipRecorderRef.current.stop();
   }
 
   function downloadClip(clip) {
+    const url = clip.url || URL.createObjectURL(clip.blob);
+    const extension = clip.mime?.includes('mp4') ? 'mp4' : 'webm';
     const a = document.createElement('a');
-    a.href = clip.url;
-    a.download = 'live-clip-' + clip.platform + '-' + clip.id + '.webm';
-    document.body.appendChild(a); a.click(); a.remove();
+    a.href = url;
+    a.download = (clip.name || 'live-clip') + '.' + extension;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (!clip.url) window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
+  async function removeClip(clip) {
+    try {
+      await deleteClipLocal(clip.id);
+      const next = clipsRef.current.filter(item => item.id !== clip.id);
+      clipsRef.current = next;
+      setClips(next);
+      if (preview?.id === clip.id) setPreview(next[0] || null);
+      if (clip.url) URL.revokeObjectURL(clip.url);
+      setMessage('Clip eliminado del almacenamiento local.');
+    } catch (error) { setMessage(error.message); }
+  }
+
+  async function importRecording(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('video/')) { setMessage('Selecciona un archivo de video válido.'); return; }
+    const clip = {
+      id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8),
+      blob: file,
+      name: file.name.replace(/\.[^.]+$/, '') || 'live-importado',
+      platform,
+      duration: 0,
+      mime: file.type,
+      size: file.size,
+      createdAt: Date.now(),
+      source: 'import'
+    };
+    try {
+      await saveClipLocal(clip);
+      const next = [clip, ...clipsRef.current];
+      clipsRef.current = next;
+      setClips(next);
+      setPreview(clip);
+      setMessage('Grabación importada y guardada localmente. En iPhone puedes crearla con Grabación de pantalla y seleccionarla desde Fotos/Archivos.');
+    } catch (error) {
+      const temporary = { ...clip, url: URL.createObjectURL(file) };
+      const next = [temporary, ...clipsRef.current];
+      clipsRef.current = next;
+      setClips(next);
+      setPreview(temporary);
+      setMessage(error.message + ' La grabación solo estará disponible en esta sesión; descárgala para conservarla.');
+    }
+  }
+
+  function previewUrl(clip) {
+    return clip.url || (clip.blob ? URL.createObjectURL(clip.blob) : '');
+  }
+
+  const canCapture = capabilities.screen && capabilities.recorder;
+
   return <div className="admin-section live-clipper">
-    <div className="admin-section-head"><div><span className="hero-tag">YOUTUBE LIVE · TIKTOK LIVE</span><h2>Sacar Clips</h2><p>Marca momentos destacados de transmisiones que tengas autorización para capturar.</p></div><span className={'clip-status '+(state==='recording'?'active':'')}>{state==='recording'?'CAPTURANDO':'LISTO'}</span></div>
-    <div className="clip-platforms">
-      <button className={platform==='youtube'?'selected':''} onClick={()=>setPlatform('youtube')}><MonitorPlay/> YouTube LIVE</button>
-      <button className={platform==='tiktok'?'selected':''} onClick={()=>setPlatform('tiktok')}><RadioTower/> TikTok LIVE</button>
+    <div className="admin-section-head">
+      <div><span className="hero-tag">YOUTUBE LIVE · TIKTOK LIVE</span><h2>Sacar Clips</h2><p>Captura momentos de transmisiones propias o autorizadas y guarda los archivos en tu dispositivo.</p></div>
+      <span className={'clip-status ' + (captureState === 'recording' ? 'active' : '')}>{captureState === 'recording' ? 'LIVE CONECTADO' : 'ESPERANDO LIVE'}</span>
     </div>
+
+    <div className="clip-platforms">
+      <button className={platform === 'youtube' ? 'selected' : ''} disabled={captureState === 'recording' || clipState === 'recording'} onClick={() => setPlatform('youtube')}><MonitorPlay/> YouTube LIVE</button>
+      <button className={platform === 'tiktok' ? 'selected' : ''} disabled={captureState === 'recording' || clipState === 'recording'} onClick={() => setPlatform('tiktok')}><RadioTower/> TikTok LIVE</button>
+    </div>
+
     <div className="clip-layout">
       <section className="panel clip-control">
-        <div className="clip-section-title"><div className="module-icon violet"><Scissors/></div><div><h3>Captura del LIVE</h3><p className="muted">La grabación se procesa en el navegador y no se envía a Railway.</p></div></div>
-        <div className="clip-instructions"><b>Cómo funciona</b><ol><li>Abre el LIVE autorizado en otra pestaña o ventana.</li><li>Pulsa «Iniciar captura» y comparte esa pestaña o ventana, incluyendo audio si el navegador lo permite.</li><li>Vuelve aquí y pulsa «Sacar clip» para guardar los últimos segundos.</li></ol></div>
-        <label className="clip-field">Duración del clip<select value={duration} onChange={e=>setDuration(Number(e.target.value))}>{DURATIONS.map(n=><option value={n} key={n}>{n} segundos</option>)}</select></label>
-        {state==='recording' ? <div className="clip-actions"><button className="auth-submit danger" onClick={stopCapture}><Square size={17}/> Detener captura</button><button className="auth-submit" onClick={makeClip}><Scissors size={17}/> Sacar clip</button></div> : <button className="auth-submit" onClick={startCapture}><Play size={17}/> Iniciar captura autorizada</button>}
-        {message&&<div className="admin-feedback">{message}</div>}
-        {!supported&&<div className="clip-warning"><AlertTriangle size={17}/> Este navegador no admite captura de pantalla. En iPhone, la captura desde Safari tiene limitaciones importantes; no se debe asumir compatibilidad.</div>}
+        <div className="clip-section-title"><div className="module-icon violet"><Scissors/></div><div><h3>Capturar transmisión</h3><p className="muted">El video se procesa en el dispositivo; no se sube a Railway.</p></div></div>
+        <div className="clip-capability-row">
+          <span className={capabilities.screen ? 'cap-ok' : 'cap-no'}>{capabilities.screen ? 'Captura de pantalla disponible' : 'Captura de pantalla no disponible'}</span>
+          <span className={capabilities.recorder ? 'cap-ok' : 'cap-no'}>{capabilities.recorder ? 'Grabador compatible' : 'Grabador no compatible'}</span>
+          <span className={capabilities.indexedDb ? 'cap-ok' : 'cap-no'}>{capabilities.indexedDb ? 'Guardado local disponible' : 'Guardado local limitado'}</span>
+        </div>
+        <div className="clip-instructions"><b>Flujo de captura</b><ol>
+          <li>Abre el LIVE autorizado de YouTube o TikTok.</li>
+          <li>Inicia la captura y selecciona la pestaña/ventana donde se reproduce el LIVE. Activa «Compartir audio» si aparece.</li>
+          <li>Cuando ocurra el momento, pulsa «Grabar clip». Se guardará un archivo independiente al terminar el tiempo elegido.</li>
+        </ol></div>
+        <label className="clip-field">Duración de cada clip<select value={duration} disabled={clipState === 'recording'} onChange={e => setDuration(Number(e.target.value))}>{DURATIONS.map(n => <option value={n} key={n}>{n} segundos</option>)}</select></label>
+        {captureState !== 'recording'
+          ? <button className="auth-submit" disabled={!canCapture} onClick={startCapture}><Play size={17}/> Iniciar captura del LIVE</button>
+          : <div className="clip-actions">
+              <button className="auth-submit danger" disabled={clipState === 'recording'} onClick={stopCapture}><Square size={17}/> Detener LIVE</button>
+              {clipState === 'idle'
+                ? <button className="auth-submit" onClick={recordClip}><Scissors size={17}/> Grabar clip de {duration}s</button>
+                : <button className="auth-submit danger" onClick={stopClipNow}><CircleStop size={17}/> Finalizar clip ({remaining}s)</button>}
+            </div>}
+        {captureState === 'recording' && <div className="clip-live-meta"><span><i/> CAPTURANDO PANTALLA</span><b><Clock3 size={14}/> {formatTime(elapsed)}</b><small>{hasAudio ? 'Audio compartido' : 'Sin pista de audio detectada'}</small></div>}
+        {message && <div className="admin-feedback" role="status">{message}</div>}
+        {capabilities.platform === 'ios' && <div className="clip-warning"><Smartphone size={17}/> En iPhone/iPad, Safari no permite capturar otra app o pantalla desde esta página. Usa el botón de abajo para importar la grabación hecha con el Centro de control.</div>}
+        {!canCapture && capabilities.platform !== 'ios' && <div className="clip-warning"><AlertTriangle size={17}/> Este navegador no admite captura de pantalla. Prueba un navegador compatible o importa un video grabado.</div>}
       </section>
+
       <section className="panel clip-preview">
-        <div className="clip-section-title"><div className="module-icon cyan"><MonitorPlay/></div><div><h3>Vista previa</h3><p className="muted">Elige un clip de tu sesión para revisarlo.</p></div></div>
-        {preview ? <><video controls playsInline src={preview.url}/><div className="clip-preview-meta"><span>{preview.platform==='youtube'?'YouTube LIVE':'TikTok LIVE'} · {preview.duration}s</span><button className="refresh-button" onClick={()=>downloadClip(preview)}><Download size={16}/> Guardar clip</button></div></> : <div className="clip-empty"><Scissors size={30}/><b>Tu próximo clip aparecerá aquí</b><span>Inicia una captura y marca un momento destacado.</span></div>}
+        <div className="clip-section-title"><div className="module-icon cyan"><Film/></div><div><h3>Vista previa</h3><p className="muted">Reproduce y guarda tus clips.</p></div></div>
+        {preview ? <><video controls playsInline preload="metadata" src={previewUrl(preview)}/><div className="clip-preview-meta"><span>{preview.platform === 'youtube' ? 'YouTube LIVE' : 'TikTok LIVE'} · {preview.source === 'import' ? 'Importado' : preview.duration + 's'}</span><button className="refresh-button" onClick={() => downloadClip(preview)}><Download size={16}/> Descargar</button></div></> : <div className="clip-empty"><Scissors size={30}/><b>Tu clip aparecerá aquí</b><span>Captura un momento o importa una grabación del LIVE.</span></div>}
       </section>
     </div>
-    <section className="panel clip-library"><div className="section-heading"><h3>Clips de esta sesión</h3><span>{clips.length} CREADOS</span></div>
-      {clips.length ? <div className="clip-list">{clips.map(clip=><div className="clip-list-item" key={clip.id}><div><b>{clip.platform==='youtube'?'YouTube':'TikTok'} · {clip.duration}s</b><small>{clip.createdAt.toLocaleTimeString()}</small></div><button className="refresh-button" onClick={()=>{setPreview(clip);window.scrollTo({top:0,behavior:'smooth'});}}>Ver clip</button><button className="refresh-button" onClick={()=>downloadClip(clip)}><Download size={15}/> Guardar</button></div>)}</div> : <p className="muted">Todavía no has creado clips en esta sesión.</p>}
+
+    <section className="panel clip-import">
+      <div className="clip-section-title"><div className="module-icon blue"><Upload/></div><div><h3>Importar grabación del teléfono</h3><p className="muted">Alternativa para iPhone y dispositivos que no permiten compartir pantalla desde el navegador.</p></div></div>
+      <label className="clip-import-button"><Upload size={17}/> Seleccionar video desde Fotos o Archivos<input type="file" accept="video/*" onChange={importRecording}/></label>
+      <p className="clip-import-hint">En iPhone: inicia «Grabación de pantalla» desde el Centro de control mientras ves el LIVE autorizado; al terminar, vuelve aquí e importa el video.</p>
     </section>
-    <div className="panel clip-notice"><ShieldCheck size={18}/><p><b>Uso autorizado.</b> Captura únicamente transmisiones propias o aquellas para las que el titular te haya dado permiso. Esta primera versión graba la pantalla compartida; no inicia sesión en TikTok/YouTube ni descarga directamente sus streams. El archivo queda en memoria temporal del navegador hasta que lo guardes.</p></div>
+
+    <section className="panel clip-library">
+      <div className="section-heading"><h3>Biblioteca de clips</h3><span>{clips.length} ARCHIVOS LOCALES</span></div>
+      {clips.length ? <div className="clip-list">{clips.map(clip => <div className={'clip-list-item ' + (preview?.id === clip.id ? 'chosen' : '')} key={clip.id}>
+        <div><b>{clip.platform === 'youtube' ? 'YouTube' : 'TikTok'} · {clip.source === 'import' ? 'Grabación importada' : clip.duration + ' segundos'}</b><small>{new Date(clip.createdAt).toLocaleString()} · {(clip.size / (1024 * 1024)).toFixed(1)} MB</small></div>
+        <button className="refresh-button" onClick={() => setPreview(clip)}>Ver</button>
+        <button className="refresh-button" onClick={() => downloadClip(clip)}><Download size={15}/> Guardar</button>
+        <button className="refresh-button clip-delete" onClick={() => removeClip(clip)} aria-label="Eliminar clip"><Trash2 size={15}/></button>
+      </div>)}</div> : <p className="muted">Todavía no hay clips guardados en este dispositivo.</p>}
+    </section>
+
+    <div className="panel clip-notice"><ShieldCheck size={18}/><p><b>Permisos y límites.</b> Captura solo transmisiones para las que tengas autorización. Esta función no inicia sesión ni descarga directamente streams privados: utiliza la pantalla que tú compartes o un video que importes. El navegador y el sistema operativo deciden si permiten capturar audio/video. Los clips se guardan en IndexedDB local y no se envían al servidor.</p></div>
   </div>;
 }
