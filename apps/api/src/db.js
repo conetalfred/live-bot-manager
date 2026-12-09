@@ -73,6 +73,12 @@ export async function initializeDatabase() {
         [adminName, adminEmail, await hashPassword(adminPassword), 'superadmin']
       );
       console.log('Initial superadmin account created.');
+    } else {
+      // Promote the configured owner account without changing its password.
+      await pool.query(
+        "UPDATE users SET role = 'superadmin' WHERE email = $1 AND role <> 'superadmin'",
+        [adminEmail]
+      );
     }
   }
   return true;
