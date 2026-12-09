@@ -48,11 +48,14 @@ export async function initializeDatabase() {
       id BIGSERIAL PRIMARY KEY,
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       plan_id BIGINT NOT NULL REFERENCES plans(id),
-      status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','active','expired','cancelled')),
+      status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','active','expired','cancelled','rejected')),
       starts_at TIMESTAMPTZ,
       ends_at TIMESTAMPTZ,
       payment_provider VARCHAR(40),
       provider_reference VARCHAR(255),
+      request_note VARCHAR(500),
+      reviewed_at TIMESTAMPTZ,
+      reviewed_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS subscriptions_user_status_idx ON subscriptions(user_id, status, ends_at);
@@ -81,6 +84,14 @@ export async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS live_events_connection_idx ON live_events(connection_id, created_at DESC);
   `);
+  // Expand subscription requests safely for manual review and approval.
+  await pool.query("ALTER TABLE subscriptions DROP CONSTRAINT IF EXISTS subscriptions_status_check");
+  await pool.query("ALTER TABLE subscriptions ADD CONSTRAINT subscriptions_status_check CHECK (status IN ('pending','active','expired','cancelled','rejected'))");
+  await pool.query("ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS request_note VARCHAR(500)");
+  await pool.query("ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ");
+  await pool.query("ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS reviewed_by BIGINT REFERENCES users(id) ON DELETE SET NULL");
+  await pool.query("CREATE INDEX IF NOT EXISTS subscriptions_pending_user_idx ON subscriptions(user_id, created_at DESC) WHERE status = 'pending'");
+
   // Connections live only inside the current API process. Clear stale runtime states after a restart.
   await pool.query("UPDATE live_connections SET status = 'stopped', room_id = NULL, updated_at = NOW() WHERE status IN ('connecting','connected')");
 
