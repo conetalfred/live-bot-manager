@@ -79,6 +79,9 @@ export async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS live_events_connection_idx ON live_events(connection_id, created_at DESC);
   `);
+  // Connections live only inside the current API process. Clear stale runtime states after a restart.
+  await pool.query("UPDATE live_connections SET status = 'stopped', room_id = NULL, updated_at = NOW() WHERE status IN ('connecting','connected')");
+
   await pool.query(`
     INSERT INTO plans (code, name, billing_period, price_usd)
     VALUES ('monthly', 'Plan mensual', 'monthly', 0), ('yearly', 'Plan anual', 'yearly', 0)
