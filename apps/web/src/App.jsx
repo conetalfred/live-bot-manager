@@ -87,6 +87,87 @@ function AuthScreen({ onAuthenticated }) {
   </div>;
 }
 
+
+const adminNavigation = [
+  [ShieldCheck, 'Administración'],
+  [Users, 'Usuarios'],
+  [CreditCard, 'Planes y suscripciones']
+];
+
+function AdminSection({ section, token }) {
+  const [data, setData] = React.useState(null);
+  const [error, setError] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [prices, setPrices] = React.useState({});
+  const [assign, setAssign] = React.useState({ email: '', plan_code: 'monthly', days: 30 });
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const load = React.useCallback(async () => {
+    setError('');
+    try {
+      const paths = section === 'Administración'
+        ? ['/api/v1/admin/overview']
+        : section === 'Usuarios'
+          ? ['/api/v1/admin/users']
+          : ['/api/v1/admin/plans'];
+      const results = await Promise.all(paths.map(path => fetch(API + path, { headers })));
+      const bodies = await Promise.all(results.map(r => r.json()));
+      const failed = results.findIndex(r => !r.ok);
+      if (failed >= 0) throw new Error(bodies[failed].message || 'No se pudieron cargar los datos.');
+      setData(bodies[0]);
+      if (bodies[0].plans) setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, active: p.active }])));
+    } catch (e) { setError(e.message); }
+  }, [section, token]);
+  React.useEffect(() => { load(); }, [load]);
+  async function savePlan(code) {
+    setBusy(true); setError('');
+    try {
+      const response = await fetch(API + '/api/v1/admin/plans/' + encodeURIComponent(code), { method: 'PATCH', headers, body: JSON.stringify(prices[code]) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'No se pudo guardar el plan.');
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  async function activateSubscription(e) {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const response = await fetch(API + '/api/v1/admin/subscriptions', { method: 'POST', headers, body: JSON.stringify(assign) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'No se pudo activar la suscripción.');
+      setAssign({ ...assign, email: '' });
+      setError('Suscripción activada correctamente.');
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <div className="admin-section">
+    <div className="admin-section-head"><div><span className="hero-tag">CONTROL DEL PROPIETARIO</span><h2>{section}</h2><p>Gestiona el funcionamiento comercial de LIVE BOT MANAGER.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
+    {error && <div className="admin-feedback">{error}</div>}
+    {!data && !error && <div className="panel">Cargando información…</div>}
+    {data && section === 'Administración' && <div className="admin-stats">
+      <article><small>USUARIOS REGISTRADOS</small><strong>{data.users}</strong></article>
+      <article><small>SUSCRIPCIONES ACTIVAS</small><strong>{data.activeSubscriptions}</strong></article>
+      <article><small>PENDIENTES</small><strong>{data.pendingSubscriptions}</strong></article>
+      <article><small>VALOR DE PLANES ACTIVOS</small><strong>US$ {Number(data.activePlanValueUsd).toFixed(2)}</strong></article>
+    </div>}
+    {data && section === 'Usuarios' && <div className="panel admin-table-wrap"><h3>Usuarios registrados</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Plan</th><th>Estado</th><th>Registro</th></tr></thead><tbody>{data.users.map(u=><tr key={u.id}><td>{u.name}</td><td>{u.email}</td><td>{u.plan_name || 'Sin plan'}</td><td><span className={'state-pill '+(u.subscription_status==='active'?'is-active':'')}>{u.subscription_status || 'Sin suscripción'}</span></td><td>{new Date(u.created_at).toLocaleDateString()}</td></tr>)}</tbody></table></div></div>}
+    {data && section === 'Planes y suscripciones' && <>
+      <div className="admin-plan-grid">{data.plans.map(plan=><article className="panel admin-plan" key={plan.code}>
+        <div className="plan-period">{plan.billing_period === 'monthly' ? 'MENSUAL' : 'ANUAL'}</div>
+        <label>Nombre del plan<input value={prices[plan.code]?.name ?? plan.name} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],name:e.target.value}}))}/></label>
+        <label>Precio (USD)<input type="number" min="0" step="0.01" value={prices[plan.code]?.price_usd ?? plan.price_usd} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],price_usd:e.target.value}}))}/></label>
+        <label className="admin-toggle"><input type="checkbox" checked={prices[plan.code]?.active ?? plan.active} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],active:e.target.checked}}))}/> Plan visible para compra</label>
+        <button className="auth-submit" disabled={busy} onClick={()=>savePlan(plan.code)}>Guardar cambios</button>
+      </article>)}</div>
+      <form className="panel assign-form" onSubmit={activateSubscription}><h3>Activar suscripción manualmente</h3><p className="muted">Asigna acceso a un usuario después de verificar su pago.</p>
+        <label>Correo del usuario<input type="email" required value={assign.email} onChange={e=>setAssign(a=>({...a,email:e.target.value}))} placeholder="usuario@correo.com"/></label>
+        <label>Plan<select value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.map(p=><option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
+        <label>Duración en días<input type="number" min="1" max="3660" value={assign.days} onChange={e=>setAssign(a=>({...a,days:Number(e.target.value)}))}/></label>
+        <button className="auth-submit" disabled={busy}>Activar suscripción</button>
+      </form>
+    </>}
+  </div>;
+}
+
 function App() {
   const [session, setSession] = React.useState(null);
   const [active, setActive] = React.useState('Panel principal');
@@ -118,7 +199,7 @@ function App() {
     <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
       <div className="brand"><div className="brand-mark"><Activity /></div><div><b>LIVE BOT</b><span>MANAGER</span></div></div>
       <div className="workspace"><span className="dot" /> ESPACIO DE TRABAJO</div>
-      <nav>{navigation.map(([Icon,label])=><button key={label} className={active===label?'nav-item active':'nav-item'} onClick={()=>{setActive(label);setMenuOpen(false);}}><Icon size={18}/><span>{label}</span></button>)}</nav>
+      <nav>{(user.role === 'superadmin' ? [...navigation, ...adminNavigation] : navigation).map(([Icon,label])=><button key={label} className={active===label?'nav-item active':'nav-item'} onClick={()=>{setActive(label);setMenuOpen(false);}}><Icon size={18}/><span>{label}</span></button>)}</nav>
       <div className="sidebar-bottom"><div className="profile"><div className="avatar">{initials}</div><div><b>{user.name || 'Usuario'}</b><small>{user.role==='superadmin'?'Superadministrador':'Cuenta personal'}</small></div></div></div>
     </aside>
     <main className="main">
@@ -126,7 +207,7 @@ function App() {
       <section className="content">
         <div className="welcome-row"><div><p className="eyebrow">CENTRO DE CONTROL</p><h1>{active}</h1><p className="muted">Hola, {user.name || 'bienvenido'}. Administra tu plataforma desde aquí.</p></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'API conectada':apiState==='checking'?'Comprobando API…':apiState==='missing'?'Falta configurar API':'API sin conexión'}</div></div>
         {!hasAccess && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='Panel principal'?<>
+        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Panel principal'?<>
           <div className="hero"><div><span className="hero-tag">PLATAFORMA MULTIPLATAFORMA</span><h2>Todo tu entorno LIVE,<br/><em>en un solo panel.</em></h2><p>Dispositivos, transmisiones y clips organizados en un espacio de trabajo.</p></div><div className="hero-art"><div className="orb orb-one"/><div className="orb orb-two"/><Monitor size={72} strokeWidth={1.1}/></div></div>
           <div className="section-heading"><h3>Módulos principales</h3><span>LIVE BOT MANAGER</span></div>
           <div className="module-grid">
