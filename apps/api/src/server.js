@@ -94,6 +94,55 @@ app.patch('/api/v1/admin/plans/:code', requireDatabase, authenticate, requireSup
   } catch (error) { next(error); }
 });
 
+
+app.get('/api/v1/admin/subscriptions', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
+  try {
+    const result = await pool.query(`
+      SELECT s.id, s.status, s.starts_at, s.ends_at, s.created_at,
+        u.name AS user_name, u.email AS user_email,
+        p.code AS plan_code, p.name AS plan_name, p.billing_period, p.price_usd
+      FROM subscriptions s
+      JOIN users u ON u.id = s.user_id
+      JOIN plans p ON p.id = s.plan_id
+      ORDER BY s.created_at DESC LIMIT 500
+    `);
+    res.json({ subscriptions: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.patch('/api/v1/admin/subscriptions/:id', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const action = String(req.body?.action || '');
+    if (!Number.isSafeInteger(id) || id < 1 || !['extend','cancel','activate'].includes(action)) {
+      return res.status(400).json({ error: 'invalid_subscription_action', message: 'La acción solicitada no es válida.' });
+    }
+    let result;
+    if (action === 'cancel') {
+      result = await pool.query(
+        "UPDATE subscriptions SET status = 'cancelled' WHERE id = $1 AND status IN ('active','pending') RETURNING id, status, starts_at, ends_at",
+        [id]
+      );
+    } else if (action === 'activate') {
+      const days = Number(req.body?.days || 30);
+      if (!Number.isInteger(days) || days < 1 || days > 3660) return res.status(400).json({ error: 'invalid_duration', message: 'La duración debe estar entre 1 y 3660 días.' });
+      result = await pool.query(
+        "UPDATE subscriptions SET status = 'active', starts_at = NOW(), ends_at = NOW() + ($2 * INTERVAL '1 day') WHERE id = $1 RETURNING id, status, starts_at, ends_at",
+        [id, days]
+      );
+    } else {
+      const days = Number(req.body?.days || 30);
+      if (!Number.isInteger(days) || days < 1 || days > 3660) return res.status(400).json({ error: 'invalid_duration', message: 'La extensión debe estar entre 1 y 3660 días.' });
+      result = await pool.query(
+        "UPDATE subscriptions SET status = 'active', ends_at = GREATEST(COALESCE(ends_at, NOW()), NOW()) + ($2 * INTERVAL '1 day') WHERE id = $1 RETURNING id, status, starts_at, ends_at",
+        [id, days]
+      );
+    }
+    if (!result.rowCount) return res.status(404).json({ error: 'subscription_not_found', message: 'No se encontró una suscripción que pueda modificarse.' });
+    res.json({ subscription: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 app.post('/api/v1/admin/subscriptions', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
