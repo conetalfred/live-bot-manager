@@ -321,8 +321,9 @@ app.post('/api/v1/live/connections', requireDatabase, authenticate, requireActiv
   if (name.length < 2 || name.length > 80 || !/^[a-zA-Z0-9._]{2,24}$/.test(username)) {
     return res.status(400).json({ error: 'invalid_live_connection', message: 'Escribe un nombre y un usuario de TikTok válidos.' });
   }
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     // Serialize creations per account so two simultaneous requests cannot exceed its plan limit.
     await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [req.user.id]);
@@ -358,10 +359,10 @@ app.post('/api/v1/live/connections', requireDatabase, authenticate, requireActiv
     await client.query('COMMIT');
     res.status(201).json({ connection: result.rows[0], limit: maxConnections });
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
