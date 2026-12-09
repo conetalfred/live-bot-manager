@@ -10,7 +10,7 @@ function safeEvent(type, data) {
     nickname: String(user.nickname || user.uniqueId || 'Usuario').slice(0, 80),
     comment: type === 'chat' ? String(data?.comment || '').slice(0, 1000) : null,
     giftName: type === 'gift' ? String(data?.giftDetails?.giftName || data?.giftName || data?.giftId || 'Regalo').slice(0, 120) : null,
-    giftCount: type === 'gift' ? Number(data?.repeatCount || 1) : null,
+    giftCount: type === 'gift' ? Math.min(1000000, Math.max(1, Number.isSafeInteger(Number(data?.repeatCount)) ? Number(data.repeatCount) : 1)) : null,
     createdAt: new Date().toISOString()
   };
 }
