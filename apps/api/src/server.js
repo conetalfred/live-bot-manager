@@ -300,8 +300,8 @@ app.post('/api/v1/subscriptions/request', requireDatabase, authenticate, async (
   const planCode = String(req.body?.plan_code || '').trim();
   const paymentReference = String(req.body?.payment_reference || '').trim();
   const requestNote = String(req.body?.request_note || '').trim();
-  if (!/^[a-zA-Z0-9_-]{2,40}$/.test(planCode) || paymentReference.length > 160 || requestNote.length > 500) {
-    return res.status(400).json({ error: 'invalid_subscription_request', message: 'Revisa el plan, la referencia de pago y la nota.' });
+  if (!/^[a-zA-Z0-9_-]{2,40}$/.test(planCode) || paymentReference.length < 3 || paymentReference.length > 160 || requestNote.length > 500) {
+    return res.status(400).json({ error: 'invalid_subscription_request', message: 'Selecciona un plan e indica una referencia de pago válida. La nota no puede superar 500 caracteres.' });
   }
   let client;
   let inTransaction = false;
