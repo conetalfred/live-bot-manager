@@ -5,7 +5,7 @@ import {
   ArrowRight, ShieldCheck, Zap, LogOut, LockKeyhole, Mail, UserRound
 } from 'lucide-react';
 
-const API = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '').replace(/\/api\/v1$/i, '');
+const API = (import.meta.env.VITE_API_URL || '').trim().split(/[?#]/, 1)[0].replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
 const navigation = [
   [LayoutDashboard, 'Panel principal'],
   [Smartphone, 'Laboratorio Android'],
