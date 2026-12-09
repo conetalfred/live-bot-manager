@@ -257,6 +257,23 @@ app.get('/', (_req, res) => res.json({
   endpoints: ['/health', '/api/v1', '/api/v1/status', '/api/v1/auth/register', '/api/v1/auth/login']
 }));
 app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'live-bot-manager-api', timestamp: new Date().toISOString() }));
+app.get('/ready', async (_req, res) => {
+  const database = await checkDatabase();
+  if (database !== 'connected') {
+    return res.status(503).json({
+      status: 'not_ready',
+      service: 'live-bot-manager-api',
+      database,
+      timestamp: new Date().toISOString()
+    });
+  }
+  return res.json({
+    status: 'ready',
+    service: 'live-bot-manager-api',
+    database: 'connected',
+    timestamp: new Date().toISOString()
+  });
+});
 
 app.get('/api/v1', (_req, res) => res.json({
   name: 'LIVE BOT MANAGER', version: '0.3.0', status: 'online',
