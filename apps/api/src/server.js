@@ -34,6 +34,86 @@ async function authenticate(req, res, next) {
   } catch (error) { next(error); }
 }
 
+
+function requireSuperadmin(req, res, next) {
+  if (req.user?.role !== 'superadmin') return res.status(403).json({ error: 'forbidden', message: 'Esta sección es solo para el superadministrador.' });
+  next();
+}
+
+app.get('/api/v1/admin/overview', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
+  try {
+    const [users, activeSubs, pendingSubs, revenue] = await Promise.all([
+      pool.query('SELECT COUNT(*)::int AS total FROM users WHERE role = $1', ['user']),
+      pool.query("SELECT COUNT(*)::int AS total FROM subscriptions WHERE status = 'active' AND (ends_at IS NULL OR ends_at > NOW())"),
+      pool.query("SELECT COUNT(*)::int AS total FROM subscriptions WHERE status = 'pending'"),
+      pool.query("SELECT COALESCE(SUM(p.price_usd), 0)::numeric(12,2) AS total FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.status = 'active' AND (s.ends_at IS NULL OR s.ends_at > NOW())")
+    ]);
+    res.json({ users: users.rows[0].total, activeSubscriptions: activeSubs.rows[0].total, pendingSubscriptions: pendingSubs.rows[0].total, activePlanValueUsd: revenue.rows[0].total });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/v1/admin/users', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
+  try {
+    const result = await pool.query(`
+      SELECT u.id, u.name, u.email, u.role, u.created_at,
+        s.status AS subscription_status, s.ends_at,
+        p.name AS plan_name, p.billing_period
+      FROM users u
+      LEFT JOIN LATERAL (
+        SELECT * FROM subscriptions WHERE user_id = u.id
+        ORDER BY created_at DESC LIMIT 1
+      ) s ON TRUE
+      LEFT JOIN plans p ON p.id = s.plan_id
+      ORDER BY u.created_at DESC LIMIT 500
+    `);
+    res.json({ users: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/v1/admin/plans', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
+  try {
+    const result = await pool.query('SELECT id, code, name, billing_period, price_usd, active FROM plans ORDER BY billing_period, id');
+    res.json({ currency: 'USD', plans: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.patch('/api/v1/admin/plans/:code', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const price = Number(req.body?.price_usd);
+    const active = req.body?.active;
+    if (name.length < 2 || name.length > 100 || !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean') {
+      return res.status(400).json({ error: 'invalid_plan', message: 'Revisa el nombre, precio en USD y estado del plan.' });
+    }
+    const result = await pool.query(
+      'UPDATE plans SET name = $1, price_usd = $2, active = $3 WHERE code = $4 RETURNING id, code, name, billing_period, price_usd, active',
+      [name, price, active, req.params.code]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'plan_not_found', message: 'No se encontró ese plan.' });
+    res.json({ plan: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/v1/admin/subscriptions', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const planCode = String(req.body?.plan_code || '').trim();
+    const days = Number(req.body?.days || 30);
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !Number.isInteger(days) || days < 1 || days > 3660) {
+      return res.status(400).json({ error: 'invalid_subscription', message: 'Correo o duración no válidos.' });
+    }
+    const user = await pool.query('SELECT id FROM users WHERE email = $1 AND role = $2', [email, 'user']);
+    if (!user.rowCount) return res.status(404).json({ error: 'user_not_found', message: 'No existe un usuario con ese correo.' });
+    const plan = await pool.query('SELECT id FROM plans WHERE code = $1', [planCode]);
+    if (!plan.rowCount) return res.status(404).json({ error: 'plan_not_found', message: 'No se encontró ese plan.' });
+    const result = await pool.query(
+      "INSERT INTO subscriptions (user_id, plan_id, status, starts_at, ends_at) VALUES ($1, $2, 'active', NOW(), NOW() + ($3 * INTERVAL '1 day')) RETURNING id, status, starts_at, ends_at",
+      [user.rows[0].id, plan.rows[0].id, days]
+    );
+    res.status(201).json({ subscription: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 app.get('/', (_req, res) => res.json({
   name: 'LIVE BOT MANAGER API', status: 'online',
   endpoints: ['/health', '/api/v1', '/api/v1/status', '/api/v1/auth/register', '/api/v1/auth/login']
