@@ -356,11 +356,16 @@ function App() {
     fetch(API + '/api/v1/auth/me', { headers: { Authorization: 'Bearer ' + token } })
       .then(async response => {
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.message || 'La sesión ya no es válida.');
+        if (response.status === 401) {
+          localStorage.removeItem('lbm_token');
+          return;
+        }
+        if (!response.ok) throw new Error(data.message || 'No se pudo verificar la sesión.');
         if (!cancelled) setSession(data);
       })
-      .catch(() => {
-        localStorage.removeItem('lbm_token');
+      .catch(error => {
+        // Keep the saved token during temporary network/API failures.
+        console.warn('Session restoration failed:', error.message);
       })
       .finally(() => {
         if (!cancelled) setCheckingSession(false);
