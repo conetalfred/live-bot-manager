@@ -341,16 +341,31 @@ function LiveManager({ token }) {
 
 function App() {
   const [session, setSession] = React.useState(null);
+  const [checkingSession, setCheckingSession] = React.useState(true);
   const [active, setActive] = React.useState('Panel principal');
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [apiState, setApiState] = React.useState('checking');
 
   React.useEffect(() => {
+    let cancelled = false;
     const token = localStorage.getItem('lbm_token');
-    if (!token || !API) return;
+    if (!token || !API) {
+      setCheckingSession(false);
+      return () => { cancelled = true; };
+    }
     fetch(API + '/api/v1/auth/me', { headers: { Authorization: 'Bearer ' + token } })
-      .then(async r => { const data = await r.json(); if (!r.ok) throw new Error(); setSession(data); })
-      .catch(() => localStorage.removeItem('lbm_token'));
+      .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.message || 'La sesión ya no es válida.');
+        if (!cancelled) setSession(data);
+      })
+      .catch(() => {
+        localStorage.removeItem('lbm_token');
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingSession(false);
+      });
+    return () => { cancelled = true; };
   }, []);
 
   React.useEffect(() => {
@@ -360,6 +375,7 @@ function App() {
 
   function logout() { localStorage.removeItem('lbm_token'); setSession(null); setActive('Panel principal'); }
 
+  if (checkingSession) return <div className="auth-shell"><div className="auth-side"><div className="auth-card"><div className="auth-overline">LIVE BOT MANAGER</div><h2>Comprobando tu sesión</h2><p className="auth-subtitle">Estamos verificando tu acceso seguro.</p></div></div></div>;
   if (!session) return <AuthScreen onAuthenticated={setSession}/>;
 
   const user = session.user || {};
