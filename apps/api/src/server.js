@@ -46,7 +46,7 @@ function startLiveSubscriptionGuard(connectionId, userId) {
   const timer = setInterval(async () => {
     try {
       const access = await pool.query(
-        "SELECT 1 FROM subscriptions WHERE user_id = $1 AND status = 'active' AND (ends_at IS NULL OR ends_at > NOW()) LIMIT 1",
+        "SELECT 1 FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.user_id = $1 AND s.status = 'active' AND p.price_usd > 0 AND (s.ends_at IS NULL OR s.ends_at > NOW()) LIMIT 1",
         [userId]
       );
       if (!access.rowCount) {
@@ -111,7 +111,7 @@ async function requireActiveSubscription(req, res, next) {
   if (req.user?.role === 'superadmin') return next();
   try {
     const result = await pool.query(
-      "SELECT 1 FROM subscriptions WHERE user_id = $1 AND status = 'active' AND (ends_at IS NULL OR ends_at > NOW()) LIMIT 1",
+      "SELECT 1 FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.user_id = $1 AND s.status = 'active' AND p.price_usd > 0 AND (s.ends_at IS NULL OR s.ends_at > NOW()) LIMIT 1",
       [req.user.id]
     );
     if (!result.rowCount) return res.status(403).json({ error: 'subscription_required', message: 'Necesitas una suscripción activa para utilizar Gestión de LIVE.' });
@@ -213,14 +213,14 @@ app.patch('/api/v1/admin/subscriptions/:id', requireDatabase, authenticate, requ
       const days = Number(req.body?.days || 30);
       if (!Number.isInteger(days) || days < 1 || days > 3660) return res.status(400).json({ error: 'invalid_duration', message: 'La duración debe estar entre 1 y 3660 días.' });
       result = await pool.query(
-        "UPDATE subscriptions SET status = 'active', starts_at = NOW(), ends_at = NOW() + ($2 * INTERVAL '1 day') WHERE id = $1 RETURNING id, status, starts_at, ends_at",
+        "UPDATE subscriptions s SET status = 'active', starts_at = NOW(), ends_at = NOW() + ($2 * INTERVAL '1 day') FROM plans p WHERE s.id = $1 AND s.plan_id = p.id AND p.price_usd > 0 RETURNING s.id, s.status, s.starts_at, s.ends_at",
         [id, days]
       );
     } else {
       const days = Number(req.body?.days || 30);
       if (!Number.isInteger(days) || days < 1 || days > 3660) return res.status(400).json({ error: 'invalid_duration', message: 'La extensión debe estar entre 1 y 3660 días.' });
       result = await pool.query(
-        "UPDATE subscriptions SET status = 'active', ends_at = GREATEST(COALESCE(ends_at, NOW()), NOW()) + ($2 * INTERVAL '1 day') WHERE id = $1 RETURNING id, status, starts_at, ends_at",
+        "UPDATE subscriptions s SET status = 'active', ends_at = GREATEST(COALESCE(s.ends_at, NOW()), NOW()) + ($2 * INTERVAL '1 day') FROM plans p WHERE s.id = $1 AND s.plan_id = p.id AND p.price_usd > 0 RETURNING s.id, s.status, s.starts_at, s.ends_at",
         [id, days]
       );
     }
@@ -239,8 +239,8 @@ app.post('/api/v1/admin/subscriptions', requireDatabase, authenticate, requireSu
     }
     const user = await pool.query('SELECT id FROM users WHERE email = $1 AND role = $2', [email, 'user']);
     if (!user.rowCount) return res.status(404).json({ error: 'user_not_found', message: 'No existe un usuario con ese correo.' });
-    const plan = await pool.query('SELECT id FROM plans WHERE code = $1', [planCode]);
-    if (!plan.rowCount) return res.status(404).json({ error: 'plan_not_found', message: 'No se encontró ese plan.' });
+    const plan = await pool.query('SELECT id FROM plans WHERE code = $1 AND active = TRUE AND price_usd > 0', [planCode]);
+    if (!plan.rowCount) return res.status(409).json({ error: 'plan_not_sellable', message: 'Ese plan está desactivado o no tiene un precio válido. Habilita un plan pagado antes de asignarlo.' });
     const result = await pool.query(
       "INSERT INTO subscriptions (user_id, plan_id, status, starts_at, ends_at) VALUES ($1, $2, 'active', NOW(), NOW() + ($3 * INTERVAL '1 day')) RETURNING id, status, starts_at, ends_at",
       [user.rows[0].id, plan.rows[0].id, days]
@@ -311,7 +311,8 @@ app.post('/api/v1/auth/login', limitLogin, requireDatabase, async (req, res, nex
     const subscription = await pool.query(
       `SELECT s.status, s.starts_at, s.ends_at, p.name AS plan_name, p.billing_period
        FROM subscriptions s JOIN plans p ON p.id = s.plan_id
-       WHERE s.user_id = $1 AND s.status = 'active' AND (s.ends_at IS NULL OR s.ends_at > NOW())
+       WHERE s.user_id = $1 AND s.status = 'active' AND p.price_usd > 0
+         AND (s.ends_at IS NULL OR s.ends_at > NOW())
        ORDER BY s.ends_at DESC NULLS LAST LIMIT 1`,
       [user.id]
     );
