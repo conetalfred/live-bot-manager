@@ -27,3 +27,9 @@ test('JWT tokens are accepted only with a valid signature and configured secret'
   assert.equal(readToken(token), null);
   process.env.JWT_SECRET = previousSecret;
 });
+
+
+test('LIVE runtime module can be loaded without eagerly loading the TikTok package', async () => {
+  const live = await import('../src/live.js');
+  assert.deepEqual(live.getLiveRuntime('missing'), { connected: false, connecting: false });
+});
