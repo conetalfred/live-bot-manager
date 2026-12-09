@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { checkDatabase, initializeDatabase, pool } from './db.js';
 import { hashPassword, verifyPassword, createToken, readToken } from './security.js';
+import { startLiveConnection, stopLiveConnection, getLiveRuntime } from './live.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -34,6 +35,19 @@ async function authenticate(req, res, next) {
   } catch (error) { next(error); }
 }
 
+
+
+async function requireActiveSubscription(req, res, next) {
+  if (req.user?.role === 'superadmin') return next();
+  try {
+    const result = await pool.query(
+      "SELECT 1 FROM subscriptions WHERE user_id = $1 AND status = 'active' AND (ends_at IS NULL OR ends_at > NOW()) LIMIT 1",
+      [req.user.id]
+    );
+    if (!result.rowCount) return res.status(403).json({ error: 'subscription_required', message: 'Necesitas una suscripción activa para utilizar Gestión de LIVE.' });
+    next();
+  } catch (error) { next(error); }
+}
 
 function requireSuperadmin(req, res, next) {
   if (req.user?.role !== 'superadmin') return res.status(403).json({ error: 'forbidden', message: 'Esta sección es solo para el superadministrador.' });
@@ -246,6 +260,91 @@ app.get('/api/v1/auth/me', requireDatabase, authenticate, async (req, res, next)
       [req.user.id]
     );
     res.json({ user: req.user, subscription: subscription.rows[0] || null, access: req.user.role === 'superadmin' || subscription.rowCount > 0 });
+  } catch (error) { next(error); }
+});
+
+
+app.get('/api/v1/live/connections', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, name, tiktok_username, status, room_id, last_error, created_at, updated_at FROM live_connections WHERE user_id = $1 ORDER BY created_at DESC',
+      [req.user.id]
+    );
+    res.json({ connections: result.rows.map(item => ({ ...item, runtime: getLiveRuntime(item.id) })) });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/v1/live/connections', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const username = String(req.body?.tiktok_username || '').trim().replace(/^@/, '');
+    if (name.length < 2 || name.length > 80 || !/^[a-zA-Z0-9._]{2,24}$/.test(username)) {
+      return res.status(400).json({ error: 'invalid_live_connection', message: 'Escribe un nombre y un usuario de TikTok válidos.' });
+    }
+    const result = await pool.query(
+      'INSERT INTO live_connections (user_id, name, tiktok_username) VALUES ($1, $2, $3) RETURNING id, name, tiktok_username, status, created_at',
+      [req.user.id, name, username]
+    );
+    res.status(201).json({ connection: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/v1/live/connections/:id/start', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
+  try {
+    const found = await pool.query('SELECT * FROM live_connections WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!found.rowCount) return res.status(404).json({ error: 'connection_not_found', message: 'No se encontró esa conexión.' });
+    const record = found.rows[0];
+    await pool.query("UPDATE live_connections SET status = 'connecting', last_error = NULL, updated_at = NOW() WHERE id = $1", [record.id]);
+    const onEvent = async (event) => {
+      await pool.query(
+        'INSERT INTO live_events (connection_id, event_type, username, nickname, comment, gift_name, gift_count) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [record.id, event.type, event.username, event.nickname, event.comment, event.giftName, event.giftCount]
+      );
+      await pool.query(
+        'DELETE FROM live_events WHERE connection_id = $1 AND id NOT IN (SELECT id FROM live_events WHERE connection_id = $1 ORDER BY created_at DESC LIMIT 300)',
+        [record.id]
+      );
+    };
+    const onStatus = async (status, roomId = null) => {
+      await pool.query('UPDATE live_connections SET status = $1, room_id = COALESCE($2, room_id), updated_at = NOW() WHERE id = $3', [status, roomId, record.id]);
+    };
+    const runtime = await startLiveConnection(record, onEvent, onStatus);
+    res.json({ connection: { id: record.id, status: runtime.connected ? 'connected' : 'connecting', roomId: runtime.roomId || null } });
+  } catch (error) {
+    await pool.query("UPDATE live_connections SET status = 'error', last_error = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3", [String(error.message).slice(0, 500), req.params.id, req.user.id]).catch(() => {});
+    res.status(502).json({ error: 'live_connect_failed', message: error.message || 'No se pudo conectar con TikTok LIVE.' });
+  }
+});
+
+app.post('/api/v1/live/connections/:id/stop', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
+  try {
+    const found = await pool.query('SELECT id FROM live_connections WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!found.rowCount) return res.status(404).json({ error: 'connection_not_found', message: 'No se encontró esa conexión.' });
+    await stopLiveConnection(found.rows[0].id);
+    await pool.query("UPDATE live_connections SET status = 'stopped', updated_at = NOW() WHERE id = $1", [found.rows[0].id]);
+    res.json({ stopped: true });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/v1/live/connections/:id/events', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
+  try {
+    const found = await pool.query('SELECT id FROM live_connections WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!found.rowCount) return res.status(404).json({ error: 'connection_not_found', message: 'No se encontró esa conexión.' });
+    const result = await pool.query(
+      'SELECT id, event_type, username, nickname, comment, gift_name, gift_count, created_at FROM live_events WHERE connection_id = $1 ORDER BY created_at DESC LIMIT 100',
+      [found.rows[0].id]
+    );
+    res.json({ events: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.delete('/api/v1/live/connections/:id', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
+  try {
+    const found = await pool.query('SELECT id FROM live_connections WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!found.rowCount) return res.status(404).json({ error: 'connection_not_found', message: 'No se encontró esa conexión.' });
+    await stopLiveConnection(found.rows[0].id);
+    await pool.query('DELETE FROM live_connections WHERE id = $1', [found.rows[0].id]);
+    res.json({ deleted: true });
   } catch (error) { next(error); }
 });
 
