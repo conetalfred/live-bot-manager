@@ -38,6 +38,8 @@ jobs:
             git commit -m "chore: sync npm lockfile"
             git push origin main
           fi
+      - name: Run API security tests
+        run: npm test --workspace @live-bot-manager/api
       - name: Check API syntax
         run: |
           node --check apps/api/src/server.js
