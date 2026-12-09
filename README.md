@@ -1,36 +1,79 @@
-# LIVE BOT MANAGER — base corregida 0.1.1
+# LIVE BOT MANAGER
 
-Monorepo con interfaz React/Vite y API Express. Esta versión corrige los comandos de workspace, añade la ruta raíz de la API y muestra en el panel web si la API responde.
+Plataforma SaaS multiusuario para administrar herramientas de TikTok LIVE. Monorepo con React/Vite, API Express y PostgreSQL, preparada para Railway.
 
-## Estructura
-- `apps/API`: API Express.
+## Estado implementado
+
+- Registro e inicio de sesión con contraseñas cifradas y sesiones JWT.
+- Cuenta de superadministrador sincronizada mediante variables de Railway.
+- Planes mensual y anual en USD, sin prueba gratuita.
+- Administración de usuarios, planes y suscripciones manuales.
+- Protección de módulos mediante suscripción activa y separación de datos por usuario.
+- Gestión de conexiones de TikTok LIVE: crear, listar, iniciar, detener y eliminar conexiones.
+- Recepción y almacenamiento de comentarios, regalos, follows, shares y entradas de espectadores.
+- Historial de hasta 300 eventos por conexión; el panel consulta los últimos 100.
+- Verificación automatizada de sintaxis API y compilación web en GitHub Actions.
+
+## Integración TikTok LIVE: limitaciones importantes
+
+La lectura de eventos utiliza `tiktok-live-connector`, una biblioteca comunitaria no oficial que lee el servicio Webcast de TikTok. No está afiliada a TikTok/ByteDance y puede dejar de funcionar si TikTok cambia su protocolo. La conexión inicial requiere que la transmisión esté activa; si se desconecta, el usuario debe volver a iniciarla desde el panel.
+
+Esta versión es de lectura: **no envía comentarios al chat**, no ejecuta respuestas automáticas ni comandos. El envío requiere autenticación de una cuenta emisora y un servicio de firma; no se deben solicitar ni almacenar cookies o contraseñas de TikTok hasta diseñar un flujo seguro y revisar los requisitos aplicables.
+
+Las conexiones activas viven en memoria del proceso API. Un reinicio o redeploy de Railway cierra las conexiones; después del reinicio se deben iniciar nuevamente desde el panel. Para producción con alta disponibilidad se necesita un worker persistente y coordinación de procesos.
+
+## Arquitectura
+
 - `apps/web`: interfaz React + Vite.
-- `prisma/schema.prisma`: esquema inicial de usuarios, planes y suscripciones.
+- `apps/api`: API Express.
+- `apps/api/src/db.js`: PostgreSQL y creación de tablas.
+- `apps/api/src/live.js`: ciclo de vida de conexiones TikTok LIVE.
+- `apps/api/src/server.js`: autenticación, suscripciones, administración y API LIVE.
+- `railway.json`: configuración de despliegue.
+- `.github/workflows/verify.yml`: validación de sintaxis y build.
 
-## Despliegue en Railway
+## Variables de entorno
 
 ### Servicio API
-1. Conecta el repositorio.
-2. Usa la raíz del repositorio como Root Directory (no establezcas `apps/api`).
-3. Railway utilizará `railway.json`: instala dependencias, compila la web y arranca `@live-bot-manager/api`.
-4. Comprueba `https://TU-API.up.railway.app/health` y `https://TU-API.up.railway.app/`.
+- `DATABASE_URL`: conexión PostgreSQL de Railway.
+- `JWT_SECRET`: secreto aleatorio de al menos 32 caracteres.
+- `ADMIN_EMAIL`: correo del superadministrador.
+- `ADMIN_PASSWORD`: contraseña del superadministrador.
+- `ADMIN_NAME`: nombre visible opcional.
+- `WEB_ORIGIN`: dominio público de la web.
+- `PGSSL=true`: solo si el proveedor requiere SSL.
 
 ### Servicio Web
-1. Crea un segundo servicio desde el mismo repositorio.
-2. Root Directory: `/`.
-3. Build Command: `npm install --include=dev && npm run build --workspace @live-bot-manager/web`.
-4. Start Command: `npm run preview --workspace @live-bot-manager/web -- --host 0.0.0.0 --port $PORT`.
-5. Añade la variable `VITE_API_URL` con la URL pública del servicio API, sin `/` al final.
-6. Añade `WEB_ORIGIN` al servicio API con el dominio público de la web.
+- `VITE_API_URL`: URL pública del servicio API, sin barra final.
 
-> Nota: `VITE_API_URL` se incorpora durante el build. Si la cambias, vuelve a desplegar el servicio Web.
+## Endpoints principales
 
-## Desarrollo local
-- Node.js 20+
-- `npm install`
-- `npm run dev`
+- `GET /health`
+- `GET /api/v1/status`
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `GET /api/v1/plans`
+- `GET /api/v1/live/connections`
+- `POST /api/v1/live/connections`
+- `POST /api/v1/live/connections/:id/start`
+- `POST /api/v1/live/connections/:id/stop`
+- `GET /api/v1/live/connections/:id/events`
+- `DELETE /api/v1/live/connections/:id`
 
-## Estado real del proyecto
-La API ofrece actualmente `/`, `/health`, `/api/v1` y `/api/v1/status`. La interfaz consulta `/health` y muestra el estado de conexión. El esquema Prisma es inicial: todavía faltan migraciones, autenticación, permisos, aislamiento por usuario, gestión real de dispositivos, suscripciones y pagos. No se deben tratar los módulos visuales como funciones ya implementadas.
+Las rutas LIVE requieren autenticación y suscripción activa, excepto para el superadministrador.
 
-El laboratorio Android está destinado a pruebas, QA y supervisión autorizada; la plataforma no incluye herramientas para inflar contadores de espectadores ni fabricar interacciones.
+## Despliegue
+
+El servicio API y el servicio Web usan la raíz del repositorio. Railway instala dependencias y construye la aplicación según `railway.json`. La variable `VITE_API_URL` se incorpora durante el build; al cambiarla hay que volver a desplegar la Web.
+
+## Próximas etapas
+
+1. Pruebas reales de conexión con una cuenta pública que esté transmitiendo.
+2. Reconexión controlada y worker persistente para reinicios de Railway.
+3. Configuración de reglas y respuestas automáticas.
+4. Flujo seguro y autorizado para envío de mensajes.
+5. Límites por plan, checkout y webhooks de pago.
+6. LIVE Clipper y laboratorio Android.
+
+No se deben presentar módulos pendientes como funciones ya disponibles.
