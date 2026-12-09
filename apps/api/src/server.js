@@ -26,7 +26,7 @@ app.get('/', (_req, res) => {
   res.status(200).json({
     name: 'LIVE BOT MANAGER API',
     status: 'online',
-    message: 'La API está funcionando. Consulta /health y /api/v1.',
+    message: 'API pública de LIVE BOT MANAGER.',
     endpoints: ['/health', '/api/v1', '/api/v1/status']
   });
 });
@@ -42,10 +42,23 @@ app.get('/health', (_req, res) => {
 app.get('/api/v1', (_req, res) => {
   res.status(200).json({
     name: 'LIVE BOT MANAGER',
-    version: '0.1.1',
+    version: '0.2.0',
     status: 'online',
-    modules: ['dashboard', 'devices-lab', 'live-manager', 'live-clipper', 'subscriptions'],
-    note: 'Starter API. Los módulos operativos se habilitarán por etapas.'
+    subscription: {
+      currency: 'USD',
+      billingPeriods: ['monthly', 'yearly'],
+      freeTrial: false,
+      accessRequiresActiveSubscription: true
+    },
+    modules: [
+      { id: 'dashboard', name: 'Panel principal', status: 'interface' },
+      { id: 'devices-lab', name: 'Laboratorio Android', status: 'planned' },
+      { id: 'live-manager', name: 'Gestión de LIVE', status: 'planned' },
+      { id: 'live-clipper', name: 'LIVE Clipper', status: 'planned' },
+      { id: 'subscriptions', name: 'Suscripciones', status: 'planned' },
+      { id: 'user-management', name: 'Gestión de usuarios', status: 'planned' }
+    ],
+    deployment: 'railway'
   });
 });
 
