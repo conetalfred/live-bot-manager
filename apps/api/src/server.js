@@ -188,12 +188,16 @@ app.get('/api/v1/admin/subscriptions', requireDatabase, authenticate, requireSup
   try {
     const result = await pool.query(`
       SELECT s.id, s.status, s.starts_at, s.ends_at, s.created_at,
+        s.provider_reference, s.request_note, s.reviewed_at,
+        reviewer.name AS reviewed_by_name,
         u.name AS user_name, u.email AS user_email,
         p.code AS plan_code, p.name AS plan_name, p.billing_period, p.price_usd
       FROM subscriptions s
       JOIN users u ON u.id = s.user_id
       JOIN plans p ON p.id = s.plan_id
-      ORDER BY s.created_at DESC LIMIT 500
+      LEFT JOIN users reviewer ON reviewer.id = s.reviewed_by
+      ORDER BY CASE WHEN s.status = 'pending' THEN 0 ELSE 1 END, s.created_at DESC
+      LIMIT 500
     `);
     res.json({ subscriptions: result.rows });
   } catch (error) { next(error); }
@@ -203,36 +207,57 @@ app.patch('/api/v1/admin/subscriptions/:id', requireDatabase, authenticate, requ
   try {
     const id = Number(req.params.id);
     const action = String(req.body?.action || '');
-    if (!Number.isSafeInteger(id) || id < 1 || !['extend','cancel','activate'].includes(action)) {
+    if (!Number.isSafeInteger(id) || id < 1 || !['extend','cancel','activate','approve','reject'].includes(action)) {
       return res.status(400).json({ error: 'invalid_subscription_action', message: 'La acción solicitada no es válida.' });
     }
     let result;
-    if (action === 'cancel') {
+    if (action === 'approve') {
       result = await pool.query(
-        "UPDATE subscriptions SET status = 'cancelled' WHERE id = $1 AND status IN ('active','pending') RETURNING id, status, starts_at, ends_at",
-        [id]
+        `UPDATE subscriptions s
+         SET status = 'active',
+             starts_at = NOW(),
+             ends_at = NOW() + CASE WHEN p.billing_period = 'yearly' THEN INTERVAL '365 days' ELSE INTERVAL '30 days' END,
+             reviewed_at = NOW(), reviewed_by = $2
+         FROM plans p
+         WHERE s.id = $1 AND s.plan_id = p.id AND s.status = 'pending'
+           AND p.active = TRUE AND p.price_usd > 0
+         RETURNING s.id, s.status, s.starts_at, s.ends_at, s.reviewed_at`,
+        [id, req.user.id]
+      );
+      if (!result.rowCount) return res.status(409).json({ error: 'request_not_approvable', message: 'La solicitud ya fue revisada o el plan está desactivado. Actualiza la lista y verifica el plan.' });
+    } else if (action === 'reject') {
+      result = await pool.query(
+        `UPDATE subscriptions
+         SET status = 'rejected', reviewed_at = NOW(), reviewed_by = $2
+         WHERE id = $1 AND status = 'pending'
+         RETURNING id, status, starts_at, ends_at, reviewed_at`,
+        [id, req.user.id]
+      );
+      if (!result.rowCount) return res.status(409).json({ error: 'request_not_pending', message: 'Esta solicitud ya fue revisada. Actualiza la lista.' });
+    } else if (action === 'cancel') {
+      result = await pool.query(
+        "UPDATE subscriptions SET status = 'cancelled', reviewed_at = NOW(), reviewed_by = $2 WHERE id = $1 AND status IN ('active','pending') RETURNING id, status, starts_at, ends_at",
+        [id, req.user.id]
       );
     } else if (action === 'activate') {
       const days = Number(req.body?.days || 30);
       if (!Number.isInteger(days) || days < 1 || days > 3660) return res.status(400).json({ error: 'invalid_duration', message: 'La duración debe estar entre 1 y 3660 días.' });
       result = await pool.query(
-        "UPDATE subscriptions s SET status = 'active', starts_at = NOW(), ends_at = NOW() + ($2 * INTERVAL '1 day') FROM plans p WHERE s.id = $1 AND s.plan_id = p.id AND p.price_usd > 0 RETURNING s.id, s.status, s.starts_at, s.ends_at",
-        [id, days]
+        "UPDATE subscriptions s SET status = 'active', starts_at = NOW(), ends_at = NOW() + ($2 * INTERVAL '1 day'), reviewed_at = NOW(), reviewed_by = $3 FROM plans p WHERE s.id = $1 AND s.plan_id = p.id AND p.price_usd > 0 RETURNING s.id, s.status, s.starts_at, s.ends_at",
+        [id, days, req.user.id]
       );
     } else {
       const days = Number(req.body?.days || 30);
       if (!Number.isInteger(days) || days < 1 || days > 3660) return res.status(400).json({ error: 'invalid_duration', message: 'La extensión debe estar entre 1 y 3660 días.' });
       result = await pool.query(
-        "UPDATE subscriptions s SET status = 'active', ends_at = GREATEST(COALESCE(s.ends_at, NOW()), NOW()) + ($2 * INTERVAL '1 day') FROM plans p WHERE s.id = $1 AND s.plan_id = p.id AND p.price_usd > 0 RETURNING s.id, s.status, s.starts_at, s.ends_at",
-        [id, days]
+        "UPDATE subscriptions s SET status = 'active', ends_at = GREATEST(COALESCE(s.ends_at, NOW()), NOW()) + ($2 * INTERVAL '1 day'), reviewed_at = NOW(), reviewed_by = $3 FROM plans p WHERE s.id = $1 AND s.plan_id = p.id AND p.price_usd > 0 RETURNING s.id, s.status, s.starts_at, s.ends_at",
+        [id, days, req.user.id]
       );
     }
     if (!result.rowCount) return res.status(404).json({ error: 'subscription_not_found', message: 'No se encontró una suscripción que pueda modificarse.' });
     res.json({ subscription: result.rows[0] });
   } catch (error) { next(error); }
-});
-
-app.post('/api/v1/admin/subscriptions', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+});app.post('/api/v1/admin/subscriptions', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const planCode = String(req.body?.plan_code || '').trim();
@@ -250,6 +275,93 @@ app.post('/api/v1/admin/subscriptions', requireDatabase, authenticate, requireSu
     );
     res.status(201).json({ subscription: result.rows[0] });
   } catch (error) { next(error); }
+});
+
+app.get('/api/v1/subscriptions/me', requireDatabase, authenticate, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT s.id, s.status, s.starts_at, s.ends_at, s.created_at,
+              s.provider_reference, s.request_note, s.reviewed_at,
+              p.code AS plan_code, p.name AS plan_name, p.billing_period, p.price_usd,
+              reviewer.name AS reviewed_by_name
+       FROM subscriptions s
+       JOIN plans p ON p.id = s.plan_id
+       LEFT JOIN users reviewer ON reviewer.id = s.reviewed_by
+       WHERE s.user_id = $1
+       ORDER BY s.created_at DESC
+       LIMIT 20`,
+      [req.user.id]
+    );
+    res.json({ subscriptions: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/v1/subscriptions/request', requireDatabase, authenticate, async (req, res, next) => {
+  const planCode = String(req.body?.plan_code || '').trim();
+  const paymentReference = String(req.body?.payment_reference || '').trim();
+  const requestNote = String(req.body?.request_note || '').trim();
+  if (!/^[a-zA-Z0-9_-]{2,40}$/.test(planCode) || paymentReference.length > 160 || requestNote.length > 500) {
+    return res.status(400).json({ error: 'invalid_subscription_request', message: 'Revisa el plan, la referencia de pago y la nota.' });
+  }
+  let client;
+  let inTransaction = false;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    inTransaction = true;
+    await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [req.user.id]);
+
+    if (req.user.role !== 'superadmin') {
+      const active = await client.query(
+        `SELECT 1 FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+         WHERE s.user_id = $1 AND s.status = 'active' AND p.price_usd > 0
+           AND (s.ends_at IS NULL OR s.ends_at > NOW())
+         LIMIT 1`,
+        [req.user.id]
+      );
+      if (active.rowCount) {
+        await client.query('ROLLBACK');
+        inTransaction = false;
+        return res.status(409).json({ error: 'subscription_already_active', message: 'Ya tienes una suscripción activa. Puedes solicitar un nuevo plan cuando termine la actual.' });
+      }
+    }
+
+    const plan = await client.query(
+      'SELECT id, name, price_usd FROM plans WHERE code = $1 AND active = TRUE AND price_usd > 0',
+      [planCode]
+    );
+    if (!plan.rowCount) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return res.status(409).json({ error: 'plan_not_sellable', message: 'Este plan ya no está disponible. Actualiza la página y selecciona un plan activo.' });
+    }
+
+    const pending = await client.query(
+      "SELECT id FROM subscriptions WHERE user_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1",
+      [req.user.id]
+    );
+    if (pending.rowCount) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return res.status(409).json({ error: 'request_already_pending', message: 'Ya tienes una solicitud pendiente. Espera a que el administrador la revise.', request_id: pending.rows[0].id });
+    }
+
+    const created = await client.query(
+      `INSERT INTO subscriptions
+        (user_id, plan_id, status, payment_provider, provider_reference, request_note)
+       VALUES ($1, $2, 'pending', 'manual', $3, $4)
+       RETURNING id, status, created_at, provider_reference, request_note`,
+      [req.user.id, plan.rows[0].id, paymentReference || null, requestNote || null]
+    );
+    await client.query('COMMIT');
+    inTransaction = false;
+    return res.status(201).json({ request: { ...created.rows[0], plan_name: plan.rows[0].name, price_usd: plan.rows[0].price_usd } });
+  } catch (error) {
+    if (inTransaction && client) await client.query('ROLLBACK').catch(() => {});
+    return next(error);
+  } finally {
+    client?.release();
+  }
 });
 
 app.get('/', (_req, res) => res.json({
