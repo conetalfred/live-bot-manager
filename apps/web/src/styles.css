@@ -131,3 +131,13 @@ footer button{border:0;background:none;color:#7daee0;font-size:9px;cursor:pointe
 .clip-delete{color:#f0a4a8;border-color:#654044}
 .clip-list-item button{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:620px){.clip-capability-row{display:grid;grid-template-columns:1fr}.clip-live-meta{gap:9px}.clip-import-button{max-width:none;width:100%}.clip-preview-meta{align-items:flex-start;flex-direction:column}.clip-list-item{align-items:center}.clip-list-item>div{min-width:100%}.clip-list-item button{flex:1;justify-content:center}}
+
+.clip-auto-toggle{display:flex;align-items:flex-start;gap:10px;padding:13px;margin:15px 0 4px;border:1px solid #294766;border-radius:10px;background:#102139;cursor:pointer}
+.clip-auto-toggle input{margin-top:3px;accent-color:#2994ff}
+.clip-auto-toggle span{display:grid;gap:5px}
+.clip-auto-toggle b{font-size:11px;color:#dcecff}
+.clip-auto-toggle small{font-size:10px;line-height:1.55;color:#91a8c4}
+.clip-audio-meter{display:flex;align-items:center;gap:10px;margin:8px 0 15px;font-size:10px;color:#91a8c4}
+.clip-audio-meter>div{height:7px;flex:1;background:#1b2c45;border-radius:9px;overflow:hidden}
+.clip-audio-meter i{display:block;height:100%;background:linear-gradient(90deg,#2bc58b,#f2bd57);border-radius:9px;transition:width .12s}
+.clip-audio-meter b{min-width:32px;text-align:right;color:#d9e8f8}
