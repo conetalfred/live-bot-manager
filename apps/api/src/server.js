@@ -34,6 +34,37 @@ function rateLimit({ windowMs, max, message }) {
 }
 const limitLogin = rateLimit({ windowMs: 15 * 60 * 1000, max: 12, message: 'Demasiados intentos. Espera 15 minutos antes de volver a intentar.' });
 const limitRegister = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, message: 'Se alcanzó el límite de registros desde esta conexión. Inténtalo más tarde.' });
+const liveSubscriptionGuards = new Map();
+function clearLiveSubscriptionGuard(connectionId) {
+  const timer = liveSubscriptionGuards.get(String(connectionId));
+  if (timer) clearInterval(timer);
+  liveSubscriptionGuards.delete(String(connectionId));
+}
+function startLiveSubscriptionGuard(connectionId, userId) {
+  clearLiveSubscriptionGuard(connectionId);
+  const key = String(connectionId);
+  const timer = setInterval(async () => {
+    try {
+      const access = await pool.query(
+        "SELECT 1 FROM subscriptions WHERE user_id = $1 AND status = 'active' AND (ends_at IS NULL OR ends_at > NOW()) LIMIT 1",
+        [userId]
+      );
+      if (!access.rowCount) {
+        clearLiveSubscriptionGuard(key);
+        await stopLiveConnection(key);
+        await pool.query(
+          "UPDATE live_connections SET status = 'stopped', last_error = 'Suscripción inactiva', updated_at = NOW() WHERE id = $1 AND user_id = $2",
+          [key, userId]
+        );
+      }
+    } catch (error) {
+      console.error('LIVE subscription guard failed:', error.message);
+    }
+  }, 30000);
+  timer.unref();
+  liveSubscriptionGuards.set(key, timer);
+}
+
 const cleanupRateBuckets = setInterval(() => {
   const now = Date.now();
   for (const [key, bucket] of rateBuckets) if (now >= bucket.resetAt) rateBuckets.delete(key);
@@ -395,8 +426,10 @@ app.post('/api/v1/live/connections/:id/start', requireDatabase, authenticate, re
     };
     const onStatus = async (status, roomId = null) => {
       await pool.query('UPDATE live_connections SET status = $1, room_id = COALESCE($2, room_id), updated_at = NOW() WHERE id = $3', [status, roomId, record.id]);
+      if (status === 'disconnected' || status === 'error') clearLiveSubscriptionGuard(record.id);
     };
     const runtime = await startLiveConnection(record, onEvent, onStatus);
+    if (req.user.role !== 'superadmin') startLiveSubscriptionGuard(record.id, req.user.id);
     res.json({ connection: { id: record.id, status: runtime.connected ? 'connected' : 'connecting', roomId: runtime.roomId || null } });
   } catch (error) {
     await pool.query("UPDATE live_connections SET status = 'error', last_error = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3", [String(error.message).slice(0, 500), req.params.id, req.user.id]).catch(() => {});
@@ -408,6 +441,7 @@ app.post('/api/v1/live/connections/:id/stop', requireDatabase, authenticate, req
   try {
     const found = await pool.query('SELECT id FROM live_connections WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
     if (!found.rowCount) return res.status(404).json({ error: 'connection_not_found', message: 'No se encontró esa conexión.' });
+    clearLiveSubscriptionGuard(found.rows[0].id);
     await stopLiveConnection(found.rows[0].id);
     await pool.query("UPDATE live_connections SET status = 'stopped', updated_at = NOW() WHERE id = $1", [found.rows[0].id]);
     res.json({ stopped: true });
@@ -430,6 +464,7 @@ app.delete('/api/v1/live/connections/:id', requireDatabase, authenticate, requir
   try {
     const found = await pool.query('SELECT id FROM live_connections WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
     if (!found.rowCount) return res.status(404).json({ error: 'connection_not_found', message: 'No se encontró esa conexión.' });
+    clearLiveSubscriptionGuard(found.rows[0].id);
     await stopLiveConnection(found.rows[0].id);
     await pool.query('DELETE FROM live_connections WHERE id = $1', [found.rows[0].id]);
     res.json({ deleted: true });
