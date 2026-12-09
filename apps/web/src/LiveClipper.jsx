@@ -300,6 +300,11 @@ export default function LiveClipper() {
   }
 
   const canCapture = capabilities.screen && capabilities.recorder;
+  const previewSrc = React.useMemo(() => preview ? (preview.url || URL.createObjectURL(preview.blob)) : '', [preview]);
+  React.useEffect(() => {
+    if (!preview || preview.url || !previewSrc) return undefined;
+    return () => URL.revokeObjectURL(previewSrc);
+  }, [preview, previewSrc]);
 
   return <div className="admin-section live-clipper">
     <div className="admin-section-head">
@@ -342,7 +347,7 @@ export default function LiveClipper() {
 
       <section className="panel clip-preview">
         <div className="clip-section-title"><div className="module-icon cyan"><Film/></div><div><h3>Vista previa</h3><p className="muted">Reproduce y guarda tus clips.</p></div></div>
-        {preview ? <><video controls playsInline preload="metadata" src={previewUrl(preview)}/><div className="clip-preview-meta"><span>{preview.platform === 'youtube' ? 'YouTube LIVE' : 'TikTok LIVE'} · {preview.source === 'import' ? 'Importado' : preview.duration + 's'}</span><button className="refresh-button" onClick={() => downloadClip(preview)}><Download size={16}/> Descargar</button></div></> : <div className="clip-empty"><Scissors size={30}/><b>Tu clip aparecerá aquí</b><span>Captura un momento o importa una grabación del LIVE.</span></div>}
+        {preview ? <><video controls playsInline preload="metadata" src={previewSrc}/><div className="clip-preview-meta"><span>{preview.platform === 'youtube' ? 'YouTube LIVE' : 'TikTok LIVE'} · {preview.source === 'import' ? 'Importado' : preview.duration + 's'}</span><button className="refresh-button" onClick={() => downloadClip(preview)}><Download size={16}/> Descargar</button></div></> : <div className="clip-empty"><Scissors size={30}/><b>Tu clip aparecerá aquí</b><span>Captura un momento o importa una grabación del LIVE.</span></div>}
       </section>
     </div>
 
