@@ -121,7 +121,7 @@ function AdminSection({ section, token }) {
       if (failed >= 0) throw new Error(bodies[failed].message || 'No se pudieron cargar los datos.');
       setData(bodies[0]);
       if (bodies[1]?.subscriptions) setSubscriptions(bodies[1].subscriptions);
-      if (bodies[0].plans) setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, active: p.active }])));
+      if (bodies[0].plans) setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, max_live_connections: p.max_live_connections ?? 1, max_stored_events: p.max_stored_events ?? 300, active: p.active }])));
     } catch (e) { setError(e.message); }
   }, [section, token]);
   React.useEffect(() => { load(); }, [load]);
@@ -173,6 +173,8 @@ function AdminSection({ section, token }) {
         <div className="plan-period">{plan.billing_period === 'monthly' ? 'MENSUAL' : 'ANUAL'}</div>
         <label>Nombre del plan<input value={prices[plan.code]?.name ?? plan.name} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],name:e.target.value}}))}/></label>
         <label>Precio (USD)<input type="number" min="0" step="0.01" value={prices[plan.code]?.price_usd ?? plan.price_usd} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],price_usd:e.target.value}}))}/></label>
+        <label>Conexiones LIVE permitidas<input type="number" min="1" max="100" step="1" value={prices[plan.code]?.max_live_connections ?? plan.max_live_connections ?? 1} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],max_live_connections:Number(e.target.value)}}))}/></label>
+        <label>Eventos guardados en historial<input type="number" min="50" max="10000" step="50" value={prices[plan.code]?.max_stored_events ?? plan.max_stored_events ?? 300} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],max_stored_events:Number(e.target.value)}}))}/></label>
         <label className="admin-toggle"><input type="checkbox" checked={prices[plan.code]?.active ?? plan.active} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],active:e.target.checked}}))}/> Plan visible para compra</label>
         <button className="auth-submit" disabled={busy} onClick={()=>savePlan(plan.code)}>Guardar cambios</button>
       </article>)}</div>
