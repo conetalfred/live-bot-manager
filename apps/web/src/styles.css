@@ -54,3 +54,25 @@ footer button{border:0;background:none;color:#7daee0;font-size:9px;cursor:pointe
 
 
 .subscription-actions{white-space:nowrap}.subscription-actions button{border:1px solid #294766;background:#10233b;color:#a9d7ff;border-radius:6px;padding:7px 9px;margin:2px;font:10px 'DM Sans';cursor:pointer}.subscription-actions button:last-child{border-color:#654044;color:#f0a4a8;background:#2a171e}.subscription-actions button:disabled{opacity:.5;cursor:wait}.admin-table td small{color:#7890ad;font-size:9px}
+
+
+/* Laboratorio Android local */
+.android-status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.android-status-grid .panel{display:grid;gap:9px}
+.android-status-grid small{font-size:9px;letter-spacing:.1em;color:#7891b1}
+.android-status-grid strong{font:600 20px 'Space Grotesk';color:#e8f3ff}
+.android-status-grid .local-online{color:#62dcae}.android-status-grid .local-offline{color:#f0b56d}
+.android-help ol{padding-left:20px;color:#b6c9e0;font-size:12px;line-height:1.9}
+.android-help a{color:#72baff}.android-help p{margin-bottom:0}
+.android-device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.android-device{display:grid;gap:13px}
+.android-device-head{display:flex;align-items:center;gap:10px}
+.android-phone-icon{width:40px;height:40px;border-radius:11px;background:#112e50;color:#69baff;display:grid;place-items:center}
+.android-device-head b,.android-device-head small{display:block}
+.android-device-head b{font-size:13px}.android-device-head small{font-size:10px;color:#8499b6;margin-top:4px}
+.android-led{margin-left:auto;width:8px;height:8px;border-radius:50%;background:#65758b}
+.android-led.on{background:#39d69c;box-shadow:0 0 10px #39d69c}
+.android-device label{display:grid;gap:7px;font-size:10px;color:#9eb2cc}
+.android-device select{height:39px;border:1px solid #29405d;border-radius:8px;background:#091525;color:#eaf3ff;padding:0 10px;font:12px 'DM Sans'}
+.android-device .muted{margin:0}
+@media(max-width:700px){.android-status-grid{grid-template-columns:1fr}.android-device-grid{grid-template-columns:1fr}}
