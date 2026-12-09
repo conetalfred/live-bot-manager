@@ -76,3 +76,12 @@ footer button{border:0;background:none;color:#7daee0;font-size:9px;cursor:pointe
 .android-device select{height:39px;border:1px solid #29405d;border-radius:8px;background:#091525;color:#eaf3ff;padding:0 10px;font:12px 'DM Sans'}
 .android-device .muted{margin:0}
 @media(max-width:700px){.android-status-grid{grid-template-columns:1fr}.android-device-grid{grid-template-columns:1fr}}
+
+
+.android-create-panel{display:grid;gap:14px}
+.android-create-panel h3{margin:0 0 5px;font-size:15px}
+.android-create-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.android-create-fields label{display:grid;gap:7px;font-size:10px;color:#9eb2cc}
+.android-create-fields select{height:40px;min-width:0;border:1px solid #29405d;border-radius:8px;background:#091525;color:#eaf3ff;padding:0 10px;font:12px 'DM Sans'}
+.android-warning{margin:0;color:#f0b56d;font-size:11px}
+@media(max-width:700px){.android-create-fields{grid-template-columns:1fr}}
