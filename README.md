@@ -86,3 +86,7 @@ No se deben presentar módulos pendientes como funciones ya disponibles.
 ## Laboratorio Android local (primera versión)
 
 El panel web puede comunicarse con `local-agent/agent.py`, un agente Python sin dependencias externas que escucha exclusivamente en `127.0.0.1:8765`. En Windows, instala Python 3 y Android Studio, instala Android Emulator desde SDK Manager, crea AVD distintos en Device Manager y ejecuta `local-agent/start-agent.bat`. Luego abre Laboratorio Android y pulsa Buscar dispositivos. Cada espacio inicia un AVD distinto en puertos separados. Comienza con un emulador; diez simultáneos pueden requerir recursos importantes. Los emuladores y sus datos permanecen en el PC, no en Railway. Esta primera versión administra procesos locales; no instala automáticamente Android Studio ni crea AVD por sí sola.
+
+## Acceso directo ALFRED IOS (iPhone)
+
+La web publica una página de instalación manual en `/alfred-ios.html` y el perfil en `/ALFRED-IOS.mobileconfig`. El perfil agrega un icono web que abre la página principal del servicio. Para actualizar el perfil, reemplaza el archivo en `apps/web/public/` y vuelve a desplegar el servicio Web en Railway.
