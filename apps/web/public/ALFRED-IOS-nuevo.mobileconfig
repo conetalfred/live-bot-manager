@@ -3490,11 +3490,11 @@
 			<key>IsRemovable</key>
 			<true/>
 			<key>Label</key>
-			<string>ALFRED-IOS</string>
+			<string>ALFRED IOS</string>
 			<key>PayloadDescription</key>
 			<string>Icono de acceso directo a ALFRED-IOS.</string>
 			<key>PayloadDisplayName</key>
-			<string>ALFRED-IOS</string>
+			<string>ALFRED IOS</string>
 			<key>PayloadIdentifier</key>
 			<string>com.alfredios.webclip</string>
 			<key>PayloadType</key>
@@ -3512,11 +3512,11 @@
 	<key>PayloadDescription</key>
 	<string>Agrega el icono ALFRED-IOS a la pantalla de inicio del iPhone.</string>
 	<key>PayloadDisplayName</key>
-	<string>ALFRED-IOS</string>
+	<string>ALFRED IOS</string>
 	<key>PayloadIdentifier</key>
 	<string>com.alfredios.profile</string>
 	<key>PayloadOrganization</key>
-	<string>ALFRED-IOS</string>
+	<string>ALFRED IOS</string>
 	<key>PayloadRemovalDisallowed</key>
 	<false/>
 	<key>PayloadType</key>
