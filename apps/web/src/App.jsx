@@ -490,7 +490,7 @@ function UnityWorkspace({ token }) {
         setMessage('El entorno remoto todavía no está conectado. Configura UNITY_DESKTOP_URL en el servicio API de Railway y despliega el servicio UNITY DESKTOP.');
         return;
       }
-      setDesktopUrl(body.desktopUrl.replace(/\\/+$/, ''));
+      setDesktopUrl(body.desktopUrl.replace(/\/+$/, ''));
       setStatus('online');
     } catch (error) {
       setStatus('error');
