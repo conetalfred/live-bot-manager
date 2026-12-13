@@ -1,7 +1,7 @@
 import React from 'react';
 import LiveClipper from './LiveClipper.jsx';
 import {
-  Activity, LayoutDashboard, Smartphone, RadioTower, Scissors, Users,
+  Activity, LayoutDashboard, Smartphone, RadioTower, Scissors, Users, FolderOpen,
   CreditCard, Settings, Menu, Bell, CircleHelp, Monitor, Eye, EyeOff,
   ArrowRight, ShieldCheck, Zap, LogOut, LockKeyhole, Mail, UserRound
 } from 'lucide-react';
@@ -11,6 +11,7 @@ const API = configuredApi.replace(/^https:\/\/live-bot-managerapi-production\.up
 const navigation = [
   [LayoutDashboard, 'Panel principal'],
   [Smartphone, 'Laboratorio Android'],
+  [FolderOpen, 'UNITY WORKSPACE'],
   [RadioTower, 'Gestión de LIVE'],
   [Scissors, 'LIVE Clipper'],
   [CreditCard, 'Mi suscripción']
@@ -467,6 +468,66 @@ function AndroidLab() {
     <div className="panel"><h3>Rendimiento y seguridad</h3><p className="muted">Cada AVD conserva sus datos y sesiones por separado. No instales APK de fuentes desconocidas. Con 16 GB de RAM empieza con uno o dos emuladores: diez simultáneos requieren más memoria y CPU. No expongas el agente local directamente a Internet.</p></div>
   </div>;
 }
+
+function UnityWorkspace() {
+  const endpoint = 'http://127.0.0.1:8765';
+  const [toolDirectory, setToolDirectory] = React.useState('C:\\Users\\DELL LATITUDE 7400\\OneDrive\\Escritorio\\ASSET BUNDLE EXTRACTOR');
+  const [status, setStatus] = React.useState('idle');
+  const [message, setMessage] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+
+  async function launchUabea() {
+    setBusy(true);
+    setStatus('checking');
+    setMessage('');
+    try {
+      const response = await fetch(endpoint + '/api/unity/launch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool_directory: toolDirectory })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'No se pudo iniciar UABEAvalonia.');
+      setStatus('online');
+      setMessage('UABEAvalonia se inició en Windows. Abre desde su ventana los archivos que quieras editar.');
+    } catch (error) {
+      setStatus('error');
+      setMessage(error.message || 'No se pudo conectar con el agente local. Comprueba que esté iniciado en este PC.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="admin-section">
+    <div className="admin-section-head">
+      <div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>UABEAvalonia</h2><p>Administra la herramienta con la que modificas los archivos internos de Unity.</p></div>
+      <span className={'state-pill ' + (status === 'online' ? 'is-active' : '')}>{status === 'online' ? 'VENTANA INICIADA' : status === 'checking' ? 'CONECTANDO…' : status === 'error' ? 'SIN CONEXIÓN' : 'AGENTE LOCAL'}</span>
+    </div>
+    <div className="panel">
+      <h3>Ubicación de UABEAvalonia</h3>
+      <p className="muted">Indica la carpeta que contiene UABEAvalonia.exe. El agente buscará ese ejecutable dentro de la carpeta.</p>
+      <label className="field-label">Carpeta de la herramienta
+        <input value={toolDirectory} onChange={e=>setToolDirectory(e.target.value)} placeholder="C:\\Ruta\\ASSET BUNDLE EXTRACTOR"/>
+      </label>
+      <button className="auth-submit" disabled={busy || !toolDirectory.trim()} onClick={launchUabea}>{busy ? 'Iniciando…' : 'Abrir UABEAvalonia en Windows'} <FolderOpen size={17}/></button>
+      {message && <div className={status === 'error' ? 'auth-error' : 'admin-feedback'}>{message}</div>}
+    </div>
+    <div className="panel">
+      <h3>Flujo de trabajo</h3>
+      <div className="plan-row"><span>Edición individual</span><b>Disponible en UABEAvalonia</b></div>
+      <div className="plan-row"><span>Varios archivos</span><b>Según las funciones nativas de UABEA</b></div>
+      <div className="plan-row"><span>Ventana Windows</span><b>Integración inicial</b></div>
+      <div className="plan-row"><span>Control desde navegador remoto</span><b>Fase posterior</b></div>
+      <p className="muted">Esta primera integración inicia la aplicación original; la selección de archivos, edición, importación y guardado se realizan en UABEAvalonia. No se modifica ningún archivo automáticamente.</p>
+    </div>
+    <div className="panel">
+      <h3>Formatos y respaldos</h3>
+      <p className="muted">Preparado para flujos con archivos .assets, .bundle, .resS, .resource, .dat, .manifest y recursos exportados. Antes de automatizar importaciones o reemplazos añadiremos copias de seguridad y validación por formato.</p>
+      <p className="muted">No abras el agente local a Internet. Para controlar este PC desde otro dispositivo necesitaremos un canal remoto autenticado y transmisión de pantalla.</p>
+    </div>
+  </div>;
+}
+
 function App() {
   const [session, setSession] = React.useState(null);
   const [checkingSession, setCheckingSession] = React.useState(true);
@@ -527,11 +588,12 @@ function App() {
       <section className="content">
         <div className="welcome-row"><div><p className="eyebrow">CENTRO DE CONTROL</p><h1>{active}</h1><p className="muted">Hola, {user.name || 'bienvenido'}. Administra tu plataforma desde aquí.</p></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'API conectada':apiState==='checking'?'Comprobando API…':apiState==='missing'?'Falta configurar API':'API sin conexión'}</div></div>
         {!hasAccess && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
+        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? <UnityWorkspace/> : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
           <div className="hero"><div><span className="hero-tag">PLATAFORMA MULTIPLATAFORMA</span><h2>Todo tu entorno LIVE,<br/><em>en un solo panel.</em></h2><p>Dispositivos, transmisiones y clips organizados en un espacio de trabajo.</p></div><div className="hero-art"><div className="orb orb-one"/><div className="orb orb-two"/><Monitor size={72} strokeWidth={1.1}/></div></div>
           <div className="section-heading"><h3>Módulos principales</h3><span>LIVE BOT MANAGER</span></div>
           <div className="module-grid">
             <article className="module-card"><div className="module-icon blue"><Smartphone/></div><h4>Laboratorio Android</h4><p>Administra hasta 10 espacios Android virtuales ejecutados localmente en tu PC.</p><span className="state-pill">AGENTE LOCAL</span><button className="refresh-button" onClick={()=>setActive("Laboratorio Android")}>Abrir módulo</button></article>
+            <article className="module-card"><div className="module-icon blue"><FolderOpen/></div><h4>UNITY WORKSPACE</h4><p>Abre UABEAvalonia y administra archivos y recursos internos de Unity desde tu espacio de trabajo.</p><span className="state-pill">INTEGRACIÓN WINDOWS</span><button className="refresh-button" onClick={()=>setActive('UNITY WORKSPACE')}>Abrir módulo</button></article>
             <article className="module-card"><div className="module-icon violet"><RadioTower/></div><h4>Gestión de LIVE</h4><p>Monitorea comentarios, regalos, follows y actividad de transmisiones públicas.</p><span className="state-pill is-active">LECTURA LIVE DISPONIBLE</span><button className="refresh-button" onClick={()=>setActive('Gestión de LIVE')}>Abrir módulo</button></article>
             <article className="module-card"><div className="module-icon cyan"><Scissors/></div><h4>LIVE Clipper</h4><p>Crea clips de transmisiones autorizadas de YouTube y TikTok, directamente desde tu navegador.</p><span className="state-pill is-active">CAPTURA LOCAL</span><button className="refresh-button" onClick={()=>setActive('LIVE Clipper')}>Abrir módulo</button></article>
           </div>
