@@ -793,12 +793,12 @@ function UnityWorkspace({ token }) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const hasBom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
       const content = new TextDecoder('utf-8', { fatal: true }).decode(hasBom ? bytes.subarray(3) : bytes);
-      const crlf = (content.match(/\\r\\n/g) || []).length;
-      const lf = (content.match(/(?<!\\r)\\n/g) || []).length;
-      const cr = (content.match(/\\r(?!\\n)/g) || []).length;
-      const lineEnding = crlf >= lf && crlf >= cr && crlf > 0 ? '\\r\\n' : cr > lf && cr > 0 ? '\\r' : '\\n';
+      const crlf = (content.match(/\r\n/g) || []).length;
+      const lf = (content.match(/(?<!\r)\n/g) || []).length;
+      const cr = (content.match(/\r(?!\n)/g) || []).length;
+      const lineEnding = crlf >= lf && crlf >= cr && crlf > 0 ? '\r\n' : cr > lf && cr > 0 ? '\r' : '\n';
       setEditingDump({ file, index, hasBom, lineEnding });
-      setEditingDumpText(content.replace(/\\r\\n|\\r/g, '\\n'));
+      setEditingDumpText(content.replace(/\r\n|\r/g, '\n'));
     } catch {
       setEditingDumpError('La dump no es texto UTF-8 válido. No se modificó.');
     } finally {
@@ -808,7 +808,7 @@ function UnityWorkspace({ token }) {
 
   function saveEditedDump() {
     if (!editingDump) return;
-    const serialized = editingDumpText.replace(/\\n/g, editingDump.lineEnding);
+    const serialized = editingDumpText.replace(/\n/g, editingDump.lineEnding);
     const body = new TextEncoder().encode(serialized);
     const output = new Uint8Array(body.length + (editingDump.hasBom ? 3 : 0));
     if (editingDump.hasBom) output.set([0xef, 0xbb, 0xbf], 0);
@@ -954,7 +954,7 @@ function UnityWorkspace({ token }) {
             <button className="refresh-button" type="button" onClick={()=>{setImportDumps(current=>current.filter((_,i)=>i!==index));if(editingDump?.index===index){setEditingDump(null);setEditingDumpText('');}}}>Quitar</button>
           </div>
           {editingDump?.index===index && <div style={{display:'grid',gap:'10px'}}>
-            <div className="plan-row"><span>Tamaño al guardar</span><b>{new TextEncoder().encode(editingDumpText.replace(/\\n/g, editingDump.lineEnding)).length + (editingDump.hasBom ? 3 : 0)} bytes</b></div>
+            <div className="plan-row"><span>Tamaño al guardar</span><b>{new TextEncoder().encode(editingDumpText.replace(/\n/g, editingDump.lineEnding)).length + (editingDump.hasBom ? 3 : 0)} bytes</b></div>
             <textarea aria-label={'Contenido de '+file.name} spellCheck="false" value={editingDumpText} onChange={e=>{setEditingDumpText(e.target.value);setEditingDumpMessage('');setEditingDumpError('');}} style={{width:'100%',minHeight:'420px',resize:'vertical',boxSizing:'border-box',padding:'14px',borderRadius:'10px',border:'1px solid var(--border, #334155)',background:'var(--input-bg, #0f172a)',color:'inherit',fontFamily:'Consolas, Monaco, monospace',fontSize:'13px',lineHeight:1.5}}/>
             <div style={{display:'flex',gap:'10px',flexWrap:'wrap'}}>
               <button className="auth-submit" type="button" onClick={saveEditedDump}>Guardar cambios</button>
