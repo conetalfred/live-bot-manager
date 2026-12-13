@@ -470,7 +470,7 @@ app.get('/api/v1/auth/me', requireDatabase, authenticate, async (req, res, next)
 });
 
 
-app.get('/api/v1/unity/desktop', requireDatabase, authenticate, (req, res) => {
+app.get('/api/v1/unity/desktop', requireDatabase, authenticate, requireSuperadmin, (req, res) => {
   const configured = String(process.env.UNITY_DESKTOP_URL || '').trim();
   if (!configured) return res.json({ desktopUrl: null, status: 'not_configured' });
   try {
