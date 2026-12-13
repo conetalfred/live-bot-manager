@@ -612,6 +612,8 @@ function UnityWorkspace({ token }) {
   const [dumpDownload, setDumpDownload] = React.useState(null);
   const [dumpSaveBusy, setDumpSaveBusy] = React.useState(false);
   const [dumpIndex, setDumpIndex] = React.useState([]);
+  const [dumpFiles, setDumpFiles] = React.useState([]);
+  const [dumpDownloadToken, setDumpDownloadToken] = React.useState('');
   const [dumpSearch, setDumpSearch] = React.useState('');
   const [selectedDump, setSelectedDump] = React.useState(null);
   const [importBundle, setImportBundle] = React.useState(null);
@@ -715,6 +717,8 @@ function UnityWorkspace({ token }) {
         try { return JSON.parse(decodeURIComponent(escape(atob(header)))); } catch { return []; }
       };
       const textDumpIndex=decodeIndex(response.headers.get('X-Dump-Index') || '');
+      setDumpFiles(textDumpIndex);
+      setDumpDownloadToken(response.headers.get('X-Dump-Download-Token') || '');
       const assetIndex=decodeIndex(response.headers.get('X-Asset-Index') || '');
       const parsedIndex=assetIndex.map((item,index)=>{
         const matchingDump=textDumpIndex.find(dump=>String(dump.pathId)===String(item.pathId) && dump.filename?.includes(item.sourceFile || ''));
@@ -733,6 +737,36 @@ function UnityWorkspace({ token }) {
       setDumpMessage('ZIP preparado ('+(blob.size/1024/1024).toFixed(2)+' MB): '+primaryAssetCount+' recursos convertidos, '+dumpCount+' dumps TXT y '+bundleFileCount+' archivos internos. Pulsa “Descargar ZIP” para guardarlo.');
     } catch(err) { setDumpError(err.message || 'No se pudo completar la extracción.'); }
     finally { setDumpBusy(false); }
+  }
+
+  async function downloadSingleDump(item, index) {
+    if (!dumpDownloadToken) { setDumpError('No hay una sesión activa para descargar las dumps. Vuelve a extraer el archivo.'); return; }
+    setDumpError('');
+    try {
+      const response = await fetch(API + '/api/v1/unity/extract-dumps/' + encodeURIComponent(dumpDownloadToken) + '/' + index, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(detail.message || 'No se pudo descargar ' + item.filename + '.');
+      }
+      const blob = await response.blob();
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="([^"]+)"/i);
+      const filename = match ? match[1] : item.filename;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setDumpMessage('Descarga iniciada: ' + filename);
+    } catch (err) {
+      setDumpError(err.message || 'No se pudo descargar la dump.');
+    }
   }
 
   async function saveDumpZip() {
@@ -893,6 +927,14 @@ function UnityWorkspace({ token }) {
       <p className="muted">El ZIP incluye Primary-Assets (texturas, modelos, audio y otros formatos compatibles), Dumps-TXT y Bundle-Files. Se conservan los nombres y las rutas que exportan las herramientas.</p>
       {dumpMessage && <div className="admin-feedback">{dumpMessage}</div>}
       {dumpDownload && <button className="auth-submit" type="button" onClick={saveDumpZip} disabled={dumpSaveBusy} style={{display:'flex',alignItems:'center',justifyContent:'center',textAlign:'center'}}>{dumpSaveBusy ? 'Preparando ZIP…' : 'Guardar ZIP en Archivos / Descargar · '+(dumpDownload.size/1024/1024).toFixed(2)+' MB'} <ArrowRight size={17}/></button>}
+      {dumpFiles.length > 0 && <div className="panel" style={{display:'grid',gap:'10px',marginTop:'8px'}}>
+        <div><h3 style={{margin:'0 0 4px'}}>Descargar dumps individuales</h3><p className="muted">Cada botón guarda el TXT con el nombre original exacto que exportó UABEA.</p></div>
+        {dumpFiles.map((item,index)=><div key={item.filename + ':' + index} className="plan-row" style={{gap:'10px',flexWrap:'wrap'}}>
+          <span style={{overflowWrap:'anywhere',flex:1,minWidth:'180px'}}>{item.filename}</span>
+          <span className="muted">{Number(item.size).toLocaleString()} bytes</span>
+          <button className="refresh-button" type="button" onClick={()=>downloadSingleDump(item,index)}>Descargar</button>
+        </div>)}
+      </div>}
       {dumpIndex.length > 0 && <div style={{display:'grid',gap:'12px',marginTop:'8px'}}>
         <div className="admin-section-head" style={{marginBottom:0}}><div><span className="hero-tag">UABEA · ASSETS INFO</span><h3 style={{margin:'4px 0'}}>Contenido del AssetBundle</h3><p className="muted">Objetos del Bundle: {dumpIndex.length}. Busca Male, Female o el nombre de cualquier objeto.</p></div></div>
         <input value={dumpSearch} onChange={e=>setDumpSearch(e.target.value)} placeholder="Buscar por nombre, Path ID o contenedor…" style={{width:'100%',boxSizing:'border-box'}}/>
