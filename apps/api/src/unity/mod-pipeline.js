@@ -248,14 +248,13 @@ async function runUabeaWithDirectoryRecovery(args, cwd) {
   throw new Error('UABEA agotó los reintentos de creación de carpetas.');
 }
 
-async function collectDumpFiles(directory, prefix, output = [], insideDumpFolder = false) {
+async function collectDumpFiles(directory, prefix, output = []) {
   const entries = await fs.readdir(directory, { withFileTypes: true });
   for (const entry of entries) {
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      const isDumpFolder = insideDumpFolder || entry.name.startsWith(prefix);
-      await collectDumpFiles(fullPath, prefix, output, isDumpFolder);
-    } else if (entry.isFile() && insideDumpFolder &&
+      await collectDumpFiles(fullPath, prefix, output);
+    } else if (entry.isFile() && entry.name.toLowerCase().startsWith(prefix.toLowerCase()) &&
       entry.name.toLowerCase().endsWith('.txt')) {
       output.push(fullPath);
     }
@@ -486,57 +485,56 @@ router.post(
       const originalBaseName = path.parse(originalFileName).name || 'assetbundle';
       tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-dumps-'));
 
-      // Export text dumps (TXT) from every container.
+      // Detecta si la entrada es un AssetBundle o un archivo SerializedFile (.assets/CAB).
+      // Los SerializedFile se abren directamente; no deben pasar por AssetBundleHeader.Read().
+      const bundleSignature = bundle.data.subarray(0, 7).toString('ascii');
+      const isAssetBundle = ['UnityFS', 'UnityRaw', 'UnityWeb'].includes(bundleSignature);
       const dumpWorkDir = path.join(tempDir, 'dump-work');
-      await fs.mkdir(dumpWorkDir);
-      await fs.writeFile(path.join(dumpWorkDir, originalFileName), bundle.data);
-      const extractionWarnings = [];
-      let dumpFiles = [];
-      try {
-        await runUabeaWithDirectoryRecovery(['exportdumps', './' + originalFileName, '-all'], dumpWorkDir);
-        dumpFiles = await collectDumpFiles(dumpWorkDir, originalFileName + '_CAB-');
-      } catch (error) {
-        // Some Unity containers use signatures that this UABEA build cannot read.
-        // Keep the request alive so AssetRipper can still recover supported assets.
-        extractionWarnings.push('UABEA dump inicial: ' + String(error.message || error).slice(0, 1200));
-        console.warn('[Unity dumps] initial UABEA export skipped:', String(error.message || error).slice(0, 1200));
-      }
-
-      // Export the bundle's embedded serialized files (for example CAB/asset files),
-      // not just their textual dumps. -md decompresses in memory and avoids .decomp leftovers.
       const bundleExportDir = path.join(tempDir, 'bundle-export');
+      await fs.mkdir(dumpWorkDir);
       await fs.mkdir(bundleExportDir);
       const bundleForExport = path.join(bundleExportDir, originalFileName);
       await fs.writeFile(bundleForExport, bundle.data);
+      const extractionWarnings = [];
+      let dumpFiles = [];
       let exportedFiles = [];
-      try {
-        await runUabeaWithDirectoryRecovery(['batchexportbundle', './bundle-export', '-md'], tempDir);
-        exportedFiles = (await collectFilesRecursive(bundleExportDir))
-          .filter(file => path.resolve(file) !== path.resolve(bundleForExport));
-      } catch (error) {
-        extractionWarnings.push('UABEA exportación del Bundle: ' + String(error.message || error).slice(0, 1200));
-        console.warn('[Unity bundle export] UABEA export skipped:', String(error.message || error).slice(0, 1200));
+
+      if (isAssetBundle) {
+        // Extrae los SerializedFile/CAB que contiene el AssetBundle.
+        try {
+          await runUabeaWithDirectoryRecovery(['batchexportbundle', './bundle-export', '-md'], tempDir);
+          exportedFiles = (await collectFilesRecursive(bundleExportDir))
+            .filter(file => path.resolve(file) !== path.resolve(bundleForExport));
+        } catch (error) {
+          extractionWarnings.push('UABEA exportación del Bundle: ' + String(error.message || error).slice(0, 1200));
+          console.warn('[Unity bundle export] UABEA export skipped:', String(error.message || error).slice(0, 1200));
+        }
+      } else {
+        // Entrada directa .assets/CAB: UABEA debe cargarla como SerializedFile, no como Bundle.
+        exportedFiles = [bundleForExport];
       }
 
-      // IMPORTANT: a UnityFS bundle's first exportdumps pass only dumps the
-      // AssetBundle wrapper. Each embedded CAB/serialized file must also be
-      // opened by UABEA and dumped separately to expose its actual Unity objects.
+      // UABEA genera <archivo-CAB>-<nombre-del-objeto>-<PathID>.txt en la misma carpeta
+      // del SerializedFile. Recogemos esos archivos por prefijo, sin exigir carpetas CAB.
       for (let index = 0; index < exportedFiles.length; index += 1) {
         const serializedFile = exportedFiles[index];
         const serializedName = path.basename(serializedFile);
         const serializedDumpDir = path.join(dumpWorkDir, 'serialized-' + index);
         await fs.mkdir(serializedDumpDir, { recursive: true });
-        await fs.copyFile(serializedFile, path.join(serializedDumpDir, serializedName));
+        const localSerializedFile = path.join(serializedDumpDir, serializedName);
+        if (path.resolve(serializedFile) !== path.resolve(localSerializedFile)) {
+          await fs.copyFile(serializedFile, localSerializedFile);
+        }
         try {
           await runUabeaWithDirectoryRecovery(
-            ['exportdumps', './' + serializedName, '-all'],
+            ['exportassetdumps', './' + serializedName, '-all'],
             serializedDumpDir
           );
-          const nestedDumps = await collectDumpFiles(serializedDumpDir, serializedName + '_CAB-');
-          dumpFiles.push(...nestedDumps);
+          const namedDumps = await collectDumpFiles(serializedDumpDir, serializedName + '-');
+          dumpFiles.push(...namedDumps);
         } catch (error) {
-          extractionWarnings.push('UABEA no pudo leer ' + serializedName + ': ' + String(error.message || error).slice(0, 900));
-          console.warn('[Unity nested dumps] skipped', serializedName, String(error.message || error).slice(0, 900));
+          extractionWarnings.push('UABEA no pudo extraer objetos de ' + serializedName + ': ' + String(error.message || error).slice(0, 1000));
+          console.warn('[Unity serialized dumps] skipped', serializedName, String(error.message || error).slice(0, 1000));
         }
       }
 
@@ -564,7 +562,13 @@ router.post(
       // Convert Unity assets to usable formats (PNG, GLB, WAV, text, etc.)
       // with the official AssetRipper primary-content exporter.
       const primaryOutputDir = path.join(tempDir, 'primary-assets');
-      const primaryFiles = await exportPrimaryAssetsWithAssetRipper(bundleForExport, primaryOutputDir);
+      let primaryFiles = [];
+      try {
+        primaryFiles = await exportPrimaryAssetsWithAssetRipper(bundleForExport, primaryOutputDir);
+      } catch (error) {
+        extractionWarnings.push('AssetRipper: ' + String(error.message || error).slice(0, 1200));
+        console.warn('[AssetRipper] primary export skipped:', String(error.message || error).slice(0, 1200));
+      }
 
       if (dumpFiles.length === 0 && exportedFiles.length === 0 && primaryFiles.length === 0) {
         return res.status(422).json({
