@@ -496,58 +496,72 @@ router.post('/equalize-size', express.raw({ type: 'multipart/form-data', limit: 
     const original = files.get('original');
     const modified = files.get('modified');
     if (!original?.data.length || !modified?.data.length) return res.status(400).json({ error: 'upload_incomplete', message: 'Se necesitan los dos archivos: original y modificado.' });
-    if (modified.data.length > original.data.length) {
-      return res.status(422).json({
-        error: 'modified_file_too_large',
-        originalBytes: original.data.length,
-        modifiedBytes: modified.data.length,
-        message: 'El archivo modificado es más grande que el original. El Igualador solo rellena con bytes 00; no recorta contenido.'
-      });
-    }
+    // Igualar tamaños sin cortar contenido arbitrariamente.
+    // Archivos menores: rellenar con 00. Archivos mayores: retirar solo padding 00
+    // contiguo en una zona segura y verificable; si no alcanza, bloquear.
+    let result = Buffer.from(modified.data);
+    const sizeDifference = original.data.length - result.length;
+    const isUnityFs = result.length >= 7 && result.subarray(0, 7).toString('ascii') === 'UnityFS';
 
-    // Completa la diferencia con bytes 00, sin eliminar contenido modificado.
-    // En UnityFS también actualiza totalFileSize y conserva los metadatos al final.
-    let result = modified.data;
-    const paddingLength = original.data.length - modified.data.length;
-    if (paddingLength > 0) {
-      const buffer = modified.data;
-      const isUnityFs = buffer.length >= 7 && buffer.subarray(0, 7).toString('ascii') === 'UnityFS';
-      if (isUnityFs) {
-        const signatureEnd = buffer.indexOf(0);
-        if (signatureEnd < 0) throw new Error('La cabecera UnityFS no es válida.');
-        let offset = signatureEnd + 1 + 4;
-        const readCString = () => {
-          const end = buffer.indexOf(0, offset);
-          if (end < 0) throw new Error('La cabecera UnityFS está incompleta.');
-          offset = end + 1;
-        };
-        readCString();
-        readCString();
-        const sizeOffset = offset;
-        if (sizeOffset + 20 > buffer.length) throw new Error('La cabecera UnityFS está incompleta.');
-        const declaredSize = Number(buffer.readBigUInt64BE(sizeOffset));
-        const compressedInfoSize = buffer.readUInt32BE(sizeOffset + 8);
-        const headerFlags = buffer.readUInt32BE(sizeOffset + 16);
-        if (!Number.isSafeInteger(declaredSize) || declaredSize !== buffer.length) {
-          throw new Error('El tamaño declarado en la cabecera UnityFS no coincide con el archivo modificado. No se rellenó para evitar dañarlo.');
+    if (isUnityFs) {
+      const signatureEnd = result.indexOf(0);
+      if (signatureEnd < 0) throw new Error('La cabecera UnityFS no es válida.');
+      let offset = signatureEnd + 1 + 4;
+      const readCString = () => {
+        const end = result.indexOf(0, offset);
+        if (end < 0) throw new Error('La cabecera UnityFS está incompleta.');
+        offset = end + 1;
+      };
+      readCString();
+      readCString();
+      const sizeOffset = offset;
+      if (sizeOffset + 20 > result.length) throw new Error('La cabecera UnityFS está incompleta.');
+      const declaredSize = Number(result.readBigUInt64BE(sizeOffset));
+      const compressedInfoSize = result.readUInt32BE(sizeOffset + 8);
+      const headerFlags = result.readUInt32BE(sizeOffset + 16);
+      if (!Number.isSafeInteger(declaredSize) || declaredSize !== result.length) {
+        throw new Error('El tamaño declarado en UnityFS no coincide con el archivo modificado. No se alteró.');
+      }
+
+      if (sizeDifference > 0) {
+        result = Buffer.concat([result, Buffer.alloc(sizeDifference, 0)]);
+      } else if (sizeDifference < 0) {
+        const excess = -sizeDifference;
+        let removableStart;
+        let removableEnd;
+        if ((headerFlags & 0x80) !== 0) {
+          const infoOffset = result.length - compressedInfoSize;
+          if (compressedInfoSize < 1 || infoOffset < sizeOffset + 20) {
+            throw new Error('La tabla UnityFS al final no tiene una ubicación válida. No se alteró.');
+          }
+          removableEnd = infoOffset;
+          removableStart = removableEnd;
+          while (removableStart > sizeOffset + 20 && result[removableStart - 1] === 0) removableStart--;
+        } else {
+          removableEnd = result.length;
+          removableStart = removableEnd;
+          while (removableStart > sizeOffset + 20 && result[removableStart - 1] === 0) removableStart--;
+        }
+        if (removableEnd - removableStart < excess) {
+          throw new Error('No hay suficientes bytes 00 de relleno identificables en una zona segura. No se eliminó contenido.');
         }
         if ((headerFlags & 0x80) !== 0) {
-          const infoOffset = buffer.length - compressedInfoSize;
-          if (compressedInfoSize < 1 || infoOffset < sizeOffset + 20) {
-            throw new Error('La tabla UnityFS al final del archivo no tiene una ubicación válida.');
-          }
-          result = Buffer.concat([
-            buffer.subarray(0, infoOffset),
-            Buffer.alloc(paddingLength, 0),
-            buffer.subarray(infoOffset)
-          ]);
+          result = Buffer.concat([result.subarray(0, removableEnd - excess), result.subarray(removableEnd)]);
         } else {
-          result = Buffer.concat([buffer, Buffer.alloc(paddingLength, 0)]);
+          result = result.subarray(0, result.length - excess);
         }
-        result.writeBigUInt64BE(BigInt(original.data.length), sizeOffset);
-      } else {
-        result = Buffer.concat([buffer, Buffer.alloc(paddingLength, 0)]);
       }
+      result.writeBigUInt64BE(BigInt(original.data.length), sizeOffset);
+    } else if (sizeDifference > 0) {
+      result = Buffer.concat([result, Buffer.alloc(sizeDifference, 0)]);
+    } else if (sizeDifference < 0) {
+      const excess = -sizeDifference;
+      let removableStart = result.length;
+      while (removableStart > 0 && result[removableStart - 1] === 0) removableStart--;
+      if (result.length - removableStart < excess) {
+        throw new Error('No hay suficientes bytes 00 al final para retirarlos con seguridad. No se eliminó contenido.');
+      }
+      result = result.subarray(0, result.length - excess);
     }
     if (result.length !== original.data.length) throw new Error('No se pudo completar el relleno al tamaño exacto.');
     const baseName = path.basename(modified.filename || 'archivo-modificado');
