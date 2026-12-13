@@ -470,6 +470,21 @@ app.get('/api/v1/auth/me', requireDatabase, authenticate, async (req, res, next)
 });
 
 
+app.get('/api/v1/unity/desktop', requireDatabase, authenticate, (req, res) => {
+  const configured = String(process.env.UNITY_DESKTOP_URL || '').trim();
+  if (!configured) return res.json({ desktopUrl: null, status: 'not_configured' });
+  try {
+    const parsed = new URL(configured);
+    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+      return res.status(503).json({ error: 'unity_desktop_url_invalid', message: 'UNITY_DESKTOP_URL debe usar HTTPS.' });
+    }
+    res.set('Cache-Control', 'no-store');
+    return res.json({ desktopUrl: parsed.origin, status: 'configured' });
+  } catch {
+    return res.status(503).json({ error: 'unity_desktop_url_invalid', message: 'La URL del escritorio remoto no es válida.' });
+  }
+});
+
 app.get('/api/v1/live/connections', requireDatabase, authenticate, requireActiveSubscription, async (req, res, next) => {
   try {
     const result = await pool.query(
