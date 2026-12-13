@@ -1,5 +1,7 @@
 FROM alpine/git:latest AS uabea-source
-RUN git clone --depth 1 https://github.com/alexz006/UABEA-CLI.git /src/UABEA-CLI
+RUN git clone --depth 1 https://github.com/alexz006/UABEA-CLI.git /src/UABEA-CLI \
+ && wget -q -O /tmp/classdata.tpk https://raw.githubusercontent.com/nesrak1/UABEA/057e2f6ae67ebc94a38faca9f946f8577162fa99/ReleaseFiles/classdata.tpk \
+ && echo '129e1f80f930415db6779fe6089afa75280cb51462bcee812beab6cd81a764c6  /tmp/classdata.tpk' | sha256sum -c -
 
 FROM mcr.microsoft.com/dotnet/sdk:6.0 AS uabea-build
 COPY --from=uabea-source /src/UABEA-CLI /tmp/UABEA-CLI
@@ -18,6 +20,7 @@ COPY apps/web/package.json ./apps/web/package.json
 RUN npm ci --omit=dev
 COPY . .
 COPY --from=uabea-build /opt/uabea /opt/uabea
+COPY --from=uabea-source /tmp/classdata.tpk /opt/uabea/classdata.tpk
 RUN chmod +x /opt/uabea/UABEAvalonia
 ENV UABEA_CLI_PATH=/opt/uabea/UABEAvalonia
 CMD ["npm","run","start","--workspace=@live-bot-manager/api"]
