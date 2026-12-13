@@ -469,61 +469,73 @@ function AndroidLab() {
   </div>;
 }
 
-function UnityWorkspace() {
-  const endpoint = 'http://127.0.0.1:8765';
-  const [toolDirectory, setToolDirectory] = React.useState('C:\\Users\\DELL LATITUDE 7400\\OneDrive\\Escritorio\\ASSET BUNDLE EXTRACTOR');
-  const [status, setStatus] = React.useState('idle');
+function UnityWorkspace({ token }) {
+  const [desktopUrl, setDesktopUrl] = React.useState('');
+  const [status, setStatus] = React.useState('loading');
   const [message, setMessage] = React.useState('');
-  const [busy, setBusy] = React.useState(false);
+  const [refreshKey, setRefreshKey] = React.useState(0);
 
-  async function launchUabea() {
-    setBusy(true);
-    setStatus('checking');
+  const loadDesktop = React.useCallback(async () => {
+    setStatus('loading');
     setMessage('');
     try {
-      const response = await fetch(endpoint + '/api/unity/launch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tool_directory: toolDirectory })
+      const response = await fetch(API + '/api/v1/unity/desktop', {
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' }
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || 'No se pudo iniciar UABEAvalonia.');
+      if (!response.ok) throw new Error(body.message || 'No se pudo consultar el entorno remoto.');
+      if (!body.desktopUrl) {
+        setDesktopUrl('');
+        setStatus('unconfigured');
+        setMessage('El entorno remoto todavía no está conectado. Configura UNITY_DESKTOP_URL en el servicio API de Railway y despliega el servicio UNITY DESKTOP.');
+        return;
+      }
+      setDesktopUrl(body.desktopUrl.replace(/\\/+$/, ''));
       setStatus('online');
-      setMessage('UABEAvalonia se inició en Windows. Abre desde su ventana los archivos que quieras editar.');
     } catch (error) {
       setStatus('error');
-      setMessage(error.message || 'No se pudo conectar con el agente local. Comprueba que esté iniciado en este PC.');
-    } finally {
-      setBusy(false);
+      setMessage(error.message || 'No se pudo conectar con LIVE BOT MANAGER API.');
     }
-  }
+  }, [token]);
+
+  React.useEffect(() => { loadDesktop(); }, [loadDesktop]);
+
+  const viewerUrl = desktopUrl
+    ? desktopUrl + '/vnc.html?autoconnect=1&resize=remote&path=websockify'
+    : '';
 
   return <div className="admin-section">
     <div className="admin-section-head">
-      <div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>UABEAvalonia</h2><p>Administra la herramienta con la que modificas los archivos internos de Unity.</p></div>
-      <span className={'state-pill ' + (status === 'online' ? 'is-active' : '')}>{status === 'online' ? 'VENTANA INICIADA' : status === 'checking' ? 'CONECTANDO…' : status === 'error' ? 'SIN CONEXIÓN' : 'AGENTE LOCAL'}</span>
+      <div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>UABEAvalonia remoto</h2><p>Tu editor Unity se ejecuta en el servidor y se controla desde este navegador, también en teléfonos.</p></div>
+      <span className={'state-pill ' + (status === 'online' ? 'is-active' : '')}>{status === 'online' ? 'SERVIDOR CONFIGURADO' : status === 'loading' ? 'CONECTANDO…' : status === 'unconfigured' ? 'PENDIENTE DE CONFIGURACIÓN' : 'SIN CONEXIÓN'}</span>
+    </div>
+    {message && <div className={status === 'error' ? 'auth-error' : 'admin-feedback'}>{message}</div>}
+    {viewerUrl ? <div className="panel" style={{padding:'10px'}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'10px',flexWrap:'wrap',padding:'4px 4px 12px'}}>
+        <div><h3 style={{margin:'0 0 4px'}}>Escritorio remoto</h3><p className="muted" style={{margin:0,fontSize:'13px'}}>Inicia sesión en la ventana si el servidor solicita usuario y contraseña.</p></div>
+        <button className="refresh-button" onClick={()=>setRefreshKey(v=>v+1)}>Recargar escritorio</button>
+      </div>
+      <div style={{width:'100%',height:'min(76vh, 900px)',minHeight:'420px',background:'#111827',borderRadius:'10px',overflow:'hidden'}}>
+        <iframe key={refreshKey} title="Escritorio remoto UABEAvalonia" src={viewerUrl} style={{width:'100%',height:'100%',border:0,display:'block'}} allow="clipboard-read; clipboard-write; fullscreen" referrerPolicy="no-referrer" />
+      </div>
+      <p className="muted" style={{fontSize:'12px',margin:'10px 2px 2px'}}>En móvil, gira el teléfono a horizontal para trabajar con más espacio. Puedes usar zoom del navegador; los cambios se guardan en el volumen del servidor.</p>
+    </div> : <div className="panel">
+      <h3>Entorno de edición en la nube</h3>
+      <p className="muted">Esta integración ya no utiliza 127.0.0.1 ni depende del agente Windows. El escritorio remoto se publica como un servicio independiente de Railway y se incrusta aquí después de autenticar tu cuenta.</p>
+      <button className="auth-submit" onClick={loadDesktop} disabled={status==='loading'}>{status==='loading'?'Consultando…':'Comprobar conexión'} <Monitor size={17}/></button>
+    </div>}
+    <div className="panel">
+      <h3>Flujo de trabajo y archivos</h3>
+      <div className="plan-row"><span>Edición individual</span><b>UABEAvalonia remoto</b></div>
+      <div className="plan-row"><span>Varios archivos</span><b>Funciones nativas de UABEA</b></div>
+      <div className="plan-row"><span>Acceso desde teléfono</span><b>Escritorio integrado</b></div>
+      <div className="plan-row"><span>Almacenamiento</span><b>Volumen persistente Railway</b></div>
+      <p className="muted">Trabaja sobre copias de tus archivos. El almacenamiento persistente debe estar montado en /workspace en el servicio UNITY DESKTOP. No se modifica automáticamente ningún archivo de tu PC.</p>
     </div>
     <div className="panel">
-      <h3>Ubicación de UABEAvalonia</h3>
-      <p className="muted">Indica la carpeta que contiene UABEAvalonia.exe. El agente buscará ese ejecutable dentro de la carpeta.</p>
-      <label className="field-label">Carpeta de la herramienta
-        <input value={toolDirectory} onChange={e=>setToolDirectory(e.target.value)} placeholder="C:\\Ruta\\ASSET BUNDLE EXTRACTOR"/>
-      </label>
-      <button className="auth-submit" disabled={busy || !toolDirectory.trim()} onClick={launchUabea}>{busy ? 'Iniciando…' : 'Abrir UABEAvalonia en Windows'} <FolderOpen size={17}/></button>
-      {message && <div className={status === 'error' ? 'auth-error' : 'admin-feedback'}>{message}</div>}
-    </div>
-    <div className="panel">
-      <h3>Flujo de trabajo</h3>
-      <div className="plan-row"><span>Edición individual</span><b>Disponible en UABEAvalonia</b></div>
-      <div className="plan-row"><span>Varios archivos</span><b>Según las funciones nativas de UABEA</b></div>
-      <div className="plan-row"><span>Ventana Windows</span><b>Integración inicial</b></div>
-      <div className="plan-row"><span>Control desde navegador remoto</span><b>Fase posterior</b></div>
-      <p className="muted">Esta primera integración inicia la aplicación original; la selección de archivos, edición, importación y guardado se realizan en UABEAvalonia. No se modifica ningún archivo automáticamente.</p>
-    </div>
-    <div className="panel">
-      <h3>Formatos y respaldos</h3>
-      <p className="muted">Preparado para flujos con archivos .assets, .bundle, .resS, .resource, .dat, .manifest y recursos exportados. Antes de automatizar importaciones o reemplazos añadiremos copias de seguridad y validación por formato.</p>
-      <p className="muted">No abras el agente local a Internet. Para controlar este PC desde otro dispositivo necesitaremos un canal remoto autenticado y transmisión de pantalla.</p>
+      <h3>Formatos compatibles con tu flujo</h3>
+      <p className="muted">Archivos .assets, .bundle, .resS, .resource, .dat, .manifest y recursos exportados. Los archivos binarios se editan con UABEA; los archivos de texto y configuración pueden trabajarse con sus herramientas correspondientes.</p>
+      <p className="muted">El acceso al escritorio remoto debe protegerse con autenticación propia y TLS. No publiques el puerto VNC directamente a Internet.</p>
     </div>
   </div>;
 }
