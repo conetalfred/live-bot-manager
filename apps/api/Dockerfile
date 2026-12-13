@@ -34,8 +34,6 @@ RUN wget -q -O /tmp/assetripper.tar.xz https://github.com/AssetRipper/AssetRippe
  && chmod +x /opt/assetripper/AssetRipper.GUI.Free \
  && test -x /opt/assetripper/AssetRipper.GUI.Free
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0-bookworm-slim AS assetripper-runtime
-
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates zip libicu72 libfontconfig1 libfreetype6 libx11-6 libice6 libsm6 \
@@ -49,11 +47,8 @@ RUN npm ci --omit=dev
 COPY . .
 COPY --from=uabea-build /opt/uabea /opt/uabea
 COPY --from=assetripper-download /opt/assetripper /opt/assetripper
-COPY --from=assetripper-runtime /usr/share/dotnet /usr/share/dotnet
 COPY --from=uabea-source /tmp/classdata.tpk /opt/uabea/classdata.tpk
 RUN chmod +x /opt/uabea/UABEAvalonia
 ENV UABEA_CLI_PATH=/opt/uabea/UABEAvalonia
 ENV ASSET_RIPPER_PATH=/opt/assetripper/AssetRipper.GUI.Free
-ENV DOTNET_ROOT=/usr/share/dotnet
-ENV PATH=/usr/share/dotnet:$PATH
 CMD ["npm","run","start","--workspace=@live-bot-manager/api"]
