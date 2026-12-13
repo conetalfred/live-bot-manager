@@ -108,7 +108,7 @@ namespace UABEAvalonia
             using AssetsFileReader packedReader = new AssetsFileReader(packedFile);
             AssetBundleFile packedBundle = new AssetBundleFile();
             packedBundle.Read(packedReader);
-            AssetBundleCompressionType preferredCompression = packedBundle.Header.GetCompressionType();
+            AssetBundleCompressionType preferredCompression = (AssetBundleCompressionType)packedBundle.Header.GetCompressionType();
 
             using MemoryStream unpackedStream = new MemoryStream();
             using (AssetsFileWriter unpackedWriter = new AssetsFileWriter(unpackedStream))
