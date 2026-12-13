@@ -851,7 +851,7 @@ function UnityWorkspace({ token }) {
       <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Editor de texto</button>
     </div>
-    <div className="admin-section-head"><div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>Igualador de archivos</h2><p>Compara el original y el modificado. La descarga solo se habilita si el tamaño coincide exactamente.</p></div></div>
+    <div className="admin-section-head"><div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>Igualador de archivos</h2><p>Compara ambos archivos y ajusta el modificado al tamaño exacto del original.</p></div></div>
     <div className="panel" style={{display:'grid',gap:'16px'}}>
       <div style={{display:'grid',gap:'6px'}}><h3>1. Archivo original</h3><input type="file" onChange={e=>{setOriginalForEqualizer(e.target.files?.[0]||null);setEqualizerError('');setEqualizerMessage('');}}/>{originalForEqualizer&&<div className="plan-row"><span>{originalForEqualizer.name}</span><b>{originalForEqualizer.size.toLocaleString()} bytes</b></div>}</div>
       <div style={{display:'grid',gap:'6px'}}><h3>2. Archivo modificado</h3><input type="file" onChange={e=>{setModifiedForEqualizer(e.target.files?.[0]||null);setEqualizerError('');setEqualizerMessage('');}}/>{modifiedForEqualizer&&<div className="plan-row"><span>{modifiedForEqualizer.name}</span><b>{modifiedForEqualizer.size.toLocaleString()} bytes</b></div>}</div>
@@ -861,17 +861,19 @@ function UnityWorkspace({ token }) {
         try {
           const form=new FormData();form.append('original',originalForEqualizer,originalForEqualizer.name);form.append('modified',modifiedForEqualizer,modifiedForEqualizer.name);
           const response=await fetch(API+'/api/v1/unity/equalize-size',{method:'POST',headers:{Authorization:'Bearer '+token},body:form});
-          if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error((detail.message||'No se pudo verificar el tamaño.')+(detail.originalBytes&&detail.modifiedBytes?' Original: '+Number(detail.originalBytes).toLocaleString()+' bytes; modificado: '+Number(detail.modifiedBytes).toLocaleString()+' bytes.':''));}
+          if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(detail.message||'No se pudo igualar el tamaño.');}
+          const contentType=response.headers.get('Content-Type')||'';
+          if(contentType.includes('application/json')){const detail=await response.json();setEqualizerMessage(detail.message||'Los archivos tienen el mismo tamaño. Son iguales en tamaño.');return;}
           const blob=await response.blob();const expected=Number(response.headers.get('X-Original-Size')||originalForEqualizer.size);
-          if(blob.size!==expected||response.headers.get('X-Size-Verified')!=='true')throw new Error('La verificación final falló. La descarga fue bloqueada.');
           const disposition=response.headers.get('Content-Disposition')||'';const match=disposition.match(/filename="?([^";]+)"?/i);const filename=match?match[1]:'archivo-igualado';
           const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
-          setEqualizerMessage('Verificación completada. El archivo modificado ya tenía exactamente '+expected.toLocaleString()+' bytes; se descargó sin alterar su contenido.');
+          const operation=response.headers.get('X-Equalizer-Operation');
+          setEqualizerMessage('Archivo igualado y descargado: '+blob.size.toLocaleString()+' bytes.'+(operation==='padding-00'?' Se agregaron bytes 00.':operation==='trim-end'?' Se quitaron bytes del final.':''));
         }catch(err){setEqualizerError(err.message||'No se pudo igualar el archivo.');}finally{setEqualizerBusy(false);}
       }}>{equalizerBusy?'Verificando…':'Verificar tamaño y descargar'}</button>
       {equalizerMessage&&<div className="admin-feedback">{equalizerMessage}</div>}{equalizerError&&<div className="auth-error">{equalizerError}</div>}
     </div>
-    <div className="panel"><h3>Protección del archivo</h3><p className="muted">No se eliminan bytes ni se añaden rellenos genéricos. Si los tamaños son distintos, la descarga se bloquea. Para modificar esa diferencia se necesita un método específico para el formato y una verificación de integridad.</p></div>
+    
   </div>;
 
   if (mode === 'extract') return <div className="admin-section">
