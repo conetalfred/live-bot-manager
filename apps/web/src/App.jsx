@@ -696,14 +696,15 @@ function UnityWorkspace({ token }) {
       const response = await fetch(API + '/api/v1/unity/extract-dumps', { method:'POST', headers:{Authorization:'Bearer '+token}, body:form });
       if (!response.ok) { const detail=await response.json().catch(()=>({})); throw new Error(detail.message || 'No se pudieron extraer los dumps.'); }
       const blob=await response.blob();
-      const count=Number(response.headers.get('X-Dump-Count') || 0);
+      const dumpCount=Number(response.headers.get('X-Dump-Count') || 0);
+      const bundleFileCount=Number(response.headers.get('X-Bundle-File-Count') || 0);
       const disposition=response.headers.get('Content-Disposition') || '';
       const match=disposition.match(/filename="?([^";]+)"?/i);
-      const filename=match ? match[1] : 'assetbundle-dumps.zip';
+      const filename=match ? match[1] : 'assetbundle-exportacion-completa.zip';
       const url=URL.createObjectURL(blob); const link=document.createElement('a');
       link.href=url; link.download=filename; document.body.appendChild(link); link.click(); link.remove();
       window.setTimeout(()=>URL.revokeObjectURL(url),30000);
-      setDumpMessage('Extracción completada: '+count+' dumps incluidos en '+filename+'.');
+      setDumpMessage('Exportación completada: '+dumpCount+' dumps TXT y '+bundleFileCount+' archivos internos incluidos en '+filename+'.');
     } catch(err) { setDumpError(err.message || 'No se pudo completar la extracción.'); }
     finally { setDumpBusy(false); }
   }
@@ -769,7 +770,7 @@ function UnityWorkspace({ token }) {
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Importar dumps</button>
     </div>
     <div className="admin-section-head">
-      <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Extraer dumps del AssetBundle</h2><p>Extrae todos los objetos disponibles directamente en Railway, sin usar UABEA en tu PC.</p></div>
+      <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Extraer contenido del AssetBundle</h2><p>Exporta los dumps TXT y los archivos internos del bundle directamente en Railway.</p></div>
       <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : engine === 'checking' ? 'COMPROBANDO MOTOR…' : 'MOTOR NO DISPONIBLE'}</span>
     </div>
     <div className="panel" style={{display:'grid',gap:'16px'}}>
@@ -779,8 +780,8 @@ function UnityWorkspace({ token }) {
         <input type="file" accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{setDumpBundle(e.target.files?.[0]||null);setDumpError('');setDumpMessage('');}}/>
         {dumpBundle && <div className="plan-row"><span>{dumpBundle.name}</span><b>{dumpBundle.size.toLocaleString()} bytes</b></div>}
       </div>
-      <button className="auth-submit" type="button" onClick={extractAllDumps} disabled={dumpBusy || engine !== 'ready' || !dumpBundle}>{dumpBusy ? 'Extrayendo recursos…' : 'Extraer todos los dumps y descargar ZIP'} <ArrowRight size={17}/></button>
-      <p className="muted">Los nombres y PathID originales se conservan en los TXT.</p>
+      <button className="auth-submit" type="button" onClick={extractAllDumps} disabled={dumpBusy || engine !== 'ready' || !dumpBundle}>{dumpBusy ? 'Extrayendo recursos…' : 'Extraer TXT + archivos internos (ZIP)'} <ArrowRight size={17}/></button>
+      <p className="muted">El ZIP incluye Dumps-TXT y Bundle-Files, conservando las carpetas, nombres internos y PathID que exporta UABEA.</p>
       {dumpMessage && <div className="admin-feedback">{dumpMessage}</div>}
       {dumpError && <div className="auth-error">{dumpError}</div>}
     </div>
