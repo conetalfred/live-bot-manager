@@ -415,17 +415,17 @@ async function findDumpForUpload(directory, submittedFile) {
 
 function normalizeDumpForVerification(text) {
   return String(text)
-    .replace(/^\\uFEFF/, '')
-    .replace(/\\r\\n?/g, '\\n')
-    .split('\\n')
-    .map(line => line.replace(/^[ \\t]+|[ \\t]+$/g, ''))
-    .join('\\n')
-    .replace(/\\n+$/, '');
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(line => line.replace(/^[ \t]+|[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n+$/, '');
 }
 
 function firstDumpDifference(expectedText, actualText) {
-  const expected = normalizeDumpForVerification(expectedText).split('\\n');
-  const actual = normalizeDumpForVerification(actualText).split('\\n');
+  const expected = normalizeDumpForVerification(expectedText).split('\n');
+  const actual = normalizeDumpForVerification(actualText).split('\n');
   const total = Math.max(expected.length, actual.length);
   for (let index = 0; index < total; index += 1) {
     if (expected[index] !== actual[index]) {
