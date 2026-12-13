@@ -226,6 +226,43 @@ async function runUabea(args, cwd) {
   }
 }
 
+async function runUabeaWithDirectoryRecovery(args, cwd) {
+  const maxRetries = 12;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      return await runUabea(args, cwd);
+    } catch (error) {
+      const detail = String(error.message || '');
+      const missingPath = detail.match(/Could not find a part of the path\\s*['"]([^'"]+)['"]/i);
+      if (!missingPath || attempt === maxRetries) throw error;
+
+      const requestedPath = path.resolve(missingPath[1]);
+      const relativePath = path.relative(path.resolve(cwd), requestedPath);
+      if (!relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+        throw new Error('UABEA solicitó una carpeta de salida fuera del directorio temporal; se bloqueó por seguridad.');
+      }
+
+      await fs.mkdir(path.dirname(requestedPath), { recursive: true });
+    }
+  }
+  throw new Error('UABEA agotó los reintentos de creación de carpetas.');
+}
+
+async function collectDumpFiles(directory, prefix, output = []) {
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await collectDumpFiles(fullPath, prefix, output);
+    } else if (entry.isFile() &&
+      entry.name.toLowerCase().endsWith('.txt') &&
+      entry.name.startsWith(prefix)) {
+      output.push(fullPath);
+    }
+  }
+  return output;
+}
+
 async function engineIsReady() {
   const executable = process.env.UABEA_CLI_PATH || '/opt/uabea/UABEAvalonia';
   try {
@@ -328,9 +365,8 @@ router.post(
       // No validar la cabecera por adelantado: permitir que UABEA intente leer bundles modificados.
       tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-dumps-'));
       await fs.writeFile(path.join(tempDir, 'source.bundle'), bundle.data);
-      await runUabea(['exportdumps', './source.bundle', '-all'], tempDir);
-      const names = await fs.readdir(tempDir);
-      const dumpFiles = names.filter((name) => name.toLowerCase().endsWith('.txt') && name.startsWith('source.bundle_CAB-'));
+      await runUabeaWithDirectoryRecovery(['exportdumps', './source.bundle', '-all'], tempDir);
+      const dumpFiles = await collectDumpFiles(tempDir, 'source.bundle_CAB-');
       if (dumpFiles.length === 0) {
         return res.status(422).json({ error: 'no_dumps_found', message: 'UABEA no encontró objetos exportables en este AssetBundle.' });
       }
