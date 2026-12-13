@@ -25,11 +25,21 @@ RUN sed -i \
     CommandLineHandler.cs
 RUN rm -f nuget.config && dotnet publish UABEAvalonia.csproj -c Release -r linux-x64 --self-contained true -p:UseAppHost=true -p:PublishTrimmed=false -o /opt/uabea
 
+FROM debian:bookworm-slim AS assetripper-download
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates wget xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+RUN wget -q -O /tmp/assetripper.tar.xz https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_linux_x64.tar.xz \
+ && mkdir -p /opt/assetripper \
+ && tar -xJf /tmp/assetripper.tar.xz -C /opt/assetripper \
+ && test -x /opt/assetripper/AssetRipper.GUI.Free
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-bookworm-slim AS assetripper-runtime
+
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates zip libicu72 libfontconfig1 libfreetype6 libx11-6 libice6 libsm6 \
     libxrender1 libglib2.0-0 libxext6 libxcb1 libxrandr2 libxi6 libxtst6 \
-    libstdc++6 zlib1g && rm -rf /var/lib/apt/lists/*
+    libstdc++6 zlib1g xz-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/package.json
@@ -37,7 +47,12 @@ COPY apps/web/package.json ./apps/web/package.json
 RUN npm ci --omit=dev
 COPY . .
 COPY --from=uabea-build /opt/uabea /opt/uabea
+COPY --from=assetripper-download /opt/assetripper /opt/assetripper
+COPY --from=assetripper-runtime /usr/share/dotnet /usr/share/dotnet
 COPY --from=uabea-source /tmp/classdata.tpk /opt/uabea/classdata.tpk
 RUN chmod +x /opt/uabea/UABEAvalonia
 ENV UABEA_CLI_PATH=/opt/uabea/UABEAvalonia
+ENV ASSET_RIPPER_PATH=/opt/assetripper/AssetRipper.GUI.Free
+ENV DOTNET_ROOT=/usr/share/dotnet
+ENV PATH=/usr/share/dotnet:$PATH
 CMD ["npm","run","start","--workspace=@live-bot-manager/api"]
