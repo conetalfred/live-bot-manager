@@ -599,6 +599,11 @@ function UnityWorkspace({ token }) {
   const [error, setError] = React.useState('');
   const [message, setMessage] = React.useState('Selecciona el original y los dos Mesh modificados.');
   const [resultInfo, setResultInfo] = React.useState(null);
+  const [dumpBundle, setDumpBundle] = React.useState(null);
+  const [dumpBusy, setDumpBusy] = React.useState(false);
+  const [dumpError, setDumpError] = React.useState('');
+  const [dumpMessage, setDumpMessage] = React.useState('');
+
 
   React.useEffect(() => {
     let cancelled = false;
@@ -669,10 +674,56 @@ function UnityWorkspace({ token }) {
     }
   }
 
+
+  async function extractAllDumps() {
+    setDumpError(''); setDumpMessage('');
+    if (!dumpBundle) { setDumpError('Selecciona el AssetBundle original.'); return; }
+    if (engine !== 'ready') { setDumpError('El motor UABEA no está disponible.'); return; }
+    const form = new FormData(); form.append('bundle', dumpBundle, dumpBundle.name);
+    setDumpBusy(true);
+    try {
+      const response = await fetch(API + '/api/v1/unity/extract-dumps', { method:'POST', headers:{Authorization:'Bearer '+token}, body:form });
+      if (!response.ok) { const detail=await response.json().catch(()=>({})); throw new Error(detail.message || 'No se pudieron extraer los dumps.'); }
+      const blob=await response.blob();
+      const count=Number(response.headers.get('X-Dump-Count') || 0);
+      const disposition=response.headers.get('Content-Disposition') || '';
+      const match=disposition.match(/filename="?([^";]+)"?/i);
+      const filename=match ? match[1] : 'assetbundle-dumps.zip';
+      const url=URL.createObjectURL(blob); const link=document.createElement('a');
+      link.href=url; link.download=filename; document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+      setDumpMessage('Extracción completada: '+count+' dumps incluidos en '+filename+'.');
+    } catch(err) { setDumpError(err.message || 'No se pudo completar la extracción.'); }
+    finally { setDumpBusy(false); }
+  }
+
+  if (mode === 'extract') return <div className="admin-section">
+    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
+      <button className="refresh-button" type="button" onClick={()=>setMode('mesh')}>Volver a integración Mesh</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button>
+    </div>
+    <div className="admin-section-head">
+      <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Extraer dumps del AssetBundle</h2><p>Extrae todos los objetos disponibles directamente en Railway, sin usar UABEA en tu PC.</p></div>
+      <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : engine === 'checking' ? 'COMPROBANDO MOTOR…' : 'MOTOR NO DISPONIBLE'}</span>
+    </div>
+    <div className="panel" style={{display:'grid',gap:'16px'}}>
+      <div style={{display:'grid',gap:'6px'}}>
+        <h3>AssetBundle original</h3>
+        <p className="muted">Selecciona el archivo UnityFS que quieres explorar.</p>
+        <input type="file" accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{setDumpBundle(e.target.files?.[0]||null);setDumpError('');setDumpMessage('');}}/>
+        {dumpBundle && <div className="plan-row"><span>{dumpBundle.name}</span><b>{dumpBundle.size.toLocaleString()} bytes</b></div>}
+      </div>
+      <button className="auth-submit" type="button" onClick={extractAllDumps} disabled={dumpBusy || engine !== 'ready' || !dumpBundle}>{dumpBusy ? 'Extrayendo recursos…' : 'Extraer todos los dumps y descargar ZIP'} <ArrowRight size={17}/></button>
+      <p className="muted">Los nombres y PathID originales se conservan en los TXT.</p>
+      {dumpMessage && <div className="admin-feedback">{dumpMessage}</div>}
+      {dumpError && <div className="auth-error">{dumpError}</div>}
+    </div>
+  </div>;
+
   if (mode === 'text') return <UnityTextEditor onBack={() => setMode('mesh')}/>;
 
   return <div className="admin-section">
-    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}><button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button></div>
+    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}><button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps de cualquier recurso</button><button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button></div>
     <div className="admin-section-head">
       <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Integración automática de Mesh</h2><p>Sube el AssetBundle original y los dos dumps modificados. El servidor realiza la importación sin depender de tu PC.</p></div>
       <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : engine === 'checking' ? 'COMPROBANDO MOTOR…' : engine === 'missing' ? 'MOTOR NO INSTALADO' : 'MOTOR SIN CONEXIÓN'}</span>
