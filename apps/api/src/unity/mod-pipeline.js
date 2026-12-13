@@ -491,7 +491,7 @@ router.post(
       await fs.mkdir(dumpWorkDir);
       await fs.writeFile(path.join(dumpWorkDir, originalFileName), bundle.data);
       await runUabeaWithDirectoryRecovery(['exportdumps', './' + originalFileName, '-all'], dumpWorkDir);
-      const dumpFiles = await collectDumpFiles(dumpWorkDir, originalFileName + '_CAB-');
+      let dumpFiles = await collectDumpFiles(dumpWorkDir, originalFileName + '_CAB-');
 
       // Export the bundle's embedded serialized files (for example CAB/asset files),
       // not just their textual dumps. -md decompresses in memory and avoids .decomp leftovers.
@@ -502,6 +502,23 @@ router.post(
       await runUabeaWithDirectoryRecovery(['batchexportbundle', './bundle-export', '-md'], tempDir);
       const exportedFiles = (await collectFilesRecursive(bundleExportDir))
         .filter(file => path.resolve(file) !== path.resolve(bundleForExport));
+
+      // IMPORTANT: a UnityFS bundle's first exportdumps pass only dumps the
+      // AssetBundle wrapper. Each embedded CAB/serialized file must also be
+      // opened by UABEA and dumped separately to expose its actual Unity objects.
+      for (let index = 0; index < exportedFiles.length; index += 1) {
+        const serializedFile = exportedFiles[index];
+        const serializedName = path.basename(serializedFile);
+        const serializedDumpDir = path.join(dumpWorkDir, 'serialized-' + index);
+        await fs.mkdir(serializedDumpDir, { recursive: true });
+        await fs.copyFile(serializedFile, path.join(serializedDumpDir, serializedName));
+        await runUabeaWithDirectoryRecovery(
+          ['exportdumps', './' + serializedName, '-all'],
+          serializedDumpDir
+        );
+        const nestedDumps = await collectDumpFiles(serializedDumpDir, serializedName + '_CAB-');
+        dumpFiles.push(...nestedDumps);
+      }
 
       // Build the same object inventory shown by UABEA's Assets Info window.
       // Each serialized CAB file is inspected with AssetsTools.NET through UABEA.
