@@ -27,7 +27,7 @@ RUN rm -f nuget.config && dotnet publish UABEAvalonia.csproj -c Release -r linux
 
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates libicu72 libfontconfig1 libfreetype6 libx11-6 libice6 libsm6 \
+    ca-certificates zip libicu72 libfontconfig1 libfreetype6 libx11-6 libice6 libsm6 \
     libxrender1 libglib2.0-0 libxext6 libxcb1 libxrandr2 libxi6 libxtst6 \
     libstdc++6 zlib1g && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
