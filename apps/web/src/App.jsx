@@ -873,17 +873,17 @@ function UnityWorkspace({ token }) {
       </div>
       <div style={{display:'grid',gap:'6px'}}>
         <h3>2. Dump modificada</h3>
-        <p className="muted">Selecciona una dump TXT exportada por UABEA. El nombre debe conservar el Path ID, por ejemplo objeto-123.txt.</p>
-        <input type="file" accept=".txt,text/plain" onChange={e=>{const file=e.target.files?.[0]||null;setImportDumps(file?[file]:[]);setImportError('');setImportMessage('');}}/>
+        <p className="muted">Selecciona una o varias dumps TXT exportadas por UABEA. Puedes elegir varias a la vez; cada nombre debe conservar su Path ID, por ejemplo objeto-123.txt.</p>
+        <input type="file" accept=".txt,text/plain" multiple onChange={e=>{setImportDumps(Array.from(e.target.files||[]));setImportError('');setImportMessage('');}}/>
         {importDumps.map(file=><div className="plan-row" key={file.name}><span>{file.name}</span><b>{file.size.toLocaleString()} bytes</b></div>)}
       </div>
-      <button className="auth-submit" type="button" disabled={importBusy||engine!=='ready'||!importBundle||!importDumps.length} onClick={importModifiedDumps}>{importBusy?'Integrando y verificando…':'Integrar dump modificada y descargar archivo final'} <ArrowRight size={17}/></button>
+      <button className="auth-submit" type="button" disabled={importBusy||engine!=='ready'||!importBundle||!importDumps.length} onClick={importModifiedDumps}>{importBusy?'Integrando y verificando…':'Integrar dumps modificadas y descargar archivo final'} <ArrowRight size={17}/></button>
       {importMessage && <div className="admin-feedback">{importMessage}</div>}
       {importError && <div className="auth-error">{importError}</div>}
     </div>
     <div className="panel">
       <h3>Comprobación del resultado</h3>
-      <p className="muted">UABEA importa la dump en una copia temporal del archivo original. Después vuelve a exportar el objeto para comprobar que el cambio quedó aplicado y verifica que el archivo final tenga exactamente el mismo tamaño en bytes que el original.</p>
+      <p className="muted">UABEA importa todas las dumps seleccionadas en una copia temporal del archivo original. Después vuelve a exportar el objeto para comprobar que el cambio quedó aplicado y verifica que el archivo final tenga exactamente el mismo tamaño en bytes que el original.</p>
       <p className="muted">La dump debe corresponder al archivo original y conservar su Path ID. Si el formato no permite integrar el cambio manteniendo la estructura y el tamaño, el sistema lo indicará en lugar de cortar bytes arbitrariamente y entregar un archivo dañado.</p>
     </div>
   </div>;
