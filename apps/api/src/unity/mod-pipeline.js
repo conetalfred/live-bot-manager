@@ -443,7 +443,6 @@ function shortDumpLine(value) {
   return JSON.stringify(String(value).slice(0, 180));
 }
 
-
 function validateDump(file, expectedName, expectedMeshName) {
   let text;
   try {
