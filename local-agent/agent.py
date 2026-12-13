@@ -156,7 +156,7 @@ class H(BaseHTTPRequestHandler):
                 if result.returncode != 0:
                     return self.out(500, {"error": "No se pudieron consultar las aplicaciones."})
                 packages = sorted(set(line.strip().replace("package:", "", 1) for line in result.stdout.splitlines()
-                                      if re.fullmatch(r"package:[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+", line.strip())))
+                                      if re.fullmatch(r"package:[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+", line.strip())))
                 self.out(200, {"slot": slot, "serial": serial, "packages": packages})
             except subprocess.TimeoutExpired:
                 self.out(504, {"error": "ADB tardó demasiado en responder."})
@@ -198,7 +198,7 @@ class H(BaseHTTPRequestHandler):
                         return self.out(400, {"error": (result.stderr or result.stdout or "No se pudo instalar el APK.")[-700:]})
                     return self.out(200, {"status": "installed", "slot": slot, "detail": (result.stdout or "Instalación completada.")[-300:]})
                 package = str(data.get("package", "")).strip()
-                if not re.fullmatch(r"[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+", package):
+                if not re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+", package):
                     return self.out(400, {"error": "Identificador de aplicación inválido."})
                 command = ([str(adb), "-s", serial, "shell", "monkey", "-p", package, "1"]
                            if self.path == "/api/apps/launch" else
