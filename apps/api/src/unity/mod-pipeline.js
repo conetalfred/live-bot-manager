@@ -254,7 +254,6 @@ async function findVerifyDump(directory, pathId) {
   return path.join(directory, matches[0]);
 }
 
-export function createUnityRouter({ requireDatabase, authenticate, requireActiveSubscription }) {
-  router.use(requireDatabase, authenticate, requireActiveSubscription);
+export function createUnityRouter() {
   return router;
 }
