@@ -444,7 +444,8 @@ router.post(
       });
       if (new Set(parsed.map(file => file.pathId)).size !== parsed.length) return res.status(400).json({ error: 'duplicate_path_id', message: 'Hay dos dumps con el mismo PathID.' });
 
-      const bundleFormat = unityFsCompression(bundle.data);
+      const isUnityFs = bundle.data.subarray(0, 7).toString('ascii') === 'UnityFS';
+      const bundleFormat = isUnityFs ? unityFsCompression(bundle.data) : { compressionArgs: [], headerFlags: null };
       tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-import-'));
       const bundlePath = path.join(tempDir, 'source.bundle');
       await fs.writeFile(bundlePath, bundle.data);
@@ -454,7 +455,9 @@ router.post(
         await fs.writeFile(target, dump.data);
       }
 
-      await runUabea(['importdumps', './source.bundle', ...bundleFormat.compressionArgs, '-target-size=' + bundle.data.length, '-original-flags=' + bundleFormat.headerFlags], tempDir);
+      const importArgs = ['importdumps', './source.bundle', ...bundleFormat.compressionArgs];
+      if (isUnityFs) importArgs.push('-target-size=' + bundle.data.length, '-original-flags=' + bundleFormat.headerFlags);
+      await runUabea(importArgs, tempDir);
       const result = await fs.readFile(bundlePath);
       if (result.length !== bundle.data.length) return res.status(422).json({ error: 'size_mismatch', message: 'El tamaño final no coincide con el original. Se bloqueó la descarga.', originalBytes: bundle.data.length, resultBytes: result.length });
       if (result.equals(bundle.data)) return res.status(422).json({ error: 'no_binary_change', message: 'El resultado es idéntico al original; no se descargará un archivo sin cambios.' });
