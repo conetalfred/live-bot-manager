@@ -1,5 +1,6 @@
 import express from 'express';
 import fs from 'node:fs/promises';
+import { constants } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
@@ -93,7 +94,7 @@ async function runUabea(args, cwd) {
 async function engineIsReady() {
   const executable = process.env.UABEA_CLI_PATH || '/opt/uabea/UABEAvalonia';
   try {
-    await fs.access(executable, fs.constants.R_OK | fs.constants.X_OK);
+    await fs.access(executable, constants.R_OK | constants.X_OK);
     return true;
   } catch {
     return false;
