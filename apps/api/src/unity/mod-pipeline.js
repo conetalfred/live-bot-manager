@@ -370,12 +370,24 @@ router.post(
       if (dumpFiles.length === 0) {
         return res.status(422).json({ error: 'no_dumps_found', message: 'UABEA no encontró objetos exportables en este AssetBundle.' });
       }
+
+      // Keep the original AssetBundle name in each container folder and preserve
+      // UABEA's original dump filenames and PathIDs inside the ZIP.
+      const originalBaseName = path.parse(path.basename(bundle.filename || 'assetbundle')).name || 'assetbundle';
+      const containerDirs = [...new Set(dumpFiles.map((file) => path.relative(tempDir, file).split(path.sep)[0]))];
+      const renamedDirs = [];
+      for (const dirName of containerDirs) {
+        if (!dirName.startsWith('source.bundle_CAB-')) continue;
+        const renamed = originalBaseName + dirName.slice('source.bundle'.length);
+        await fs.rename(path.join(tempDir, dirName), path.join(tempDir, renamed));
+        renamedDirs.push(renamed);
+      }
       const zipPath = path.join(tempDir, 'dumps-unity.zip');
-      await execFileAsync('zip', ['-q', '-j', zipPath, ...dumpFiles], {
+      await execFileAsync('zip', ['-q', '-r', zipPath, ...(renamedDirs.length ? renamedDirs : containerDirs)], {
         cwd: tempDir, timeout: 120000, maxBuffer: 8 * 1024 * 1024, windowsHide: true
       });
       const archive = await fs.readFile(zipPath);
-      const baseName = path.basename(bundle.filename || 'assetbundle').replace(/\\.[^.]+$/, '') || 'assetbundle';
+      const baseName = originalBaseName;
       res.set({
         'Content-Type': 'application/zip',
         'Content-Length': String(archive.length),
