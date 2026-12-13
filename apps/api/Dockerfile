@@ -1,4 +1,5 @@
 FROM alpine/git:latest AS uabea-source
+RUN apk add --no-cache python3
 RUN git clone --depth 1 https://github.com/alexz006/UABEA-CLI.git /src/UABEA-CLI \
  && wget -q -O /tmp/classdata.tpk https://raw.githubusercontent.com/nesrak1/UABEA/057e2f6ae67ebc94a38faca9f946f8577162fa99/ReleaseFiles/classdata.tpk \
  && echo '129e1f80f930415db6779fe6089afa75280cb51462bcee812beab6cd81a764c6  /tmp/classdata.tpk' | sha256sum -c - \
@@ -10,6 +11,8 @@ RUN git clone --depth 1 https://github.com/alexz006/UABEA-CLI.git /src/UABEA-CLI
             if (flags.Contains("-none"))\
                 compType = "none";' /src/UABEA-CLI/UABEAvalonia/CommandLineHandler.cs \
  && sed -i 's/^            if (flags.Contains("-lz4"))/            else if (flags.Contains("-lz4"))/' /src/UABEA-CLI/UABEAvalonia/CommandLineHandler.cs
+COPY apps/api/uabea/AddAssetIndex.py /tmp/AddAssetIndex.py
+RUN python3 /tmp/AddAssetIndex.py
 
 FROM mcr.microsoft.com/dotnet/sdk:6.0 AS uabea-build
 COPY --from=uabea-source /src/UABEA-CLI /tmp/UABEA-CLI
