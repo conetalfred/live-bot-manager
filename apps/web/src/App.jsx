@@ -469,122 +469,127 @@ function AndroidLab() {
   </div>;
 }
 
-function UnityWorkspace() {
-  const [fileName, setFileName] = React.useState('');
-  const [originalBytes, setOriginalBytes] = React.useState(null);
-  const [editorText, setEditorText] = React.useState('');
-  const [lineEnding, setLineEnding] = React.useState('\n');
-  const [hasBom, setHasBom] = React.useState(false);
-  const [message, setMessage] = React.useState('Selecciona un archivo de texto para comenzar.');
-  const [error, setError] = React.useState('');
+function UnityWorkspace({ token }) {
+  const [bundle, setBundle] = React.useState(null);
+  const [femaleDump, setFemaleDump] = React.useState(null);
+  const [maleDump, setMaleDump] = React.useState(null);
+  const [engine, setEngine] = React.useState('checking');
   const [busy, setBusy] = React.useState(false);
-  const inputRef = React.useRef(null);
-  const maxFileSize = 20 * 1024 * 1024;
-  const textExtensions = /\.(cs|txt|json|xml|shader|hlsl|yaml|yml|ini|cfg|config|mat|asset|meta|prefab|unity|asmdef|uxml|uss|cginc|compute)$/i;
+  const [error, setError] = React.useState('');
+  const [message, setMessage] = React.useState('Selecciona el original y los dos Mesh modificados.');
+  const [resultInfo, setResultInfo] = React.useState(null);
 
-  async function loadFile(file) {
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch(API + '/api/v1/unity/engine', {
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+      cache: 'no-store'
+    }).then(async response => {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'No se pudo comprobar el motor UABEA.');
+      if (!cancelled) setEngine(data.status === 'ready' ? 'ready' : 'missing');
+    }).catch(() => { if (!cancelled) setEngine('error'); });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  async function processBundle() {
     setError('');
     setMessage('');
-    setFileName('');
-    setOriginalBytes(null);
-    setEditorText('');
-    if (!file) return;
-    if (!textExtensions.test(file.name)) {
-      setError('Este tipo de archivo no está habilitado para edición de texto. Los archivos binarios de Unity (.assets, .bundle, .dat y similares) requieren UABEA para no dañarlos.');
+    setResultInfo(null);
+    if (!bundle || !femaleDump || !maleDump) {
+      setError('Selecciona el AssetBundle original y los dos dumps modificados.');
       return;
     }
-    if (file.size > maxFileSize) {
-      setError('El archivo supera el límite de 20 MB de esta edición desde el navegador. No se ha modificado.');
+    if (engine !== 'ready') {
+      setError('El motor UABEA no está disponible en este momento.');
       return;
     }
+    const form = new FormData();
+    form.append('bundle', bundle, bundle.name);
+    form.append('femaleDump', femaleDump, femaleDump.name);
+    form.append('maleDump', maleDump, maleDump.name);
     setBusy(true);
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const bom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
-      const contentBytes = bom ? bytes.subarray(3) : bytes;
-      const decoded = new TextDecoder('utf-8', { fatal: true }).decode(contentBytes);
-      const crlf = (decoded.match(/\r\n/g) || []).length;
-      const lf = (decoded.match(/(?<!\r)\n/g) || []).length;
-      const cr = (decoded.match(/\r(?!\n)/g) || []).length;
-      const eol = crlf >= lf && crlf >= cr && crlf > 0 ? '\r\n' : cr > lf && cr > 0 ? '\r' : '\n';
-      setFileName(file.name);
-      setOriginalBytes(bytes);
-      setHasBom(bom);
-      setLineEnding(eol);
-      setEditorText(decoded.replace(/\r\n|\r/g, '\n'));
-      setMessage('Archivo cargado. Edita el contenido y verifica que el tamaño final sea idéntico al original.');
-    } catch {
-      setError('El archivo no es texto UTF-8 válido. Para protegerlo, no se abrió ni se modificó. Los archivos binarios deben editarse con una herramienta compatible como UABEA.');
+      const response = await fetch(API + '/api/v1/unity/patch-mesh-bundle', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
+        body: form
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        const sizeNote = detail.originalBytes && detail.resultBytes
+          ? ' Original: ' + Number(detail.originalBytes).toLocaleString() + ' bytes; resultado: ' + Number(detail.resultBytes).toLocaleString() + ' bytes.'
+          : '';
+        throw new Error((detail.message || 'No se pudo integrar el AssetBundle.') + sizeNote);
+      }
+      const blob = await response.blob();
+      const originalSize = Number(response.headers.get('X-Original-Size') || bundle.size);
+      const resultSize = Number(response.headers.get('X-Result-Size') || blob.size);
+      if (blob.size !== originalSize || resultSize !== originalSize) {
+        throw new Error('El servidor devolvió un tamaño distinto al original. La descarga se bloqueó.');
+      }
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const filenameMatch = disposition.match(/filename="?([^";]+)"?/i);
+      const filename = filenameMatch ? filenameMatch[1] : 'assetindexer-modificado.bundle';
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setResultInfo({ originalSize, resultSize, filename });
+      setMessage('Integración verificada. Los dos Mesh se volvieron a exportar correctamente y el tamaño coincide byte por byte.');
+    } catch (err) {
+      setError(err.message || 'No se pudo completar la integración.');
     } finally {
       setBusy(false);
-      if (inputRef.current) inputRef.current.value = '';
     }
-  }
-
-  const serializedText = editorText.replace(/\n/g, lineEnding);
-  const modifiedSize = originalBytes
-    ? new TextEncoder().encode(serializedText).length + (hasBom ? 3 : 0)
-    : 0;
-  const originalSize = originalBytes?.length ?? 0;
-  const sizeMatches = !!originalBytes && modifiedSize === originalSize;
-
-  function downloadModified() {
-    if (!originalBytes || !sizeMatches) return;
-    const body = new TextEncoder().encode(serializedText);
-    const output = new Uint8Array(body.length + (hasBom ? 3 : 0));
-    if (hasBom) output.set([0xef, 0xbb, 0xbf], 0);
-    output.set(body, hasBom ? 3 : 0);
-    const blob = new Blob([output], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = fileName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-    setMessage('Descarga preparada. Tamaño comprobado: ' + output.length + ' bytes.');
-  }
-
-  function clearFile() {
-    setFileName('');
-    setOriginalBytes(null);
-    setEditorText('');
-    setError('');
-    setMessage('Selecciona otro archivo para comenzar.');
   }
 
   return <div className="admin-section">
     <div className="admin-section-head">
-      <div><span className="hero-tag">UNITY FILE WORKSPACE</span><h2>Editor de archivos Unity</h2><p>Abre archivos desde tu PC o teléfono, edita y descarga una copia con el mismo tamaño exacto.</p></div>
-      <span className="state-pill is-active">CONTROL DE BYTES ACTIVO</span>
+      <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Integración automática de Mesh</h2><p>Sube el AssetBundle original y los dos dumps modificados. El servidor realiza la importación sin depender de tu PC.</p></div>
+      <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : engine === 'checking' ? 'COMPROBANDO MOTOR…' : engine === 'missing' ? 'MOTOR NO INSTALADO' : 'MOTOR SIN CONEXIÓN'}</span>
     </div>
-    <div className="panel" style={{display:'grid',gap:'14px'}}>
-      <div style={{display:'flex',gap:'10px',flexWrap:'wrap',alignItems:'center'}}>
-        <button className="auth-submit" type="button" onClick={()=>inputRef.current?.click()} disabled={busy}>{busy?'Leyendo archivo…':'Abrir archivo'} <FolderOpen size={17}/></button>
-        {fileName && <button className="refresh-button" type="button" onClick={clearFile}>Cerrar archivo</button>}
-        <input ref={inputRef} type="file" accept=".cs,.txt,.json,.xml,.shader,.hlsl,.yaml,.yml,.ini,.cfg,.config,.mat,.asset,.meta,.prefab,.unity,.asmdef,.uxml,.uss,.cginc,.compute" style={{display:'none'}} onChange={e=>loadFile(e.target.files?.[0])}/>
+    <div className="panel" style={{display:'grid',gap:'16px'}}>
+      <div style={{display:'grid',gap:'6px'}}>
+        <h3>1. AssetBundle original</h3>
+        <p className="muted">Selecciona el archivo UnityFS original, por ejemplo assetindexer.</p>
+        <input type="file" accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{setBundle(e.target.files?.[0]||null);setResultInfo(null);setError('');}}/>
+        {bundle && <div className="plan-row"><span>{bundle.name}</span><b>{bundle.size.toLocaleString()} bytes</b></div>}
       </div>
-      {fileName && <div style={{display:'grid',gap:'8px'}}>
-        <div className="plan-row"><span>Archivo</span><b style={{overflowWrap:'anywhere'}}>{fileName}</b></div>
-        <div className="plan-row"><span>Tamaño original</span><b>{originalSize.toLocaleString()} bytes</b></div>
-        <div className="plan-row"><span>Tamaño modificado</span><b>{modifiedSize.toLocaleString()} bytes</b></div>
-        <div className="plan-row"><span>Diferencia</span><b>{modifiedSize-originalSize===0?'0 bytes':(modifiedSize-originalSize>0?'+':'')+(modifiedSize-originalSize).toLocaleString()+' bytes'}</b></div>
-        <span className={'state-pill '+(sizeMatches?'is-active':'')} style={{alignSelf:'start'}}>{sizeMatches?'TAMAÑO EXACTO · LISTO PARA DESCARGAR':'TAMAÑO DIFERENTE · DESCARGA BLOQUEADA'}</span>
-        <textarea aria-label="Contenido del archivo" spellCheck="false" value={editorText} onChange={e=>setEditorText(e.target.value)} style={{width:'100%',minHeight:'380px',resize:'vertical',boxSizing:'border-box',padding:'14px',borderRadius:'10px',border:'1px solid var(--border, #334155)',background:'var(--input-bg, #0f172a)',color:'inherit',fontFamily:'Consolas, Monaco, monospace',fontSize:'13px',lineHeight:1.5}}/>
-        <div style={{display:'flex',gap:'10px',flexWrap:'wrap'}}>
-          <button className="auth-submit" type="button" onClick={downloadModified} disabled={!sizeMatches}>Descargar archivo modificado <ArrowRight size={17}/></button>
-          <button className="refresh-button" type="button" onClick={()=>setEditorText(new TextDecoder('utf-8').decode(hasBom?originalBytes.subarray(3):originalBytes).replace(/\r\n|\r/g,'\n'))}>Restaurar contenido original</button>
-        </div>
-      </div>}
+      <div style={{display:'grid',gap:'6px'}}>
+        <h3>2. Mesh Female modificado</h3>
+        <p className="muted">Dump TXT exportado por UABEA. Conserva el PathID en el nombre del archivo.</p>
+        <input type="file" accept=".txt,text/plain" onChange={e=>{setFemaleDump(e.target.files?.[0]||null);setResultInfo(null);setError('');}}/>
+        {femaleDump && <div className="plan-row"><span>{femaleDump.name}</span><b>{femaleDump.size.toLocaleString()} bytes</b></div>}
+      </div>
+      <div style={{display:'grid',gap:'6px'}}>
+        <h3>3. Mesh Male modificado</h3>
+        <p className="muted">Dump TXT exportado por UABEA. Conserva el PathID en el nombre del archivo.</p>
+        <input type="file" accept=".txt,text/plain" onChange={e=>{setMaleDump(e.target.files?.[0]||null);setResultInfo(null);setError('');}}/>
+        {maleDump && <div className="plan-row"><span>{maleDump.name}</span><b>{maleDump.size.toLocaleString()} bytes</b></div>}
+      </div>
+      <div style={{display:'flex',gap:'10px',flexWrap:'wrap',alignItems:'center'}}>
+        <button className="auth-submit" type="button" onClick={processBundle} disabled={busy || engine !== 'ready' || !bundle || !femaleDump || !maleDump}>{busy ? 'Integrando y verificando…' : 'Integrar los dos Mesh'} <ArrowRight size={17}/></button>
+        <span className="muted">Original máximo + dos dumps: 64 MB.</span>
+      </div>
       {message && <div className="admin-feedback">{message}</div>}
       {error && <div className="auth-error">{error}</div>}
+      {resultInfo && <div className="panel">
+        <h3>Archivo generado</h3>
+        <div className="plan-row"><span>Descarga</span><b>{resultInfo.filename}</b></div>
+        <div className="plan-row"><span>Tamaño original</span><b>{resultInfo.originalSize.toLocaleString()} bytes</b></div>
+        <div className="plan-row"><span>Tamaño final</span><b>{resultInfo.resultSize.toLocaleString()} bytes</b></div>
+        <span className="state-pill is-active">INTEGRIDAD Y TAMAÑO VERIFICADOS</span>
+      </div>}
     </div>
     <div className="panel">
-      <h3>Regla de conservación</h3>
-      <p className="muted">El editor conserva UTF-8, la marca BOM si existe y el tipo de salto de línea detectado. La descarga solo se habilita cuando el número de bytes coincide exactamente con el original. El archivo original no se sobrescribe: siempre se descarga una copia.</p>
-      <p className="muted">Compatible con archivos de texto como .cs, .txt, .json, .xml, .shader, .hlsl, .mat, .meta, .prefab, .unity y configuraciones UTF-8. Los archivos binarios .assets, .bundle, .resS, .resource y .dat no se deben abrir como texto; necesitan UABEA u otro editor binario especializado.</p>
-      <p className="muted">La edición se realiza directamente en el navegador del dispositivo. No requiere que tu PC esté encendida ni guarda automáticamente el archivo en el servidor.</p>
+      <h3>Validaciones automáticas</h3>
+      <p className="muted">Comprueba que los dumps sean los objetos BaseBoneFemale_Mesh y BaseBoneMale_Mesh, identifica sus PathID, importa ambos en una copia temporal del AssetBundle, vuelve a exportarlos y verifica las modificaciones. La descarga se bloquea si el resultado cambia de tamaño o falla la comprobación.</p>
+      <p className="muted">Los archivos originales no se sobrescriben. El procesamiento se realiza en el servidor y los archivos temporales se eliminan al terminar.</p>
     </div>
   </div>;
 }

@@ -4,6 +4,7 @@ import cors from 'cors';
 import { checkDatabase, initializeDatabase, pool } from './db.js';
 import { hashPassword, verifyPassword, createToken, readToken } from './security.js';
 import { startLiveConnection, stopLiveConnection, getLiveRuntime } from './live.js';
+import { createUnityRouter } from './unity/mod-pipeline.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -123,6 +124,8 @@ function requireSuperadmin(req, res, next) {
   if (req.user?.role !== 'superadmin') return res.status(403).json({ error: 'forbidden', message: 'Esta sección es solo para el superadministrador.' });
   next();
 }
+
+app.use('/api/v1/unity', createUnityRouter());
 
 app.get('/api/v1/admin/overview', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {

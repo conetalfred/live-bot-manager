@@ -1,0 +1,258 @@
+import express from 'express';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
+const router = express.Router();
+
+function multipartFiles(buffer, contentType) {
+  const match = String(contentType || '').match(/boundary=(?:"([^"]+)"|([^;]+))/i);
+  const boundary = match && (match[1] || match[2]).trim();
+  if (!boundary) throw new Error('La solicitud no contiene un límite multipart válido.');
+
+  const marker = Buffer.from('--' + boundary);
+  const files = new Map();
+  let cursor = buffer.indexOf(marker);
+  while (cursor !== -1) {
+    cursor += marker.length;
+    if (buffer[cursor] === 45 && buffer[cursor + 1] === 45) break;
+    if (buffer[cursor] === 13 && buffer[cursor + 1] === 10) cursor += 2;
+
+    const headerEnd = buffer.indexOf(Buffer.from('\r\n\r\n'), cursor);
+    if (headerEnd < 0) break;
+    const headers = buffer.subarray(cursor, headerEnd).toString('latin1');
+    const disposition = headers.match(/content-disposition:\s*form-data\s*;[^\r\n]*/i);
+    const nameMatch = disposition && disposition[0].match(/(?:^|;)\s*name="([^"]+)"/i);
+    const filenameMatch = disposition && disposition[0].match(/(?:^|;)\s*filename="([^"]*)"/i);
+
+    const nextBoundary = buffer.indexOf(marker, headerEnd + 4);
+    if (nextBoundary < 0) break;
+    let dataEnd = nextBoundary;
+    if (buffer[dataEnd - 2] === 13 && buffer[dataEnd - 1] === 10) dataEnd -= 2;
+
+    if (nameMatch && filenameMatch) {
+      const field = nameMatch[1];
+      const filename = path.basename(filenameMatch[1].replace(/\\/g, '/'));
+      files.set(field, { filename, data: buffer.subarray(headerEnd + 4, dataEnd) });
+    }
+    cursor = nextBoundary;
+  }
+  return files;
+}
+
+function dumpPathId(filename) {
+  const match = path.basename(filename).match(/-(-?\d+)(?:\(\d+\))?\.txt$/i);
+  return match ? match[1] : null;
+}
+
+function unityFsCompression(buffer) {
+  if (buffer.length < 32 || buffer.subarray(0, 7).toString('ascii') !== 'UnityFS') {
+    throw new Error('El archivo original no parece ser un AssetBundle UnityFS.');
+  }
+  let offset = 8;
+  offset += 4;
+  for (let i = 0; i < 2; i += 1) {
+    const end = buffer.indexOf(0, offset);
+    if (end < 0) throw new Error('La cabecera UnityFS está incompleta.');
+    offset = end + 1;
+  }
+  if (offset + 20 > buffer.length) throw new Error('La cabecera UnityFS está incompleta.');
+  offset += 8;
+  offset += 4;
+  offset += 4;
+  const flags = buffer.readUInt32BE(offset);
+  const compression = flags & 0x3f;
+  if (compression === 0) return [];
+  if (compression === 1) return ['-lzma'];
+  if (compression === 2 || compression === 3) return ['-lz4'];
+  throw new Error('El tipo de compresión UnityFS (' + compression + ') todavía no está soportado por este motor.');
+}
+
+async function runUabea(args, cwd) {
+  const executable = process.env.UABEA_CLI_PATH || '/opt/uabea/UABEAvalonia';
+  const command = executable.toLowerCase().endsWith('.dll') ? 'dotnet' : executable;
+  const commandArgs = command === 'dotnet' ? [executable, ...args] : args;
+  try {
+    const result = await execFileAsync(command, commandArgs, {
+      cwd,
+      timeout: 120000,
+      maxBuffer: 24 * 1024 * 1024,
+      windowsHide: true
+    });
+    return String(result.stdout || '') + '\n' + String(result.stderr || '');
+  } catch (error) {
+    const detail = String(error.stderr || error.stdout || error.message || 'Error desconocido').slice(-5000);
+    throw new Error('UABEA no pudo completar el paso solicitado: ' + detail);
+  }
+}
+
+async function engineIsReady() {
+  const executable = process.env.UABEA_CLI_PATH || '/opt/uabea/UABEAvalonia';
+  try {
+    await fs.access(executable, fs.constants.R_OK | fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function findExportedDump(directory, pathId) {
+  const names = await fs.readdir(directory);
+  const suffix = '-' + pathId + '.txt';
+  const matches = names.filter((name) => name.startsWith('source.bundle_CAB-') && name.endsWith(suffix));
+  if (matches.length !== 1) {
+    throw new Error('No se encontró un único objeto exportado para PathID ' + pathId + '. Comprueba que el AssetBundle contiene los dos Mesh del ejemplo.');
+  }
+  return path.join(directory, matches[0]);
+}
+
+function validateDump(file, expectedName, expectedMeshName) {
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(file.data);
+  } catch {
+    throw new Error(file.filename + ' no es un dump UTF-8 válido de UABEA.');
+  }
+  if (!text.includes('m_Name = "' + expectedName + '"') ||
+      !text.includes('meshName = "' + expectedMeshName + '"') ||
+      !text.includes('bone_Neck')) {
+    throw new Error(file.filename + ' no coincide con el formato de referencia de ' + expectedName + ' o no contiene la modificación esperada.');
+  }
+  const pathId = dumpPathId(file.filename);
+  if (!pathId) throw new Error('El nombre de ' + file.filename + ' debe conservar el PathID que exportó UABEA.');
+  return { text, pathId };
+}
+
+router.get('/engine', async (_req, res) => {
+  const ready = await engineIsReady();
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    status: ready ? 'ready' : 'missing',
+    engine: 'UABEAvalonia CLI',
+    workflow: 'UnityFS + dumps MonoBehaviour UABEA'
+  });
+});
+
+router.post(
+  '/patch-mesh-bundle',
+  express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
+  async (req, res) => {
+    let tempDir;
+    try {
+      if (!Buffer.isBuffer(req.body)) {
+        return res.status(400).json({ error: 'upload_missing', message: 'Selecciona el AssetBundle original y los dos dumps modificados.' });
+      }
+      const files = multipartFiles(req.body, req.headers['content-type']);
+      const bundle = files.get('bundle');
+      const female = files.get('femaleDump');
+      const male = files.get('maleDump');
+      if (!bundle || !female || !male) {
+        return res.status(400).json({ error: 'upload_incomplete', message: 'Se necesitan los tres archivos: AssetBundle original, Mesh Female y Mesh Male.' });
+      }
+      const total = bundle.data.length + female.data.length + male.data.length;
+      if (total > MAX_UPLOAD_BYTES) {
+        return res.status(413).json({ error: 'upload_too_large', message: 'El conjunto supera el límite de 64 MB de este servidor.' });
+      }
+      if (!(await engineIsReady())) {
+        return res.status(503).json({ error: 'uabea_engine_missing', message: 'El motor UABEA todavía no está instalado en el servidor.' });
+      }
+
+      const femaleMeta = validateDump(female, 'BaseBoneFemale_Mesh', 'BaseBoneFemale');
+      const maleMeta = validateDump(male, 'BaseBoneMale_Mesh', 'BaseBoneMale');
+      if (femaleMeta.pathId === maleMeta.pathId) {
+        return res.status(400).json({ error: 'duplicate_path_id', message: 'Los dos dumps no pueden tener el mismo PathID.' });
+      }
+      const compressionArgs = unityFsCompression(bundle.data);
+      tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-unity-'));
+      const bundlePath = path.join(tempDir, 'source.bundle');
+      await fs.writeFile(bundlePath, bundle.data);
+
+      await runUabea(
+        ['exportdumps', 'source.bundle', '-BaseBoneFemale_Mesh', '-BaseBoneMale_Mesh'],
+        tempDir
+      );
+
+      const femaleExport = await findExportedDump(tempDir, femaleMeta.pathId);
+      const maleExport = await findExportedDump(tempDir, maleMeta.pathId);
+      await fs.writeFile(femaleExport, female.data);
+      await fs.writeFile(maleExport, male.data);
+
+      await runUabea(['importdumps', 'source.bundle', ...compressionArgs], tempDir);
+      const result = await fs.readFile(bundlePath);
+      if (result.length !== bundle.data.length) {
+        return res.status(422).json({
+          error: 'size_mismatch',
+          message: 'UABEA integró los cambios, pero el AssetBundle resultante no conserva el tamaño exacto. La descarga se bloqueó para proteger el archivo.',
+          originalBytes: bundle.data.length,
+          resultBytes: result.length
+        });
+      }
+      if (result.equals(bundle.data)) {
+        return res.status(422).json({
+          error: 'no_binary_change',
+          message: 'El resultado es idéntico al original. No se entregará un archivo sin cambios.'
+        });
+      }
+
+      const verifyDir = path.join(tempDir, 'verify');
+      await fs.mkdir(verifyDir);
+      await fs.writeFile(path.join(verifyDir, 'verify.bundle'), result);
+      await runUabea(
+        ['exportdumps', 'verify.bundle', '-BaseBoneFemale_Mesh', '-BaseBoneMale_Mesh'],
+        verifyDir
+      );
+      const verifiedFemale = await fs.readFile(await findVerifyDump(verifyDir, femaleMeta.pathId), 'utf8');
+      const verifiedMale = await fs.readFile(await findVerifyDump(verifyDir, maleMeta.pathId), 'utf8');
+      if (!verifiedFemale.includes('m_Name = "BaseBoneFemale_Mesh"') ||
+          !verifiedFemale.includes('meshName = "BaseBoneFemale"') ||
+          !verifiedFemale.includes('bone_Neck') ||
+          !verifiedMale.includes('m_Name = "BaseBoneMale_Mesh"') ||
+          !verifiedMale.includes('meshName = "BaseBoneMale"') ||
+          !verifiedMale.includes('bone_Neck')) {
+        return res.status(422).json({
+          error: 'verification_failed',
+          message: 'El AssetBundle no superó la verificación de los dos Mesh después de volver a exportarlos. La descarga se bloqueó.'
+        });
+      }
+
+      const baseName = path.basename(bundle.filename || 'assetindexer.bundle');
+      const stem = baseName.replace(/\.[^.]+$/, '') || 'assetindexer';
+      const downloadName = stem + '-modificado.bundle';
+      res.set({
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(result.length),
+        'Content-Disposition': 'attachment; filename="' + downloadName.replace(/["\r\n]/g, '_') + '"',
+        'Cache-Control': 'no-store',
+        'X-Original-Size': String(bundle.data.length),
+        'X-Result-Size': String(result.length)
+      });
+      return res.send(result);
+    } catch (error) {
+      const status = /límite|too large/i.test(String(error.message)) ? 413 : 422;
+      return res.status(status).json({
+        error: 'unity_patch_failed',
+        message: String(error.message || 'No se pudo integrar el AssetBundle.').slice(0, 5500)
+      });
+    } finally {
+      if (tempDir) await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+);
+
+async function findVerifyDump(directory, pathId) {
+  const names = await fs.readdir(directory);
+  const suffix = '-' + pathId + '.txt';
+  const matches = names.filter((name) => name.startsWith('verify.bundle_CAB-') && name.endsWith(suffix));
+  if (matches.length !== 1) {
+    throw new Error('No se pudo volver a exportar el Mesh con PathID ' + pathId + ' para verificar el resultado.');
+  }
+  return path.join(directory, matches[0]);
+}
+
+export function createUnityRouter() {
+  return router;
+}
