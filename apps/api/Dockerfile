@@ -24,7 +24,7 @@ RUN sed -i \
     -e 's/private static void BatchImportSingleBundle(string file, string compType = "")/private static void BatchImportSingleBundle(string file, string compType = "", long targetSize = 0, uint originalFlags = 0)/' \
     -e 's/CompressBundle(file, compType);/CompressBundle(file, compType, targetSize, originalFlags);/' \
     -e 's/private static void CompressBundle(string path, string compType = "lz4"\/\*lzma\*\//private static void CompressBundle(string path, string compType = "lz4"\/\*lzma\*\/, long targetSize = 0, uint originalFlags = 0/' \
-    -e '/bundleInst.file.Reader.Close();/a\                if (compType == "none" && targetSize > 0) PreserveUnityFs.RestoreUncompressedBlockFlags(path, targetSize, originalFlags);' \
+    -e '/bundleInst.file.Reader.Close();/a\                if (targetSize > 0) PreserveUnityFs.RepackUnityFsToExactSize(path, targetSize);' \
     CommandLineHandler.cs
 RUN rm -f nuget.config && dotnet publish UABEAvalonia.csproj -c Release -r linux-x64 --self-contained true -p:UseAppHost=true -p:PublishTrimmed=false -o /opt/uabea
 
