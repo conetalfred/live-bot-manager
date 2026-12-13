@@ -15,7 +15,7 @@ FROM mcr.microsoft.com/dotnet/sdk:6.0 AS uabea-build
 COPY --from=uabea-source /src/UABEA-CLI /tmp/UABEA-CLI
 COPY apps/api/uabea/PreserveUnityFs.cs /tmp/UABEA-CLI/UABEAvalonia/PreserveUnityFs.cs
 WORKDIR /tmp/UABEA-CLI/UABEAvalonia
-RUN sed -i '/bundleInst.file.Reader.Close();/a\\                if (compType == "none") PreserveUnityFs.RestoreUncompressedBlockFlags(path);' CommandLineHandler.cs
+RUN sed -i '/bundleInst.file.Reader.Close();/a\                if (compType == "none") PreserveUnityFs.RestoreUncompressedBlockFlags(path);' CommandLineHandler.cs
 RUN rm -f nuget.config && dotnet publish UABEAvalonia.csproj -c Release -r linux-x64 --self-contained true -p:UseAppHost=true -p:PublishTrimmed=false -o /opt/uabea
 
 FROM node:22-bookworm-slim
