@@ -611,6 +611,9 @@ function UnityWorkspace({ token }) {
   const [dumpMessage, setDumpMessage] = React.useState('');
   const [dumpDownload, setDumpDownload] = React.useState(null);
   const [dumpSaveBusy, setDumpSaveBusy] = React.useState(false);
+  const [dumpIndex, setDumpIndex] = React.useState([]);
+  const [dumpSearch, setDumpSearch] = React.useState('');
+  const [selectedDump, setSelectedDump] = React.useState(null);
   const [importBundle, setImportBundle] = React.useState(null);
   const [importDumps, setImportDumps] = React.useState([]);
   const [importBusy, setImportBusy] = React.useState(false);
@@ -701,6 +704,11 @@ function UnityWorkspace({ token }) {
       const dumpCount=Number(response.headers.get('X-Dump-Count') || 0);
       const bundleFileCount=Number(response.headers.get('X-Bundle-File-Count') || 0);
       const primaryAssetCount=Number(response.headers.get('X-Primary-Asset-Count') || 0);
+      const indexHeader=response.headers.get('X-Dump-Index') || '';
+      let parsedIndex=[];
+      if (indexHeader) { try { parsedIndex=JSON.parse(decodeURIComponent(escape(atob(indexHeader)))); } catch { parsedIndex=[]; } }
+      setDumpIndex(parsedIndex);
+      setSelectedDump(parsedIndex[0] || null);
       const disposition=response.headers.get('Content-Disposition') || '';
       const match=disposition.match(/filename="?([^";]+)"?/i);
       const filename=match ? match[1] : 'assetbundle-exportacion-completa.zip';
@@ -816,6 +824,24 @@ function UnityWorkspace({ token }) {
       <p className="muted">El ZIP incluye Primary-Assets (texturas, modelos, audio y otros formatos compatibles), Dumps-TXT y Bundle-Files. Se conservan los nombres y las rutas que exportan las herramientas.</p>
       {dumpMessage && <div className="admin-feedback">{dumpMessage}</div>}
       {dumpDownload && <button className="auth-submit" type="button" onClick={saveDumpZip} disabled={dumpSaveBusy} style={{display:'flex',alignItems:'center',justifyContent:'center',textAlign:'center'}}>{dumpSaveBusy ? 'Preparando ZIP…' : 'Guardar ZIP en Archivos / Descargar · '+(dumpDownload.size/1024/1024).toFixed(2)+' MB'} <ArrowRight size={17}/></button>}
+      {dumpIndex.length > 0 && <div style={{display:'grid',gap:'12px',marginTop:'8px'}}>
+        <div className="admin-section-head" style={{marginBottom:0}}><div><span className="hero-tag">UABEA · ASSETS INFO</span><h3 style={{margin:'4px 0'}}>Contenido del AssetBundle</h3><p className="muted">Dumps TXT detectados: {dumpIndex.length}. Busca Male, Female o el nombre de cualquier objeto.</p></div></div>
+        <input value={dumpSearch} onChange={e=>setDumpSearch(e.target.value)} placeholder="Buscar por nombre, Path ID o contenedor…" style={{width:'100%',boxSizing:'border-box'}}/>
+        <div style={{display:'grid',gridTemplateColumns:'minmax(0,1.7fr) minmax(220px,0.8fr)',gap:'12px',alignItems:'start'}}>
+          <div style={{overflowX:'auto',border:'1px solid var(--border, #d8dce5)',borderRadius:'10px'}}>
+            <table className="admin-table" style={{minWidth:'650px',width:'100%'}}><thead><tr><th>Name</th><th>Container</th><th>Type</th><th>Path ID</th><th>Size</th></tr></thead><tbody>
+              {dumpIndex.filter(item=>(item.name+' '+item.filename+' '+item.container+' '+item.pathId).toLowerCase().includes(dumpSearch.toLowerCase())).map((item,index)=><tr key={item.filename} onClick={()=>setSelectedDump(item)} style={{cursor:'pointer',background:selectedDump?.filename===item.filename?'rgba(70,120,190,.14)':undefined}}>
+                <td style={{fontWeight:600}}>{item.name}</td><td>{item.container || '—'}</td><td>{item.type}</td><td>{item.pathId ?? '—'}</td><td>{Number(item.size).toLocaleString()} B</td>
+              </tr>)}
+            </tbody></table>
+          </div>
+          <div className="panel" style={{display:'grid',gap:'10px',margin:0}}>
+            <h3 style={{margin:0}}>Asset details</h3>
+            {selectedDump ? <><div className="plan-row"><span>Name</span><b style={{overflowWrap:'anywhere'}}>{selectedDump.name}</b></div><div className="plan-row"><span>Container</span><b style={{overflowWrap:'anywhere'}}>{selectedDump.container || '—'}</b></div><div className="plan-row"><span>Type</span><b>{selectedDump.type}</b></div><div className="plan-row"><span>Path ID</span><b>{selectedDump.pathId ?? '—'}</b></div><div className="plan-row"><span>Dump size</span><b>{Number(selectedDump.size).toLocaleString()} bytes</b></div><div className="muted" style={{fontSize:'12px',overflowWrap:'anywhere'}}>{selectedDump.filename}</div></> : <p className="muted">Selecciona un objeto de la lista.</p>}
+            <p className="muted" style={{fontSize:'12px'}}>La tabla muestra los dumps TXT que UABEA exportó. Los tipos y tamaños binarios de cada objeto todavía no se consultan desde el archivo original.</p>
+          </div>
+        </div>
+      </div>}
       {dumpError && <div className="auth-error">{dumpError}</div>}
     </div>
   </div>;
