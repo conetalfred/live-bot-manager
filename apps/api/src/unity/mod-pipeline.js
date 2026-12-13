@@ -325,7 +325,7 @@ router.post(
       if (!(await engineIsReady())) {
         return res.status(503).json({ error: 'uabea_engine_missing', message: 'El motor UABEA todavía no está instalado en el servidor.' });
       }
-      unityFsCompression(bundle.data);
+      // No validar la cabecera por adelantado: permitir que UABEA intente leer bundles modificados.
       tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-dumps-'));
       await fs.writeFile(path.join(tempDir, 'source.bundle'), bundle.data);
       await runUabea(['exportdumps', './source.bundle', '-all'], tempDir);
