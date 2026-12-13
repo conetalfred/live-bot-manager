@@ -413,6 +413,37 @@ async function findDumpForUpload(directory, submittedFile) {
 }
 
 
+function normalizeDumpForVerification(text) {
+  return String(text)
+    .replace(/^\\uFEFF/, '')
+    .replace(/\\r\\n?/g, '\\n')
+    .split('\\n')
+    .map(line => line.replace(/^[ \\t]+|[ \\t]+$/g, ''))
+    .join('\\n')
+    .replace(/\\n+$/, '');
+}
+
+function firstDumpDifference(expectedText, actualText) {
+  const expected = normalizeDumpForVerification(expectedText).split('\\n');
+  const actual = normalizeDumpForVerification(actualText).split('\\n');
+  const total = Math.max(expected.length, actual.length);
+  for (let index = 0; index < total; index += 1) {
+    if (expected[index] !== actual[index]) {
+      return {
+        line: index + 1,
+        submitted: expected[index] ?? '[fin del dump]',
+        exported: actual[index] ?? '[fin del dump]'
+      };
+    }
+  }
+  return null;
+}
+
+function shortDumpLine(value) {
+  return JSON.stringify(String(value).slice(0, 180));
+}
+
+
 function validateDump(file, expectedName, expectedMeshName) {
   let text;
   try {
@@ -711,7 +742,13 @@ router.post(
         const verifiedPath = await findDumpForUpload(verifyDir, dump);
         const verifiedText = await fs.readFile(verifiedPath, 'utf8');
         const submittedText = new TextDecoder('utf-8', { fatal: true }).decode(dump.data);
-        if (verifiedText.trim() !== submittedText.trim()) return res.status(422).json({ error: 'verification_failed', message: 'El dump con PathID ' + dump.pathId + ' no coincide después de volver a exportarlo.' });
+        const difference = firstDumpDifference(submittedText, verifiedText);
+        if (difference) {
+          return res.status(422).json({
+            error: 'verification_failed',
+            message: 'El dump con PathID ' + dump.pathId + ' presenta una diferencia real después de volver a exportarlo. Primera diferencia en la línea ' + difference.line + '. Enviado: ' + shortDumpLine(difference.submitted) + '. Reexportado: ' + shortDumpLine(difference.exported) + '. La descarga se bloqueó para proteger el archivo.'
+          });
+        }
       }
 
       const originalName = path.basename(bundle.filename || 'assetbundle.bundle');
