@@ -490,8 +490,17 @@ router.post(
       const dumpWorkDir = path.join(tempDir, 'dump-work');
       await fs.mkdir(dumpWorkDir);
       await fs.writeFile(path.join(dumpWorkDir, originalFileName), bundle.data);
-      await runUabeaWithDirectoryRecovery(['exportdumps', './' + originalFileName, '-all'], dumpWorkDir);
-      let dumpFiles = await collectDumpFiles(dumpWorkDir, originalFileName + '_CAB-');
+      const extractionWarnings = [];
+      let dumpFiles = [];
+      try {
+        await runUabeaWithDirectoryRecovery(['exportdumps', './' + originalFileName, '-all'], dumpWorkDir);
+        dumpFiles = await collectDumpFiles(dumpWorkDir, originalFileName + '_CAB-');
+      } catch (error) {
+        // Some Unity containers use signatures that this UABEA build cannot read.
+        // Keep the request alive so AssetRipper can still recover supported assets.
+        extractionWarnings.push('UABEA dump inicial: ' + String(error.message || error).slice(0, 1200));
+        console.warn('[Unity dumps] initial UABEA export skipped:', String(error.message || error).slice(0, 1200));
+      }
 
       // Export the bundle's embedded serialized files (for example CAB/asset files),
       // not just their textual dumps. -md decompresses in memory and avoids .decomp leftovers.
@@ -499,9 +508,15 @@ router.post(
       await fs.mkdir(bundleExportDir);
       const bundleForExport = path.join(bundleExportDir, originalFileName);
       await fs.writeFile(bundleForExport, bundle.data);
-      await runUabeaWithDirectoryRecovery(['batchexportbundle', './bundle-export', '-md'], tempDir);
-      const exportedFiles = (await collectFilesRecursive(bundleExportDir))
-        .filter(file => path.resolve(file) !== path.resolve(bundleForExport));
+      let exportedFiles = [];
+      try {
+        await runUabeaWithDirectoryRecovery(['batchexportbundle', './bundle-export', '-md'], tempDir);
+        exportedFiles = (await collectFilesRecursive(bundleExportDir))
+          .filter(file => path.resolve(file) !== path.resolve(bundleForExport));
+      } catch (error) {
+        extractionWarnings.push('UABEA exportación del Bundle: ' + String(error.message || error).slice(0, 1200));
+        console.warn('[Unity bundle export] UABEA export skipped:', String(error.message || error).slice(0, 1200));
+      }
 
       // IMPORTANT: a UnityFS bundle's first exportdumps pass only dumps the
       // AssetBundle wrapper. Each embedded CAB/serialized file must also be
@@ -512,12 +527,17 @@ router.post(
         const serializedDumpDir = path.join(dumpWorkDir, 'serialized-' + index);
         await fs.mkdir(serializedDumpDir, { recursive: true });
         await fs.copyFile(serializedFile, path.join(serializedDumpDir, serializedName));
-        await runUabeaWithDirectoryRecovery(
-          ['exportdumps', './' + serializedName, '-all'],
-          serializedDumpDir
-        );
-        const nestedDumps = await collectDumpFiles(serializedDumpDir, serializedName + '_CAB-');
-        dumpFiles.push(...nestedDumps);
+        try {
+          await runUabeaWithDirectoryRecovery(
+            ['exportdumps', './' + serializedName, '-all'],
+            serializedDumpDir
+          );
+          const nestedDumps = await collectDumpFiles(serializedDumpDir, serializedName + '_CAB-');
+          dumpFiles.push(...nestedDumps);
+        } catch (error) {
+          extractionWarnings.push('UABEA no pudo leer ' + serializedName + ': ' + String(error.message || error).slice(0, 900));
+          console.warn('[Unity nested dumps] skipped', serializedName, String(error.message || error).slice(0, 900));
+        }
       }
 
       // Build the same object inventory shown by UABEA's Assets Info window.
@@ -549,7 +569,7 @@ router.post(
       if (dumpFiles.length === 0 && exportedFiles.length === 0 && primaryFiles.length === 0) {
         return res.status(422).json({
           error: 'no_assets_found',
-          message: 'UABEA no encontró dumps TXT ni archivos internos exportables en este AssetBundle.'
+          message: 'No se pudieron recuperar recursos de este archivo. ' + extractionWarnings.join(' | ').slice(0, 2500)
         });
       }
 
@@ -601,7 +621,8 @@ router.post(
         'X-Primary-Asset-Count': String(primaryFiles.length),
         'X-Total-Extracted': String(dumpFiles.length + exportedFiles.length + primaryFiles.length),
         'X-Dump-Index': dumpIndexHeader,
-        'X-Asset-Index': Buffer.from(JSON.stringify(assetIndex), 'utf8').toString('base64')
+        'X-Asset-Index': Buffer.from(JSON.stringify(assetIndex), 'utf8').toString('base64'),
+        'X-Extraction-Warnings': Buffer.from(JSON.stringify(extractionWarnings), 'utf8').toString('base64')
       });
       return res.send(archive);
     } catch (error) {
