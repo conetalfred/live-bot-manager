@@ -45,6 +45,22 @@ def tool_command(path):
     return ["cmd.exe", "/c", str(path)] if os.name == "nt" else [str(path)]
 
 
+def find_uabea(tool_directory):
+    folder = Path(tool_directory).expanduser()
+    if not folder.exists() or not folder.is_dir():
+        return None
+    direct = folder / "UABEAvalonia.exe"
+    if direct.is_file():
+        return direct.resolve()
+    try:
+        for candidate in folder.rglob("UABEAvalonia.exe"):
+            if candidate.is_file():
+                return candidate.resolve()
+    except OSError:
+        return None
+    return None
+
+
 def avds(exe):
     if not exe:
         return []
@@ -171,6 +187,22 @@ class H(BaseHTTPRequestHandler):
             if size > 4096:
                 return self.out(413, {"error": "Solicitud demasiado grande."})
             data = json.loads(self.rfile.read(size) or b"{}")
+            if self.path == "/api/unity/launch":
+                if os.name != "nt":
+                    return self.out(400, {"error": "La integración de UABEAvalonia está disponible en Windows."})
+                tool_directory = str(data.get("tool_directory", "")).strip()
+                if not tool_directory or len(tool_directory) > 1024:
+                    return self.out(400, {"error": "Indica la carpeta donde está UABEAvalonia.exe."})
+                executable = find_uabea(tool_directory)
+                if not executable:
+                    return self.out(404, {"error": "No se encontró UABEAvalonia.exe en la carpeta indicada ni en sus subcarpetas."})
+                try:
+                    subprocess.Popen([str(executable)], cwd=str(executable.parent),
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+                except OSError as error:
+                    return self.out(500, {"error": "No se pudo iniciar UABEAvalonia: " + str(error)[:180]})
+                return self.out(202, {"status": "launched", "executable": str(executable)})
             slot = int(data.get("slot", 0))
             if not 1 <= slot <= MAX_DEVICES:
                 return self.out(400, {"error": "Espacio inválido."})
