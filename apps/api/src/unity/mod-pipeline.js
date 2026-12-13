@@ -205,9 +205,8 @@ function unityFsCompression(buffer) {
     throw new Error('El AssetBundle mezcla bloques con compresiones distintas; no se modificará automáticamente.');
   }
 
-  if (hasLz4) return ['-lz4'];
-  if (hasLzma) return ['-lzma'];
-  return ['-none'];
+  const compressionArgs = hasLz4 ? ['-lz4'] : hasLzma ? ['-lzma'] : ['-none'];
+  return { compressionArgs, headerFlags };
 }
 async function runUabea(args, cwd) {
   const executable = process.env.UABEA_CLI_PATH || '/opt/uabea/UABEAvalonia';
@@ -303,7 +302,7 @@ router.post(
       if (femaleMeta.pathId === maleMeta.pathId) {
         return res.status(400).json({ error: 'duplicate_path_id', message: 'Los dos dumps no pueden tener el mismo PathID.' });
       }
-      const compressionArgs = unityFsCompression(bundle.data);
+      const bundleFormat = unityFsCompression(bundle.data);
       tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-unity-'));
       const bundlePath = path.join(tempDir, 'source.bundle');
       await fs.writeFile(bundlePath, bundle.data);
@@ -318,7 +317,7 @@ router.post(
       await fs.writeFile(femaleExport, female.data);
       await fs.writeFile(maleExport, male.data);
 
-      await runUabea(['importdumps', './source.bundle', ...compressionArgs], tempDir);
+      await runUabea(['importdumps', './source.bundle', ...bundleFormat.compressionArgs, '-target-size=' + bundle.data.length, '-original-flags=' + bundleFormat.headerFlags], tempDir);
       const result = await fs.readFile(bundlePath);
       if (result.length !== bundle.data.length) {
         return res.status(422).json({
