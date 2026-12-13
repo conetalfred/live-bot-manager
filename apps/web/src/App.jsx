@@ -619,6 +619,7 @@ function UnityWorkspace({ token }) {
   const [importBusy, setImportBusy] = React.useState(false);
   const [importError, setImportError] = React.useState('');
   const [importMessage, setImportMessage] = React.useState('');
+  const importDumpsInput = React.useRef(null);
 
 
   React.useEffect(() => {
@@ -757,6 +758,28 @@ function UnityWorkspace({ token }) {
     }
   }
 
+  function addImportDumps(fileList) {
+    const additions = Array.from(fileList || []);
+    if (!additions.length) return;
+    const existingNames = new Set(importDumps.map(file => file.name.toLowerCase()));
+    const accepted = [];
+    const duplicates = [];
+    for (const file of additions) {
+      const key = file.name.toLowerCase();
+      if (existingNames.has(key)) duplicates.push(file.name);
+      else {
+        existingNames.add(key);
+        accepted.push(file);
+      }
+    }
+    if (accepted.length) setImportDumps(current => [...current, ...accepted]);
+    setImportError(duplicates.length
+      ? 'Ya está agregada una dump con este nombre: ' + duplicates.join(', ') + '.'
+      : '');
+    setImportMessage('');
+    if (importDumpsInput.current) importDumpsInput.current.value = '';
+  }
+
   async function importModifiedDumps() {
     setImportError(''); setImportMessage('');
     if (!importBundle || !importDumps.length) { setImportError('Selecciona el archivo original y una dump TXT modificada.'); return; }
@@ -861,7 +884,7 @@ function UnityWorkspace({ token }) {
       <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Editor de texto</button>
     </div>
     <div className="admin-section-head">
-      <div><span className="hero-tag">UNITY WORKSPACE · INTEGRACIÓN</span><h2>Integrar dump modificada</h2><p>Sube el archivo original y la dump modificada. UABEA integra el cambio y prepara el archivo final.</p></div>
+      <div><span className="hero-tag">UNITY WORKSPACE · INTEGRACIÓN</span><h2>Integrar dump modificada</h2><p>Sube el archivo original y agrega todas las dumps modificadas que necesites. UABEA las integra en una sola operación.</p></div>
       <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : engine === 'checking' ? 'COMPROBANDO MOTOR…' : 'MOTOR NO DISPONIBLE'}</span>
     </div>
     <div className="panel" style={{display:'grid',gap:'16px'}}>
@@ -871,11 +894,24 @@ function UnityWorkspace({ token }) {
         <input type="file" accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{setImportBundle(e.target.files?.[0]||null);setImportError('');setImportMessage('');}}/>
         {importBundle && <div className="plan-row"><span>{importBundle.name}</span><b>{importBundle.size.toLocaleString()} bytes</b></div>}
       </div>
-      <div style={{display:'grid',gap:'6px'}}>
-        <h3>2. Dump modificada</h3>
-        <p className="muted">Selecciona una o varias dumps TXT exportadas por UABEA. Puedes elegir varias a la vez; cada nombre debe conservar su Path ID, por ejemplo objeto-123.txt.</p>
-        <input type="file" accept=".txt,text/plain" multiple onChange={e=>{setImportDumps(Array.from(e.target.files||[]));setImportError('');setImportMessage('');}}/>
-        {importDumps.map(file=><div className="plan-row" key={file.name}><span>{file.name}</span><b>{file.size.toLocaleString()} bytes</b></div>)}
+      <div style={{display:'grid',gap:'10px'}}>
+        <div style={{display:'grid',gap:'6px'}}>
+          <h3>2. Dump modificada</h3>
+          <p className="muted">Pulsa “Añadir dumps” todas las veces que necesites. Cada selección se suma a la lista anterior; puedes agregar una dump o cientos, sin límite fijo de cantidad. Cada TXT debe conservar su Path ID en el nombre, por ejemplo objeto-123.txt.</p>
+          <input ref={importDumpsInput} type="file" accept=".txt,text/plain" multiple style={{display:'none'}} onChange={e=>addImportDumps(e.target.files)}/>
+          <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
+            <button className="refresh-button" type="button" onClick={()=>importDumpsInput.current?.click()}>+ Añadir dumps</button>
+            {importDumps.length>0 && <button className="refresh-button" type="button" onClick={()=>setImportDumps([])}>Quitar todas</button>}
+          </div>
+          <div className="plan-row"><span>Dumps agregadas</span><b>{importDumps.length}</b></div>
+          {importDumps.length>0 && <div className="plan-row"><span>Tamaño total de las dumps</span><b>{importDumps.reduce((total,file)=>total+file.size,0).toLocaleString()} bytes</b></div>}
+        </div>
+        {importDumps.map((file,index)=><div className="plan-row" key={file.name.toLowerCase()} style={{gap:'10px'}}>
+          <span style={{overflowWrap:'anywhere',flex:1}}>{file.name}</span>
+          <b>{file.size.toLocaleString()} bytes</b>
+          <button className="refresh-button" type="button" onClick={()=>setImportDumps(current=>current.filter((_,i)=>i!==index))}>Quitar</button>
+        </div>)}
+        <p className="muted">No hay límite por cantidad de dumps. El envío completo sí está sujeto al límite de tamaño total del servidor: 64 MB, contando el archivo original y todas las dumps.</p>
       </div>
       <button className="auth-submit" type="button" disabled={importBusy||engine!=='ready'||!importBundle||!importDumps.length} onClick={importModifiedDumps}>{importBusy?'Integrando y verificando…':'Integrar dumps modificadas y descargar archivo final'} <ArrowRight size={17}/></button>
       {importMessage && <div className="admin-feedback">{importMessage}</div>}
@@ -883,7 +919,7 @@ function UnityWorkspace({ token }) {
     </div>
     <div className="panel">
       <h3>Comprobación del resultado</h3>
-      <p className="muted">UABEA importa todas las dumps seleccionadas en una copia temporal del archivo original. Después vuelve a exportar el objeto para comprobar que el cambio quedó aplicado y verifica que el archivo final tenga exactamente el mismo tamaño en bytes que el original.</p>
+      <p className="muted">UABEA importa todas las dumps agregadas, incluso si las añadiste en selecciones separadas, en una copia temporal del archivo original. Después vuelve a exportar el objeto para comprobar que el cambio quedó aplicado y verifica que el archivo final tenga exactamente el mismo tamaño en bytes que el original.</p>
       <p className="muted">La dump debe corresponder al archivo original y conservar su Path ID. Si el formato no permite integrar el cambio manteniendo la estructura y el tamaño, el sistema lo indicará en lugar de cortar bytes arbitrariamente y entregar un archivo dañado.</p>
     </div>
   </div>;
