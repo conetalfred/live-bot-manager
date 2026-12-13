@@ -544,6 +544,15 @@ router.post(
         cwd: tempDir, timeout: 900000, maxBuffer: 8 * 1024 * 1024, windowsHide: true
       });
       const archive = await fs.readFile(zipPath);
+      const dumpIndex = await Promise.all(dumpFiles.map(async (file) => {
+        const relative = path.relative(dumpWorkDir, file).replace(/\\\\/g, '/');
+        const filename = path.basename(file);
+        const pathId = dumpPathId(filename);
+        const name = filename.replace(/-(-?\\d+)(?:\\(\\d+\\))?\\.txt$/i, '').replace(/\\.txt$/i, '');
+        const stat = await fs.stat(file);
+        return { name, filename, container: path.dirname(relative) === '.' ? '' : path.dirname(relative), pathId, size: stat.size, type: 'Dump TXT' };
+      }));
+      const dumpIndexHeader = Buffer.from(JSON.stringify(dumpIndex), 'utf8').toString('base64');
       res.set({
         'Content-Type': 'application/zip',
         'Content-Length': String(archive.length),
@@ -552,7 +561,8 @@ router.post(
         'X-Dump-Count': String(dumpFiles.length),
         'X-Bundle-File-Count': String(exportedFiles.length),
         'X-Primary-Asset-Count': String(primaryFiles.length),
-        'X-Total-Extracted': String(dumpFiles.length + exportedFiles.length + primaryFiles.length)
+        'X-Total-Extracted': String(dumpFiles.length + exportedFiles.length + primaryFiles.length),
+        'X-Dump-Index': dumpIndexHeader
       });
       return res.send(archive);
     } catch (error) {
