@@ -233,7 +233,7 @@ async function runUabeaWithDirectoryRecovery(args, cwd) {
       return await runUabea(args, cwd);
     } catch (error) {
       const detail = String(error.message || '');
-      const missingPath = detail.match(/Could not find a part of the path\\s*['"]([^'"]+)['"]/i);
+      const missingPath = detail.match(/Could not find a part of the path\s*['"]([^'"]+)['"]/i);
       if (!missingPath || attempt === maxRetries) throw error;
 
       const requestedPath = path.resolve(missingPath[1]);
