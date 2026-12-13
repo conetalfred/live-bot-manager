@@ -590,6 +590,12 @@ function UnityTextEditor({ onBack }) {
   </div>;
 }
 function UnityWorkspace({ token }) {
+  const [originalForEqualizer, setOriginalForEqualizer] = React.useState(null);
+  const [modifiedForEqualizer, setModifiedForEqualizer] = React.useState(null);
+  const [equalizerBusy, setEqualizerBusy] = React.useState(false);
+  const [equalizerError, setEqualizerError] = React.useState('');
+  const [equalizerMessage, setEqualizerMessage] = React.useState('');
+
   const [mode, setMode] = React.useState('mesh');
   const [bundle, setBundle] = React.useState(null);
   const [femaleDump, setFemaleDump] = React.useState(null);
@@ -697,6 +703,35 @@ function UnityWorkspace({ token }) {
     finally { setDumpBusy(false); }
   }
 
+  if (mode === 'equalize') return <div className="admin-section">
+    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
+      <button className="refresh-button" type="button" onClick={()=>setMode('mesh')}>Volver a integración Mesh</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Editor de texto</button>
+    </div>
+    <div className="admin-section-head"><div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>Igualador de archivos</h2><p>Compara el original y el modificado. La descarga solo se habilita si el tamaño coincide exactamente.</p></div></div>
+    <div className="panel" style={{display:'grid',gap:'16px'}}>
+      <div style={{display:'grid',gap:'6px'}}><h3>1. Archivo original</h3><input type="file" onChange={e=>{setOriginalForEqualizer(e.target.files?.[0]||null);setEqualizerError('');setEqualizerMessage('');}}/>{originalForEqualizer&&<div className="plan-row"><span>{originalForEqualizer.name}</span><b>{originalForEqualizer.size.toLocaleString()} bytes</b></div>}</div>
+      <div style={{display:'grid',gap:'6px'}}><h3>2. Archivo modificado</h3><input type="file" onChange={e=>{setModifiedForEqualizer(e.target.files?.[0]||null);setEqualizerError('');setEqualizerMessage('');}}/>{modifiedForEqualizer&&<div className="plan-row"><span>{modifiedForEqualizer.name}</span><b>{modifiedForEqualizer.size.toLocaleString()} bytes</b></div>}</div>
+      {originalForEqualizer&&modifiedForEqualizer&&<div className="plan-row"><span>Diferencia de tamaño</span><b>{(modifiedForEqualizer.size-originalForEqualizer.size).toLocaleString()} bytes</b></div>}
+      <button className="auth-submit" type="button" disabled={equalizerBusy||!originalForEqualizer||!modifiedForEqualizer} onClick={async()=>{
+        setEqualizerBusy(true);setEqualizerError('');setEqualizerMessage('');
+        try {
+          const form=new FormData();form.append('original',originalForEqualizer,originalForEqualizer.name);form.append('modified',modifiedForEqualizer,modifiedForEqualizer.name);
+          const response=await fetch(API+'/api/v1/unity/equalize-size',{method:'POST',headers:{Authorization:'Bearer '+token},body:form});
+          if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error((detail.message||'No se pudo verificar el tamaño.')+(detail.originalBytes&&detail.modifiedBytes?' Original: '+Number(detail.originalBytes).toLocaleString()+' bytes; modificado: '+Number(detail.modifiedBytes).toLocaleString()+' bytes.':''));}
+          const blob=await response.blob();const expected=Number(response.headers.get('X-Original-Size')||originalForEqualizer.size);
+          if(blob.size!==expected||response.headers.get('X-Size-Verified')!=='true')throw new Error('La verificación final falló. La descarga fue bloqueada.');
+          const disposition=response.headers.get('Content-Disposition')||'';const match=disposition.match(/filename="?([^";]+)"?/i);const filename=match?match[1]:'archivo-igualado';
+          const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+          setEqualizerMessage('Verificación completada. El archivo modificado ya tenía exactamente '+expected.toLocaleString()+' bytes; se descargó sin alterar su contenido.');
+        }catch(err){setEqualizerError(err.message||'No se pudo igualar el archivo.');}finally{setEqualizerBusy(false);}
+      }}>{equalizerBusy?'Verificando…':'Verificar tamaño y descargar'}</button>
+      {equalizerMessage&&<div className="admin-feedback">{equalizerMessage}</div>}{equalizerError&&<div className="auth-error">{equalizerError}</div>}
+    </div>
+    <div className="panel"><h3>Protección del archivo</h3><p className="muted">No se eliminan bytes ni se añaden rellenos genéricos. Si los tamaños son distintos, la descarga se bloquea. Para modificar esa diferencia se necesita un método específico para el formato y una verificación de integridad.</p></div>
+  </div>;
+
   if (mode === 'extract') return <div className="admin-section">
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('mesh')}>Volver a integración Mesh</button>
@@ -723,7 +758,7 @@ function UnityWorkspace({ token }) {
   if (mode === 'text') return <UnityTextEditor onBack={() => setMode('mesh')}/>;
 
   return <div className="admin-section">
-    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}><button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps de cualquier recurso</button><button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button></div>
+    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}><button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps de cualquier recurso</button><button className="refresh-button" type="button" onClick={()=>setMode('equalize')}>Igualador de archivos</button><button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button></div>
     <div className="admin-section-head">
       <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Integración automática de Mesh</h2><p>Sube el AssetBundle original y los dos dumps modificados. El servidor realiza la importación sin depender de tu PC.</p></div>
       <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : engine === 'checking' ? 'COMPROBANDO MOTOR…' : engine === 'missing' ? 'MOTOR NO INSTALADO' : 'MOTOR SIN CONEXIÓN'}</span>
