@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -283,6 +283,77 @@ async function engineIsReady() {
   }
 }
 
+const ASSET_RIPPER_PORT = Number(process.env.ASSET_RIPPER_PORT || 8765);
+const ASSET_RIPPER_URL = 'http://127.0.0.1:' + ASSET_RIPPER_PORT;
+let assetRipperProcess = null;
+let assetRipperBusy = false;
+
+async function ensureAssetRipperReady() {
+  const executable = process.env.ASSET_RIPPER_PATH || '/opt/assetripper/AssetRipper.GUI.Free';
+  await fs.access(executable, constants.R_OK | constants.X_OK);
+
+  try {
+    const response = await fetch(ASSET_RIPPER_URL + '/', { signal: AbortSignal.timeout(2000) });
+    if (response.ok) return;
+  } catch {}
+
+  if (!assetRipperProcess || assetRipperProcess.exitCode !== null) {
+    assetRipperProcess = spawn(executable, ['--headless', '--port', String(ASSET_RIPPER_PORT), '--log', 'false'], {
+      cwd: path.dirname(executable),
+      env: { ...process.env, HOME: process.env.HOME || '/tmp' },
+      stdio: 'ignore',
+      detached: true
+    });
+    assetRipperProcess.on('exit', () => { assetRipperProcess = null; });
+    assetRipperProcess.on('error', () => { assetRipperProcess = null; });
+    assetRipperProcess.unref();
+  }
+
+  let lastError = 'AssetRipper no inició.';
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const response = await fetch(ASSET_RIPPER_URL + '/', { signal: AbortSignal.timeout(2000) });
+      if (response.ok) return;
+      lastError = 'AssetRipper respondió HTTP ' + response.status + '.';
+    } catch (error) {
+      lastError = String(error.message || lastError);
+    }
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  throw new Error('AssetRipper no quedó listo: ' + lastError);
+}
+
+async function postAssetRipperForm(route, values, timeoutMs = 15 * 60 * 1000) {
+  const response = await fetch(ASSET_RIPPER_URL + route, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(values),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).slice(0, 2000);
+    throw new Error('AssetRipper ' + route + ' respondió HTTP ' + response.status + (detail ? ': ' + detail : '.'));
+  }
+  return response;
+}
+
+async function exportPrimaryAssetsWithAssetRipper(inputPath, outputDir) {
+  if (assetRipperBusy) throw new Error('AssetRipper ya está procesando otra extracción. Espera a que termine.');
+  assetRipperBusy = true;
+  try {
+    await ensureAssetRipperReady();
+    await fs.mkdir(outputDir, { recursive: true });
+    await postAssetRipperForm('/Reset', {});
+    await postAssetRipperForm('/LoadFile', { Path: inputPath }, 5 * 60 * 1000);
+    await postAssetRipperForm('/Export/PrimaryContent', { Path: outputDir, CreateSubfolder: 'false' });
+    return await collectFilesRecursive(outputDir);
+  } finally {
+    await postAssetRipperForm('/Reset', {}).catch(() => {});
+    assetRipperBusy = false;
+  }
+}
+
 async function findDumpByPathId(directory, pathId) {
   const matches = [];
   async function walk(folder) {
@@ -408,7 +479,12 @@ router.post(
       const exportedFiles = (await collectFilesRecursive(bundleExportDir))
         .filter(file => path.resolve(file) !== path.resolve(bundleForExport));
 
-      if (dumpFiles.length === 0 && exportedFiles.length === 0) {
+      // Convert Unity assets to usable formats (PNG, GLB, WAV, text, etc.)
+      // with the official AssetRipper primary-content exporter.
+      const primaryOutputDir = path.join(tempDir, 'primary-assets');
+      const primaryFiles = await exportPrimaryAssetsWithAssetRipper(bundleForExport, primaryOutputDir);
+
+      if (dumpFiles.length === 0 && exportedFiles.length === 0 && primaryFiles.length === 0) {
         return res.status(422).json({
           error: 'no_assets_found',
           message: 'UABEA no encontró dumps TXT ni archivos internos exportables en este AssetBundle.'
@@ -419,6 +495,7 @@ router.post(
       const zipRoot = path.join(tempDir, originalBaseName);
       const dumpOutputDir = path.join(zipRoot, 'Dumps-TXT');
       const rawOutputDir = path.join(zipRoot, 'Bundle-Files');
+      const primaryOutput = path.join(zipRoot, 'Primary-Assets');
       for (const file of dumpFiles) {
         const relative = path.relative(dumpWorkDir, file);
         const target = path.join(dumpOutputDir, relative);
@@ -431,10 +508,16 @@ router.post(
         await fs.mkdir(path.dirname(target), { recursive: true });
         await fs.copyFile(file, target);
       }
+      for (const file of primaryFiles) {
+        const relative = path.relative(primaryOutputDir, file);
+        const target = path.join(primaryOutput, relative);
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.copyFile(file, target);
+      }
 
       const zipPath = path.join(tempDir, 'dumps-unity.zip');
       await execFileAsync('zip', ['-q', '-r', zipPath, originalBaseName], {
-        cwd: tempDir, timeout: 120000, maxBuffer: 8 * 1024 * 1024, windowsHide: true
+        cwd: tempDir, timeout: 900000, maxBuffer: 8 * 1024 * 1024, windowsHide: true
       });
       const archive = await fs.readFile(zipPath);
       res.set({
@@ -444,7 +527,8 @@ router.post(
         'Cache-Control': 'no-store',
         'X-Dump-Count': String(dumpFiles.length),
         'X-Bundle-File-Count': String(exportedFiles.length),
-        'X-Total-Extracted': String(dumpFiles.length + exportedFiles.length)
+        'X-Primary-Asset-Count': String(primaryFiles.length),
+        'X-Total-Extracted': String(dumpFiles.length + exportedFiles.length + primaryFiles.length)
       });
       return res.send(archive);
     } catch (error) {
