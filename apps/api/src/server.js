@@ -125,7 +125,7 @@ function requireSuperadmin(req, res, next) {
   next();
 }
 
-app.use('/api/v1/unity', createUnityRouter());
+app.use('/api/v1/unity', createUnityRouter({ requireDatabase, authenticate, requireActiveSubscription }));
 
 app.get('/api/v1/admin/overview', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {
