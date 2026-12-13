@@ -503,6 +503,27 @@ router.post(
       const exportedFiles = (await collectFilesRecursive(bundleExportDir))
         .filter(file => path.resolve(file) !== path.resolve(bundleForExport));
 
+      // Build the same object inventory shown by UABEA's Assets Info window.
+      // Each serialized CAB file is inspected with AssetsTools.NET through UABEA.
+      const assetIndex = [];
+      const uabeaExecutable = process.env.UABEA_CLI_PATH || '/opt/uabea/UABEAvalonia';
+      for (const serializedFile of exportedFiles) {
+        const indexFile = path.join(tempDir, 'asset-index-' + assetIndex.length + '.json');
+        try {
+          await execFileAsync(uabeaExecutable, ['assetindex', serializedFile, indexFile], {
+            cwd: path.dirname(serializedFile), timeout: 180000, maxBuffer: 4 * 1024 * 1024, windowsHide: true
+          });
+          const indexed = JSON.parse(await fs.readFile(indexFile, 'utf8'));
+          for (const item of indexed) {
+            assetIndex.push({ ...item, sourceFile: path.basename(serializedFile) });
+          }
+        } catch (error) {
+          console.warn('[Unity asset index] skipped', path.basename(serializedFile), String(error.message || error).slice(0, 500));
+        } finally {
+          await fs.rm(indexFile, { force: true }).catch(() => {});
+        }
+      }
+
       // Convert Unity assets to usable formats (PNG, GLB, WAV, text, etc.)
       // with the official AssetRipper primary-content exporter.
       const primaryOutputDir = path.join(tempDir, 'primary-assets');
@@ -562,7 +583,8 @@ router.post(
         'X-Bundle-File-Count': String(exportedFiles.length),
         'X-Primary-Asset-Count': String(primaryFiles.length),
         'X-Total-Extracted': String(dumpFiles.length + exportedFiles.length + primaryFiles.length),
-        'X-Dump-Index': dumpIndexHeader
+        'X-Dump-Index': dumpIndexHeader,
+        'X-Asset-Index': Buffer.from(JSON.stringify(assetIndex), 'utf8').toString('base64')
       });
       return res.send(archive);
     } catch (error) {
