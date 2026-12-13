@@ -274,6 +274,40 @@ router.get('/engine', async (_req, res) => {
 });
 
 
+
+router.post('/equalize-size', express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }), async (req, res) => {
+  try {
+    if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'upload_missing', message: 'Selecciona el archivo original y el modificado.' });
+    const files = multipartFiles(req.body, req.headers['content-type']);
+    const original = files.get('original');
+    const modified = files.get('modified');
+    if (!original?.data.length || !modified?.data.length) return res.status(400).json({ error: 'upload_incomplete', message: 'Se necesitan los dos archivos: original y modificado.' });
+    if (original.data.length !== modified.data.length) {
+      return res.status(422).json({
+        error: 'unsafe_size_change',
+        originalBytes: original.data.length,
+        modifiedBytes: modified.data.length,
+        message: 'No existe un ajuste universal seguro para este formato. No se truncaron ni añadieron bytes: la descarga se bloqueó para evitar dañar el archivo. Se necesita un método específico para este tipo de archivo.'
+      });
+    }
+    const baseName = path.basename(modified.filename || 'archivo-modificado');
+    const stem = baseName.replace(/\.[^.]+$/, '') || 'archivo-modificado';
+    const result = modified.data;
+    res.set({
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': String(result.length),
+      'Content-Disposition': 'attachment; filename="' + (stem + '-igualado' + path.extname(baseName)).replace(/["\r\n]/g, '_') + '"',
+      'Cache-Control': 'no-store',
+      'X-Original-Size': String(original.data.length),
+      'X-Result-Size': String(result.length),
+      'X-Size-Verified': 'true'
+    });
+    return res.send(result);
+  } catch (error) {
+    return res.status(422).json({ error: 'equalize_failed', message: String(error.message || 'No se pudo verificar el tamaño.').slice(0, 3000) });
+  }
+});
+
 router.post(
   '/extract-dumps',
   express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
