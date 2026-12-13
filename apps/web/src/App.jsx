@@ -620,6 +620,11 @@ function UnityWorkspace({ token }) {
   const [importError, setImportError] = React.useState('');
   const [importMessage, setImportMessage] = React.useState('');
   const importDumpsInput = React.useRef(null);
+  const [editingDump, setEditingDump] = React.useState(null);
+  const [editingDumpText, setEditingDumpText] = React.useState('');
+  const [editingDumpError, setEditingDumpError] = React.useState('');
+  const [editingDumpMessage, setEditingDumpMessage] = React.useState('');
+  const [editingDumpBusy, setEditingDumpBusy] = React.useState(false);
 
 
   React.useEffect(() => {
@@ -780,6 +785,41 @@ function UnityWorkspace({ token }) {
     if (importDumpsInput.current) importDumpsInput.current.value = '';
   }
 
+  async function openDumpEditor(file, index) {
+    setEditingDumpError('');
+    setEditingDumpMessage('');
+    setEditingDumpBusy(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const hasBom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+      const content = new TextDecoder('utf-8', { fatal: true }).decode(hasBom ? bytes.subarray(3) : bytes);
+      const crlf = (content.match(/\\r\\n/g) || []).length;
+      const lf = (content.match(/(?<!\\r)\\n/g) || []).length;
+      const cr = (content.match(/\\r(?!\\n)/g) || []).length;
+      const lineEnding = crlf >= lf && crlf >= cr && crlf > 0 ? '\\r\\n' : cr > lf && cr > 0 ? '\\r' : '\\n';
+      setEditingDump({ file, index, hasBom, lineEnding });
+      setEditingDumpText(content.replace(/\\r\\n|\\r/g, '\\n'));
+      setMode('dump-editor');
+    } catch {
+      setEditingDumpError('La dump no es texto UTF-8 válido. No se modificó.');
+    } finally {
+      setEditingDumpBusy(false);
+    }
+  }
+
+  function saveEditedDump() {
+    if (!editingDump) return;
+    const serialized = editingDumpText.replace(/\\n/g, editingDump.lineEnding);
+    const body = new TextEncoder().encode(serialized);
+    const output = new Uint8Array(body.length + (editingDump.hasBom ? 3 : 0));
+    if (editingDump.hasBom) output.set([0xef, 0xbb, 0xbf], 0);
+    output.set(body, editingDump.hasBom ? 3 : 0);
+    const updatedFile = new File([output], editingDump.file.name, { type: 'text/plain' });
+    setImportDumps(current => current.map((file, index) => index === editingDump.index ? updatedFile : file));
+    setEditingDump({ ...editingDump, file: updatedFile });
+    setEditingDumpMessage('Cambios guardados en la lista de dumps. La versión editada se usará al integrar.');
+  }
+
   async function importModifiedDumps() {
     setImportError(''); setImportMessage('');
     if (!importBundle || !importDumps.length) { setImportError('Selecciona el archivo original y una dump TXT modificada.'); return; }
@@ -877,6 +917,27 @@ function UnityWorkspace({ token }) {
     </div>
   </div>;
 
+  if (mode === 'dump-editor') return <div className="admin-section">
+    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
+      <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a las dumps</button>
+    </div>
+    <div className="admin-section-head">
+      <div><span className="hero-tag">UNITY WORKSPACE · EDITOR TXT</span><h2>Editar dump</h2><p>{editingDump?.file.name || 'Dump TXT'}</p></div>
+    </div>
+    {editingDump && <div className="panel" style={{display:'grid',gap:'12px'}}>
+      <div className="plan-row"><span>Archivo</span><b style={{overflowWrap:'anywhere'}}>{editingDump.file.name}</b></div>
+      <div className="plan-row"><span>Tamaño actual</span><b>{new TextEncoder().encode(editingDumpText.replace(/\\n/g, editingDump.lineEnding)).length + (editingDump.hasBom ? 3 : 0)} bytes</b></div>
+      <textarea aria-label="Contenido de la dump" spellCheck="false" value={editingDumpText} onChange={e=>{setEditingDumpText(e.target.value);setEditingDumpMessage('');}} style={{width:'100%',minHeight:'520px',resize:'vertical',boxSizing:'border-box',padding:'14px',borderRadius:'10px',border:'1px solid var(--border, #334155)',background:'var(--input-bg, #0f172a)',color:'inherit',fontFamily:'Consolas, Monaco, monospace',fontSize:'13px',lineHeight:1.5}}/>
+      <div style={{display:'flex',gap:'10px',flexWrap:'wrap'}}>
+        <button className="auth-submit" type="button" onClick={saveEditedDump}>Guardar cambios en la dump <ArrowRight size={17}/></button>
+        <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Cancelar</button>
+      </div>
+      <p className="muted">Puedes cambiar números, textos y valores del dump. Se conserva el nombre, PathID, codificación UTF-8 y los saltos de línea detectados. Al guardar, esta versión sustituye la dump de la lista que se enviará a UABEA.</p>
+      {editingDumpMessage && <div className="admin-feedback">{editingDumpMessage}</div>}
+      {editingDumpError && <div className="auth-error">{editingDumpError}</div>}
+    </div>}
+  </div>;
+
   if (mode === 'import') return <div className="admin-section">
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
@@ -906,9 +967,10 @@ function UnityWorkspace({ token }) {
           <div className="plan-row"><span>Dumps agregadas</span><b>{importDumps.length}</b></div>
           {importDumps.length>0 && <div className="plan-row"><span>Tamaño total de las dumps</span><b>{importDumps.reduce((total,file)=>total+file.size,0).toLocaleString()} bytes</b></div>}
         </div>
-        {importDumps.map((file,index)=><div className="plan-row" key={file.name.toLowerCase()} style={{gap:'10px'}}>
-          <span style={{overflowWrap:'anywhere',flex:1}}>{file.name}</span>
+        {importDumps.map((file,index)=><div className="plan-row" key={file.name.toLowerCase()} style={{gap:'10px',flexWrap:'wrap'}}>
+          <span style={{overflowWrap:'anywhere',flex:1,minWidth:'150px'}}>{file.name}</span>
           <b>{file.size.toLocaleString()} bytes</b>
+          <button className="refresh-button" type="button" onClick={()=>openDumpEditor(file,index)} disabled={editingDumpBusy}>Editar dump</button>
           <button className="refresh-button" type="button" onClick={()=>setImportDumps(current=>current.filter((_,i)=>i!==index))}>Quitar</button>
         </div>)}
         <p className="muted">No hay límite por cantidad de dumps. El envío completo sí está sujeto al límite de tamaño total del servidor: 64 MB, contando el archivo original y todas las dumps.</p>
