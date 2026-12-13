@@ -301,11 +301,26 @@ async function ensureAssetRipperReady() {
     assetRipperProcess = spawn(executable, ['--headless', '--port', String(ASSET_RIPPER_PORT), '--log', 'false'], {
       cwd: path.dirname(executable),
       env: { ...process.env, HOME: process.env.HOME || '/tmp' },
-      stdio: 'ignore',
+      stdio: ['ignore', 'pipe', 'pipe'],
       detached: true
     });
-    assetRipperProcess.on('exit', () => { assetRipperProcess = null; });
-    assetRipperProcess.on('error', () => { assetRipperProcess = null; });
+    let assetRipperOutput = '';
+    const captureAssetRipperOutput = (chunk) => {
+      assetRipperOutput = (assetRipperOutput + chunk.toString()).slice(-12000);
+      for (const line of chunk.toString().split(/\\r?\\n/).filter(Boolean)) {
+        console.log('[AssetRipper]', line.slice(0, 2000));
+      }
+    };
+    assetRipperProcess.stdout?.on('data', captureAssetRipperOutput);
+    assetRipperProcess.stderr?.on('data', captureAssetRipperOutput);
+    assetRipperProcess.on('exit', (code, signal) => {
+      console.error('[AssetRipper] process exited', { code, signal, output: assetRipperOutput.slice(-6000) });
+      assetRipperProcess = null;
+    });
+    assetRipperProcess.on('error', (error) => {
+      console.error('[AssetRipper] spawn error', error);
+      assetRipperProcess = null;
+    });
     assetRipperProcess.unref();
   }
 
@@ -316,7 +331,8 @@ async function ensureAssetRipperReady() {
       if (response.ok) return;
       lastError = 'AssetRipper respondió HTTP ' + response.status + '.';
     } catch (error) {
-      lastError = String(error.message || lastError);
+      const cause = error.cause?.code ? ' (' + error.cause.code + ')' : '';
+      lastError = String(error.message || lastError) + cause;
     }
     await new Promise(resolve => setTimeout(resolve, 500));
   }
