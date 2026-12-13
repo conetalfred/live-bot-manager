@@ -422,7 +422,6 @@ router.post(
 );
 
 router.post(
-router.post(
   '/import-dumps',
   express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
   async (req, res) => {
@@ -487,6 +486,7 @@ router.post(
   }
 );
 
+router.post(
   '/patch-mesh-bundle',
   express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
   async (req, res) => {
