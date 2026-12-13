@@ -86,7 +86,7 @@ app.use(cors({
     if (!origin || configuredOrigins.includes('*') || configuredOrigins.includes(origin)) return callback(null, true);
     return callback(new Error('Origin not allowed by CORS'));
   },
-  exposedHeaders: ['X-Dump-Count', 'X-Bundle-File-Count', 'X-Primary-Asset-Count', 'X-Total-Extracted']
+  exposedHeaders: ['X-Dump-Count', 'X-Bundle-File-Count', 'X-Primary-Asset-Count', 'X-Total-Extracted', 'X-Dump-Index']
 }));
 app.use(express.json({ limit: '1mb' }));
 
