@@ -173,7 +173,7 @@ router.post(
       await fs.writeFile(bundlePath, bundle.data);
 
       await runUabea(
-        ['exportdumps', 'source.bundle', '-BaseBoneFemale_Mesh', '-BaseBoneMale_Mesh'],
+        ['exportdumps', './source.bundle', '-BaseBoneFemale_Mesh', '-BaseBoneMale_Mesh'],
         tempDir
       );
 
@@ -182,7 +182,7 @@ router.post(
       await fs.writeFile(femaleExport, female.data);
       await fs.writeFile(maleExport, male.data);
 
-      await runUabea(['importdumps', 'source.bundle', ...compressionArgs], tempDir);
+      await runUabea(['importdumps', './source.bundle', ...compressionArgs], tempDir);
       const result = await fs.readFile(bundlePath);
       if (result.length !== bundle.data.length) {
         return res.status(422).json({
@@ -203,7 +203,7 @@ router.post(
       await fs.mkdir(verifyDir);
       await fs.writeFile(path.join(verifyDir, 'verify.bundle'), result);
       await runUabea(
-        ['exportdumps', 'verify.bundle', '-BaseBoneFemale_Mesh', '-BaseBoneMale_Mesh'],
+        ['exportdumps', './verify.bundle', '-BaseBoneFemale_Mesh', '-BaseBoneMale_Mesh'],
         verifyDir
       );
       const verifiedFemale = await fs.readFile(await findVerifyDump(verifyDir, femaleMeta.pathId), 'utf8');
