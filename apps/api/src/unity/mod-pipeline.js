@@ -273,6 +273,58 @@ router.get('/engine', async (_req, res) => {
   });
 });
 
+
+router.post(
+  '/extract-dumps',
+  express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
+  async (req, res) => {
+    let tempDir;
+    try {
+      if (!Buffer.isBuffer(req.body)) {
+        return res.status(400).json({ error: 'upload_missing', message: 'Selecciona un AssetBundle original.' });
+      }
+      const files = multipartFiles(req.body, req.headers['content-type']);
+      const bundle = files.get('bundle');
+      if (!bundle || bundle.data.length === 0) {
+        return res.status(400).json({ error: 'upload_incomplete', message: 'Selecciona el AssetBundle original.' });
+      }
+      if (!(await engineIsReady())) {
+        return res.status(503).json({ error: 'uabea_engine_missing', message: 'El motor UABEA todavía no está instalado en el servidor.' });
+      }
+      unityFsCompression(bundle.data);
+      tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-dumps-'));
+      await fs.writeFile(path.join(tempDir, 'source.bundle'), bundle.data);
+      await runUabea(['exportdumps', './source.bundle', '-all'], tempDir);
+      const names = await fs.readdir(tempDir);
+      const dumpFiles = names.filter((name) => name.toLowerCase().endsWith('.txt') && name.startsWith('source.bundle_CAB-'));
+      if (dumpFiles.length === 0) {
+        return res.status(422).json({ error: 'no_dumps_found', message: 'UABEA no encontró objetos exportables en este AssetBundle.' });
+      }
+      const zipPath = path.join(tempDir, 'dumps-unity.zip');
+      await execFileAsync('zip', ['-q', '-j', zipPath, ...dumpFiles], {
+        cwd: tempDir, timeout: 120000, maxBuffer: 8 * 1024 * 1024, windowsHide: true
+      });
+      const archive = await fs.readFile(zipPath);
+      const baseName = path.basename(bundle.filename || 'assetbundle').replace(/\\.[^.]+$/, '') || 'assetbundle';
+      res.set({
+        'Content-Type': 'application/zip',
+        'Content-Length': String(archive.length),
+        'Content-Disposition': 'attachment; filename="' + (baseName + '-dumps.zip').replace(/["\\r\\n]/g, '_') + '"',
+        'Cache-Control': 'no-store',
+        'X-Dump-Count': String(dumpFiles.length)
+      });
+      return res.send(archive);
+    } catch (error) {
+      return res.status(422).json({
+        error: 'dump_extraction_failed',
+        message: String(error.message || 'No se pudieron extraer los dumps.').slice(0, 5000)
+      });
+    } finally {
+      if (tempDir) await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+);
+
 router.post(
   '/patch-mesh-bundle',
   express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
