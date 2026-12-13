@@ -50,29 +50,165 @@ function dumpPathId(filename) {
   return match ? match[1] : null;
 }
 
+function decompressLz4Block(input, expectedSize) {
+  const output = Buffer.alloc(expectedSize);
+  let sourceOffset = 0;
+  let targetOffset = 0;
+
+  while (sourceOffset < input.length) {
+    const token = input[sourceOffset++];
+    let literalLength = token >>> 4;
+    if (literalLength === 15) {
+      let length;
+      do {
+        if (sourceOffset >= input.length) throw new Error('La tabla de bloques LZ4 está truncada.');
+        length = input[sourceOffset++];
+        literalLength += length;
+      } while (length === 255);
+    }
+
+    if (sourceOffset + literalLength > input.length || targetOffset + literalLength > expectedSize) {
+      throw new Error('La tabla de bloques LZ4 contiene longitudes inválidas.');
+    }
+    input.copy(output, targetOffset, sourceOffset, sourceOffset + literalLength);
+    sourceOffset += literalLength;
+    targetOffset += literalLength;
+
+    if (sourceOffset >= input.length) break;
+    if (sourceOffset + 2 > input.length) throw new Error('La tabla de bloques LZ4 está incompleta.');
+
+    const distance = input[sourceOffset] | (input[sourceOffset + 1] << 8);
+    sourceOffset += 2;
+    if (distance === 0 || distance > targetOffset) {
+      throw new Error('La tabla de bloques LZ4 contiene una referencia inválida.');
+    }
+
+    let matchLength = (token & 0x0f) + 4;
+    if ((token & 0x0f) === 15) {
+      let length;
+      do {
+        if (sourceOffset >= input.length) throw new Error('La tabla de bloques LZ4 está truncada.');
+        length = input[sourceOffset++];
+        matchLength += length;
+      } while (length === 255);
+    }
+    if (targetOffset + matchLength > expectedSize) {
+      throw new Error('La tabla de bloques LZ4 excede el tamaño declarado.');
+    }
+
+    for (let i = 0; i < matchLength; i += 1) {
+      output[targetOffset + i] = output[targetOffset - distance + i];
+    }
+    targetOffset += matchLength;
+  }
+
+  if (targetOffset !== expectedSize) {
+    throw new Error('La tabla de bloques LZ4 no coincide con su tamaño declarado.');
+  }
+  return output;
+}
+
 function unityFsCompression(buffer) {
   if (buffer.length < 32 || buffer.subarray(0, 7).toString('ascii') !== 'UnityFS') {
     throw new Error('El archivo original no parece ser un AssetBundle UnityFS.');
   }
-  let offset = 8;
+
+  const signatureEnd = buffer.indexOf(0);
+  let offset = signatureEnd + 1;
+  const version = buffer.readUInt32BE(offset);
   offset += 4;
-  for (let i = 0; i < 2; i += 1) {
+
+  const readHeaderString = () => {
     const end = buffer.indexOf(0, offset);
     if (end < 0) throw new Error('La cabecera UnityFS está incompleta.');
+    const value = buffer.subarray(offset, end).toString('utf8');
     offset = end + 1;
-  }
-  if (offset + 20 > buffer.length) throw new Error('La cabecera UnityFS está incompleta.');
-  offset += 8;
-  offset += 4;
-  offset += 4;
-  const flags = buffer.readUInt32BE(offset);
-  const compression = flags & 0x3f;
-  if (compression === 0) return [];
-  if (compression === 1) return ['-lzma'];
-  if (compression === 2 || compression === 3) return ['-lz4'];
-  throw new Error('El tipo de compresión UnityFS (' + compression + ') todavía no está soportado por este motor.');
-}
+    return value;
+  };
 
+  const generationVersion = readHeaderString();
+  const engineVersion = readHeaderString();
+  if (offset + 20 > buffer.length) throw new Error('La cabecera UnityFS está incompleta.');
+
+  const totalFileSize = Number(buffer.readBigUInt64BE(offset));
+  offset += 8;
+  const compressedInfoSize = buffer.readUInt32BE(offset);
+  offset += 4;
+  const decompressedInfoSize = buffer.readUInt32BE(offset);
+  offset += 4;
+  const headerFlags = buffer.readUInt32BE(offset);
+
+  if (!Number.isSafeInteger(totalFileSize) || totalFileSize !== buffer.length) {
+    throw new Error('El tamaño declarado en la cabecera UnityFS no coincide con el archivo recibido.');
+  }
+  if (compressedInfoSize === 0 || decompressedInfoSize === 0) {
+    throw new Error('La tabla interna de bloques UnityFS está vacía.');
+  }
+
+  const blockInfoAtEnd = (headerFlags & 0x80) !== 0;
+  const oldWebCompatibility = (headerFlags & 0x100) !== 0;
+  let infoOffset;
+  if (blockInfoAtEnd) {
+    infoOffset = totalFileSize - compressedInfoSize;
+  } else {
+    const headerBaseSize = Buffer.byteLength(generationVersion) +
+      Buffer.byteLength(engineVersion) + 0x1a +
+      (oldWebCompatibility ? 0x0a : Buffer.byteLength('UnityFS') + 1);
+    infoOffset = version >= 7 ? ((headerBaseSize + 15) & ~15) : headerBaseSize;
+  }
+
+  if (infoOffset < 0 || infoOffset + compressedInfoSize > buffer.length) {
+    throw new Error('La ubicación de la tabla de bloques UnityFS no es válida.');
+  }
+
+  const infoCompression = headerFlags & 0x3f;
+  const compressedInfo = buffer.subarray(infoOffset, infoOffset + compressedInfoSize);
+  let infoBytes;
+  if (infoCompression === 0) {
+    if (compressedInfoSize !== decompressedInfoSize) {
+      throw new Error('La tabla UnityFS sin compresión tiene tamaños incompatibles.');
+    }
+    infoBytes = compressedInfo;
+  } else if (infoCompression === 2 || infoCompression === 3) {
+    infoBytes = decompressLz4Block(compressedInfo, decompressedInfoSize);
+  } else if (infoCompression === 1) {
+    throw new Error('La tabla de metadatos UnityFS usa LZMA; no se cambiará la compresión sin poder verificarla.');
+  } else {
+    throw new Error('El tipo de compresión de metadatos UnityFS (' + infoCompression + ') no está soportado.');
+  }
+
+  if (infoBytes.length < 20) throw new Error('La tabla de bloques UnityFS está incompleta.');
+  let infoCursor = 16;
+  const blockCount = infoBytes.readInt32BE(infoCursor);
+  infoCursor += 4;
+  if (blockCount < 1 || blockCount > 100000 || infoCursor + blockCount * 10 > infoBytes.length) {
+    throw new Error('La tabla de bloques UnityFS contiene un número de bloques no válido.');
+  }
+
+  const blockModes = new Set();
+  for (let i = 0; i < blockCount; i += 1) {
+    const blockFlags = infoBytes.readUInt16BE(infoCursor + 8);
+    infoCursor += 10;
+    const mode = blockFlags & 0x3f;
+    if (![0, 1, 2, 3].includes(mode)) {
+      throw new Error('Un bloque UnityFS usa una compresión no soportada: ' + mode);
+    }
+    blockModes.add(mode);
+  }
+
+  const hasLz4 = blockModes.has(2) || blockModes.has(3);
+  const hasLzma = blockModes.has(1);
+  if (hasLz4 && hasLzma) {
+    throw new Error('El AssetBundle mezcla bloques LZMA y LZ4; se detuvo la integración para no cambiar su estructura.');
+  }
+  if (blockModes.size > 1 && !hasLz4) {
+    throw new Error('El AssetBundle mezcla bloques con compresiones distintas; no se modificará automáticamente.');
+  }
+
+  if (hasLz4) return ['-lz4'];
+  if (hasLzma) return ['-lzma'];
+  return ['-none'];
+}
 async function runUabea(args, cwd) {
   const executable = process.env.UABEA_CLI_PATH || '/opt/uabea/UABEAvalonia';
   const command = executable.toLowerCase().endsWith('.dll') ? 'dotnet' : executable;
