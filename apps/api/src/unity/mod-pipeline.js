@@ -524,7 +524,15 @@ router.post('/equalize-size', express.raw({ type: 'multipart/form-data', limit: 
       }
 
       if (sizeDifference > 0) {
-        result = Buffer.concat([result, Buffer.alloc(sizeDifference, 0)]);
+        if ((headerFlags & 0x80) !== 0) {
+          const infoOffset = result.length - compressedInfoSize;
+          if (compressedInfoSize < 1 || infoOffset < sizeOffset + 20) {
+            throw new Error('La tabla UnityFS al final no tiene una ubicación válida. No se alteró.');
+          }
+          result = Buffer.concat([result.subarray(0, infoOffset), Buffer.alloc(sizeDifference, 0), result.subarray(infoOffset)]);
+        } else {
+          result = Buffer.concat([result, Buffer.alloc(sizeDifference, 0)]);
+        }
       } else if (sizeDifference < 0) {
         const excess = -sizeDifference;
         let removableStart;
