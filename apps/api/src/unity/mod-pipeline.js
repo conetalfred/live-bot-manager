@@ -138,8 +138,8 @@ function unityFsCompression(buffer) {
   offset += 4;
   const headerFlags = buffer.readUInt32BE(offset);
 
-  if (!Number.isSafeInteger(totalFileSize) || totalFileSize !== buffer.length) {
-    throw new Error('El tamaño declarado en la cabecera UnityFS no coincide con el archivo recibido.');
+  if (!Number.isSafeInteger(totalFileSize) || totalFileSize < 1) {
+    throw new Error('La cabecera UnityFS declara un tamaño no válido.');
   }
   if (compressedInfoSize === 0 || decompressedInfoSize === 0) {
     throw new Error('La tabla interna de bloques UnityFS está vacía.');
@@ -149,7 +149,7 @@ function unityFsCompression(buffer) {
   const oldWebCompatibility = (headerFlags & 0x100) !== 0;
   let infoOffset;
   if (blockInfoAtEnd) {
-    infoOffset = totalFileSize - compressedInfoSize;
+    infoOffset = buffer.length - compressedInfoSize;
   } else {
     const headerBaseSize = Buffer.byteLength(generationVersion) +
       Buffer.byteLength(engineVersion) + 0x1a +
@@ -273,14 +273,18 @@ async function engineIsReady() {
   }
 }
 
-async function findDumpByPathId(directory, pathId, matches = []) {
-  const entries = await fs.readdir(directory, { withFileTypes: true });
-  const suffix = '-' + pathId + '.txt';
-  for (const entry of entries) {
-    const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) await findDumpByPathId(fullPath, pathId, matches);
-    else if (entry.isFile() && entry.name.toLowerCase().endsWith(suffix.toLowerCase())) matches.push(fullPath);
+async function findDumpByPathId(directory, pathId) {
+  const matches = [];
+  async function walk(folder) {
+    const entries = await fs.readdir(folder, { withFileTypes: true });
+    const suffix = '-' + pathId + '.txt';
+    for (const entry of entries) {
+      const fullPath = path.join(folder, entry.name);
+      if (entry.isDirectory()) await walk(fullPath);
+      else if (entry.isFile() && entry.name.toLowerCase().endsWith(suffix.toLowerCase())) matches.push(fullPath);
+    }
   }
+  await walk(directory);
   if (matches.length !== 1) {
     throw new Error(matches.length
       ? 'El PathID ' + pathId + ' aparece en más de un contenedor. Selecciona el dump del contenedor correcto.'
