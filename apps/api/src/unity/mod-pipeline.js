@@ -298,7 +298,7 @@ async function ensureAssetRipperReady() {
   } catch {}
 
   if (!assetRipperProcess || assetRipperProcess.exitCode !== null) {
-    assetRipperProcess = spawn(executable, ['--headless', '--port', String(ASSET_RIPPER_PORT), '--log', 'false'], {
+    assetRipperProcess = spawn(executable, ['--headless', '--port', String(ASSET_RIPPER_PORT)], {
       cwd: path.dirname(executable),
       env: { ...process.env, HOME: process.env.HOME || '/tmp' },
       stdio: ['ignore', 'pipe', 'pipe'],
