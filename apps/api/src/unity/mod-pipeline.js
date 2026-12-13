@@ -248,15 +248,15 @@ async function runUabeaWithDirectoryRecovery(args, cwd) {
   throw new Error('UABEA agotó los reintentos de creación de carpetas.');
 }
 
-async function collectDumpFiles(directory, prefix, output = []) {
+async function collectDumpFiles(directory, prefix, output = [], insideDumpFolder = false) {
   const entries = await fs.readdir(directory, { withFileTypes: true });
   for (const entry of entries) {
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      await collectDumpFiles(fullPath, prefix, output);
-    } else if (entry.isFile() &&
-      entry.name.toLowerCase().endsWith('.txt') &&
-      entry.name.startsWith(prefix)) {
+      const isDumpFolder = insideDumpFolder || entry.name.startsWith(prefix);
+      await collectDumpFiles(fullPath, prefix, output, isDumpFolder);
+    } else if (entry.isFile() && insideDumpFolder &&
+      entry.name.toLowerCase().endsWith('.txt')) {
       output.push(fullPath);
     }
   }
