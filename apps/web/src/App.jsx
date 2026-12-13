@@ -609,6 +609,7 @@ function UnityWorkspace({ token }) {
   const [dumpBusy, setDumpBusy] = React.useState(false);
   const [dumpError, setDumpError] = React.useState('');
   const [dumpMessage, setDumpMessage] = React.useState('');
+  const [dumpDownload, setDumpDownload] = React.useState(null);
   const [importBundle, setImportBundle] = React.useState(null);
   const [importDumps, setImportDumps] = React.useState([]);
   const [importBusy, setImportBusy] = React.useState(false);
@@ -702,10 +703,11 @@ function UnityWorkspace({ token }) {
       const disposition=response.headers.get('Content-Disposition') || '';
       const match=disposition.match(/filename="?([^";]+)"?/i);
       const filename=match ? match[1] : 'assetbundle-exportacion-completa.zip';
-      const url=URL.createObjectURL(blob); const link=document.createElement('a');
-      link.href=url; link.download=filename; document.body.appendChild(link); link.click(); link.remove();
-      window.setTimeout(()=>URL.revokeObjectURL(url),30000);
-      setDumpMessage('Exportación completada: '+primaryAssetCount+' recursos convertidos (PNG/GLB/WAV y otros), '+dumpCount+' dumps TXT y '+bundleFileCount+' archivos internos incluidos en '+filename+'.');
+      if (!blob.size) throw new Error('El servidor devolvió un ZIP vacío. No se ofrecerá una descarga.');
+      if (dumpDownload?.url) URL.revokeObjectURL(dumpDownload.url);
+      const url=URL.createObjectURL(blob);
+      setDumpDownload({ url, filename, size: blob.size });
+      setDumpMessage('ZIP preparado ('+(blob.size/1024/1024).toFixed(2)+' MB): '+primaryAssetCount+' recursos convertidos, '+dumpCount+' dumps TXT y '+bundleFileCount+' archivos internos. Pulsa “Descargar ZIP” para guardarlo.');
     } catch(err) { setDumpError(err.message || 'No se pudo completar la extracción.'); }
     finally { setDumpBusy(false); }
   }
@@ -784,6 +786,7 @@ function UnityWorkspace({ token }) {
       <button className="auth-submit" type="button" onClick={extractAllDumps} disabled={dumpBusy || engine !== 'ready' || !dumpBundle}>{dumpBusy ? 'Extrayendo recursos…' : 'Extraer TXT + archivos internos (ZIP)'} <ArrowRight size={17}/></button>
       <p className="muted">El ZIP incluye Primary-Assets (texturas, modelos, audio y otros formatos compatibles), Dumps-TXT y Bundle-Files. Se conservan los nombres y las rutas que exportan las herramientas.</p>
       {dumpMessage && <div className="admin-feedback">{dumpMessage}</div>}
+      {dumpDownload && <a className="auth-submit" href={dumpDownload.url} download={dumpDownload.filename} style={{display:'flex',alignItems:'center',justifyContent:'center',textDecoration:'none',textAlign:'center'}}>Descargar ZIP · {(dumpDownload.size/1024/1024).toFixed(2)} MB <ArrowRight size={17}/></a>}
       {dumpError && <div className="auth-error">{dumpError}</div>}
     </div>
   </div>;
