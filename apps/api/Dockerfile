@@ -15,7 +15,14 @@ FROM mcr.microsoft.com/dotnet/sdk:6.0 AS uabea-build
 COPY --from=uabea-source /src/UABEA-CLI /tmp/UABEA-CLI
 COPY apps/api/uabea/PreserveUnityFs.cs /tmp/UABEA-CLI/UABEAvalonia/PreserveUnityFs.cs
 WORKDIR /tmp/UABEA-CLI/UABEAvalonia
-RUN sed -i '/bundleInst.file.Reader.Close();/a\                if (compType == "none") PreserveUnityFs.RestoreUncompressedBlockFlags(path);' CommandLineHandler.cs
+RUN sed -i \
+    -e '/HashSet<string> flags = GetFlags(args);/a\\            long targetSize = 0; uint originalFlags = 0; foreach (string arg in args) { if (arg.StartsWith("-target-size=")) long.TryParse(arg.Substring(13), out targetSize); if (arg.StartsWith("-original-flags=")) uint.TryParse(arg.Substring(16), out originalFlags); }' \
+    -e 's/BatchImportSingleBundle(file, compType);/BatchImportSingleBundle(file, compType, targetSize, originalFlags);/' \
+    -e 's/private static void BatchImportSingleBundle(string file, string compType = "")/private static void BatchImportSingleBundle(string file, string compType = "", long targetSize = 0, uint originalFlags = 0)/' \
+    -e 's/CompressBundle(file, compType);/CompressBundle(file, compType, targetSize, originalFlags);/' \
+    -e 's/private static void CompressBundle(string path, string compType = "lz4"\/\*lzma\*\//private static void CompressBundle(string path, string compType = "lz4"\/\*lzma\*\/, long targetSize = 0, uint originalFlags = 0/' \
+    -e '/bundleInst.file.Reader.Close();/a\\                if (compType == "none" && targetSize > 0) PreserveUnityFs.RestoreUncompressedBlockFlags(path, targetSize, originalFlags);' \
+    CommandLineHandler.cs
 RUN rm -f nuget.config && dotnet publish UABEAvalonia.csproj -c Release -r linux-x64 --self-contained true -p:UseAppHost=true -p:PublishTrimmed=false -o /opt/uabea
 
 FROM node:22-bookworm-slim
