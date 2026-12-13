@@ -3,12 +3,15 @@ import fs from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 const router = express.Router();
+const dumpDownloadSessions = new Map();
+const DUMP_DOWNLOAD_TTL_MS = 10 * 60 * 1000;
 
 function multipartFiles(buffer, contentType) {
   const match = String(contentType || '').match(/boundary=(?:"([^"]+)"|([^;]+))/i);
@@ -545,6 +548,34 @@ router.post('/equalize-size', express.raw({ type: 'multipart/form-data', limit: 
   }
 });
 
+router.get('/extract-dumps/:token/:index', async (req, res) => {
+  try {
+    const session = dumpDownloadSessions.get(req.params.token);
+    const index = Number(req.params.index);
+    if (!session || session.expiresAt <= Date.now()) {
+      if (session) {
+        dumpDownloadSessions.delete(req.params.token);
+        await fs.rm(session.tempDir, { recursive: true, force: true }).catch(() => {});
+      }
+      return res.status(404).json({ error: 'dump_download_expired', message: 'La sesión de extracción expiró. Vuelve a extraer el archivo para descargar sus dumps.' });
+    }
+    if (!Number.isInteger(index) || index < 0 || index >= session.files.length) {
+      return res.status(404).json({ error: 'dump_not_found', message: 'No se encontró esa dump.' });
+    }
+    const item = session.files[index];
+    const data = await fs.readFile(item.path);
+    res.set({
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Length': String(data.length),
+      'Content-Disposition': 'attachment; filename="' + item.filename.replace(/["\\r\\n]/g, '_') + '"',
+      'Cache-Control': 'no-store'
+    });
+    return res.send(data);
+  } catch (error) {
+    return res.status(500).json({ error: 'dump_download_failed', message: String(error.message || 'No se pudo descargar la dump.').slice(0, 1000) });
+  }
+});
+
 router.post(
   '/extract-dumps',
   express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
@@ -697,6 +728,28 @@ router.post(
         return { name, filename, container: path.dirname(relative) === '.' ? '' : path.dirname(relative), pathId, size: stat.size, type: 'Dump TXT' };
       }));
       const dumpIndexHeader = Buffer.from(JSON.stringify(dumpIndex), 'utf8').toString('base64');
+      // Keep the extracted dump files available briefly so the browser can download
+      // each TXT separately, preserving the exact filename exported by UABEA.
+      for (const [oldToken, session] of dumpDownloadSessions) {
+        if (session.expiresAt <= Date.now()) {
+          dumpDownloadSessions.delete(oldToken);
+          await fs.rm(session.tempDir, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+      const downloadToken = randomUUID();
+      dumpDownloadSessions.set(downloadToken, {
+        tempDir,
+        files: dumpFiles.map(file => ({ path: file, filename: path.basename(file) })),
+        expiresAt: Date.now() + DUMP_DOWNLOAD_TTL_MS
+      });
+      const cleanupTimer = setTimeout(() => {
+        const session = dumpDownloadSessions.get(downloadToken);
+        if (session) {
+          dumpDownloadSessions.delete(downloadToken);
+          fs.rm(session.tempDir, { recursive: true, force: true }).catch(() => {});
+        }
+      }, DUMP_DOWNLOAD_TTL_MS);
+      cleanupTimer.unref?.();
       res.set({
         'Content-Type': 'application/zip',
         'Content-Length': String(archive.length),
@@ -707,6 +760,7 @@ router.post(
         'X-Primary-Asset-Count': String(primaryFiles.length),
         'X-Total-Extracted': String(dumpFiles.length + exportedFiles.length + primaryFiles.length),
         'X-Dump-Index': dumpIndexHeader,
+        'X-Dump-Download-Token': downloadToken,
         'X-Asset-Index': Buffer.from(JSON.stringify(assetIndex), 'utf8').toString('base64'),
         'X-Extraction-Warnings': Buffer.from(JSON.stringify(extractionWarnings), 'utf8').toString('base64')
       });
@@ -717,7 +771,9 @@ router.post(
         message: String(error.message || 'No se pudieron extraer los recursos.').slice(0, 5000)
       });
     } finally {
-      if (tempDir) await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+      if (tempDir && ![...dumpDownloadSessions.values()].some(session => session.tempDir === tempDir)) {
+        await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+      }
     }
   }
 );
