@@ -738,26 +738,22 @@ function UnityWorkspace({ token }) {
   async function saveDumpZip() {
     if (!dumpDownload?.blob) return;
     setDumpSaveBusy(true);
+    setDumpError('');
     try {
-      const file = new File([dumpDownload.blob], dumpDownload.filename, { type: 'application/zip' });
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: dumpDownload.filename });
-        setDumpMessage('ZIP compartido. En iPhone, elige “Guardar en Archivos” para conservarlo.');
-        return;
-      }
-      const opened = window.open(dumpDownload.url, '_blank');
-      if (!opened) {
-        const link = document.createElement('a');
-        link.href = dumpDownload.url;
-        link.download = dumpDownload.filename;
-        link.rel = 'noopener';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      }
-      setDumpMessage('Se abrió el ZIP en otra pestaña. Usa Compartir y “Guardar en Archivos”.');
+      // Use the browser's normal download flow. Avoid Web Share / file-system
+      // permission prompts, which can fail with "Permission denied".
+      const url = URL.createObjectURL(dumpDownload.blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = dumpDownload.filename || 'assetbundle-exportacion-completa.zip';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setDumpMessage('Descarga del ZIP iniciada. Revisa la carpeta de descargas del navegador.');
     } catch (err) {
-      if (err.name !== 'AbortError') setDumpError('No se pudo abrir la opción de guardado: ' + (err.message || 'inténtalo otra vez.'));
+      setDumpError('No se pudo iniciar la descarga: ' + (err.message || 'inténtalo otra vez.'));
     } finally {
       setDumpSaveBusy(false);
     }
