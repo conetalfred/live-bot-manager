@@ -662,3 +662,5 @@ const start = async () => {
   app.listen(port, '0.0.0.0', () => console.log(`LIVE BOT MANAGER API listening on ${port}`));
 };
 start();
+
+// Trigger Railway API rebuild after the shared web bundle syntax fix.
