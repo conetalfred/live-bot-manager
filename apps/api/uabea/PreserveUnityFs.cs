@@ -2,11 +2,163 @@ using AssetsTools.NET;
 using LZ4ps;
 using System;
 using System.IO;
+using System.Security.Cryptography;
 
 namespace UABEAvalonia
 {
     internal static class PreserveUnityFs
     {
+        private const int MaxPaddingBytes = 8 * 1024 * 1024;
+
+        private static byte[] PackCandidate(
+            AssetBundleFile bundle,
+            byte[] baseData,
+            byte[] padding,
+            int paddingLength,
+            AssetBundleCompressionType compressionType)
+        {
+            byte[] candidateData = new byte[checked(baseData.Length + paddingLength)];
+            Buffer.BlockCopy(baseData, 0, candidateData, 0, baseData.Length);
+            if (paddingLength > 0)
+                Buffer.BlockCopy(padding, 0, candidateData, baseData.Length, paddingLength);
+
+            using MemoryStream dataStream = new MemoryStream(candidateData, false);
+            using AssetsFileReader dataReader = new AssetsFileReader(dataStream);
+            bundle.DataReader = dataReader;
+
+            using MemoryStream packedStream = new MemoryStream();
+            using AssetsFileWriter packedWriter = new AssetsFileWriter(packedStream);
+            bundle.Pack(bundle.Reader, packedWriter, compressionType, true);
+            return packedStream.ToArray();
+        }
+
+        private static void RecordBestSize(long candidateSize, long targetSize, ref long bestSize, ref long bestDifference)
+        {
+            long difference = Math.Abs(candidateSize - targetSize);
+            if (bestSize < 0 || difference < bestDifference)
+            {
+                bestSize = candidateSize;
+                bestDifference = difference;
+            }
+        }
+
+        private static byte[] TryPackAtExactSize(
+            AssetBundleFile bundle,
+            byte[] baseData,
+            byte[] padding,
+            AssetBundleCompressionType compressionType,
+            long targetSize,
+            ref long bestSize,
+            ref long bestDifference)
+        {
+            byte[] baseline = PackCandidate(bundle, baseData, padding, 0, compressionType);
+            RecordBestSize(baseline.LongLength, targetSize, ref bestSize, ref bestDifference);
+            if (baseline.LongLength == targetSize)
+                return baseline;
+            if (baseline.LongLength > targetSize)
+                return null;
+
+            int maxPadding = (int)Math.Min(MaxPaddingBytes, Math.Max(1024L, targetSize));
+            byte[] upper = PackCandidate(bundle, baseData, padding, maxPadding, compressionType);
+            RecordBestSize(upper.LongLength, targetSize, ref bestSize, ref bestDifference);
+            if (upper.LongLength == targetSize)
+                return upper;
+            if (upper.LongLength < targetSize)
+                return null;
+
+            int low = 1;
+            int high = maxPadding;
+            while (low <= high)
+            {
+                int middle = low + ((high - low) / 2);
+                byte[] candidate = PackCandidate(bundle, baseData, padding, middle, compressionType);
+                RecordBestSize(candidate.LongLength, targetSize, ref bestSize, ref bestDifference);
+                if (candidate.LongLength == targetSize)
+                    return candidate;
+                if (candidate.LongLength < targetSize)
+                    low = middle + 1;
+                else
+                    high = middle - 1;
+            }
+
+            int center = Math.Max(0, Math.Min(maxPadding, low));
+            int scanStart = Math.Max(0, center - 24);
+            int scanEnd = Math.Min(maxPadding, center + 24);
+            for (int paddingLength = scanStart; paddingLength <= scanEnd; paddingLength++)
+            {
+                byte[] candidate = PackCandidate(bundle, baseData, padding, paddingLength, compressionType);
+                RecordBestSize(candidate.LongLength, targetSize, ref bestSize, ref bestDifference);
+                if (candidate.LongLength == targetSize)
+                    return candidate;
+            }
+
+            return null;
+        }
+
+        // Rebuilds UnityFS using supported compression modes and, when needed,
+        // adds opaque bytes only after all directory entries. These bytes are
+        // not referenced by any asset; every submitted dump is re-exported
+        // separately by the API after this method returns.
+        public static void RepackUnityFsToExactSize(string path, long targetFileSize)
+        {
+            if (targetFileSize <= 0)
+                throw new InvalidDataException("The original UnityFS file size is invalid.");
+
+            using FileStream packedFile = File.OpenRead(path);
+            using AssetsFileReader packedReader = new AssetsFileReader(packedFile);
+            AssetBundleFile packedBundle = new AssetBundleFile();
+            packedBundle.Read(packedReader);
+            AssetBundleCompressionType preferredCompression = packedBundle.GetCompressionType();
+
+            using MemoryStream unpackedStream = new MemoryStream();
+            using (AssetsFileWriter unpackedWriter = new AssetsFileWriter(unpackedStream))
+                packedBundle.Unpack(unpackedWriter);
+
+            unpackedStream.Position = 0;
+            using AssetsFileReader rawReader = new AssetsFileReader(unpackedStream);
+            AssetBundleFile rawBundle = new AssetBundleFile();
+            rawBundle.Read(rawReader);
+
+            Stream rawDataStream = rawBundle.DataReader.BaseStream;
+            rawDataStream.Position = 0;
+            using MemoryStream rawDataBuffer = new MemoryStream();
+            rawDataStream.CopyTo(rawDataBuffer);
+            byte[] baseData = rawDataBuffer.ToArray();
+
+            int maxPadding = (int)Math.Min(MaxPaddingBytes, Math.Max(1024L, targetFileSize));
+            byte[] padding = new byte[maxPadding];
+            RandomNumberGenerator.Fill(padding);
+
+            AssetBundleCompressionType[] compressionCandidates;
+            if (preferredCompression == AssetBundleCompressionType.LZMA)
+                compressionCandidates = new[] { AssetBundleCompressionType.LZMA, AssetBundleCompressionType.LZ4, AssetBundleCompressionType.None };
+            else if (preferredCompression == AssetBundleCompressionType.LZ4)
+                compressionCandidates = new[] { AssetBundleCompressionType.LZ4, AssetBundleCompressionType.LZMA, AssetBundleCompressionType.None };
+            else
+                compressionCandidates = new[] { AssetBundleCompressionType.None, AssetBundleCompressionType.LZ4, AssetBundleCompressionType.LZMA };
+
+            long bestSize = -1;
+            long bestDifference = long.MaxValue;
+            foreach (AssetBundleCompressionType compressionType in compressionCandidates)
+            {
+                byte[] exact = TryPackAtExactSize(
+                    rawBundle, baseData, padding, compressionType,
+                    targetFileSize, ref bestSize, ref bestDifference);
+                if (exact == null)
+                    continue;
+
+                File.WriteAllBytes(path, exact);
+                if (new FileInfo(path).Length != targetFileSize)
+                    throw new InvalidDataException("The rebuilt UnityFS file did not retain the requested byte size.");
+                return;
+            }
+
+            throw new InvalidDataException(
+                "No safe UnityFS recompression matched the original size of " +
+                targetFileSize + " bytes. The closest rebuilt size was " +
+                bestSize + " bytes. No referenced asset data was truncated.");
+        }
+
         // Preserve the original UnityFS header layout and declared total size.
         // Any required fill is added only beyond every directory entry, as
         // unreferenced tail bytes inside the final uncompressed data block.
