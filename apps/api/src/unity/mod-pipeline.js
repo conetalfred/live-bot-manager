@@ -273,14 +273,24 @@ async function engineIsReady() {
   }
 }
 
-async function findExportedDump(directory, pathId) {
-  const names = await fs.readdir(directory);
+async function findDumpByPathId(directory, pathId, matches = []) {
+  const entries = await fs.readdir(directory, { withFileTypes: true });
   const suffix = '-' + pathId + '.txt';
-  const matches = names.filter((name) => name.startsWith('source.bundle_CAB-') && name.endsWith(suffix));
-  if (matches.length !== 1) {
-    throw new Error('No se encontró un único objeto exportado para PathID ' + pathId + '. Comprueba que el AssetBundle contiene los dos Mesh del ejemplo.');
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) await findDumpByPathId(fullPath, pathId, matches);
+    else if (entry.isFile() && entry.name.toLowerCase().endsWith(suffix.toLowerCase())) matches.push(fullPath);
   }
-  return path.join(directory, matches[0]);
+  if (matches.length !== 1) {
+    throw new Error(matches.length
+      ? 'El PathID ' + pathId + ' aparece en más de un contenedor. Selecciona el dump del contenedor correcto.'
+      : 'No se encontró el dump con PathID ' + pathId + ' dentro de las carpetas CAB de UABEA.');
+  }
+  return matches[0];
+}
+
+async function findExportedDump(directory, pathId) {
+  return findDumpByPathId(directory, pathId);
 }
 
 function validateDump(file, expectedName, expectedMeshName) {
@@ -408,6 +418,68 @@ router.post(
 );
 
 router.post(
+router.post(
+  '/import-dumps',
+  express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
+  async (req, res) => {
+    let tempDir;
+    try {
+      if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'upload_missing', message: 'Selecciona el AssetBundle y al menos un dump TXT modificado.' });
+      const files = multipartFiles(req.body, req.headers['content-type']);
+      const bundle = files.get('bundle');
+      const dumps = [...files.entries()].filter(([key]) => /^dump\d+$/.test(key)).map(([, file]) => file);
+      if (!bundle?.data.length || !dumps.length) return res.status(400).json({ error: 'upload_incomplete', message: 'Se necesita el AssetBundle y al menos un dump TXT.' });
+      if (!(await engineIsReady())) return res.status(503).json({ error: 'uabea_engine_missing', message: 'El motor UABEA no está instalado en el servidor.' });
+
+      const parsed = dumps.map(file => {
+        const pathId = dumpPathId(file.filename);
+        if (!pathId) throw new Error('El archivo ' + file.filename + ' no conserva el PathID en su nombre (ejemplo: objeto-123.txt).');
+        try { new TextDecoder('utf-8', { fatal: true }).decode(file.data); }
+        catch { throw new Error(file.filename + ' no es un dump TXT UTF-8 válido de UABEA.'); }
+        return { ...file, pathId };
+      });
+      if (new Set(parsed.map(file => file.pathId)).size !== parsed.length) return res.status(400).json({ error: 'duplicate_path_id', message: 'Hay dos dumps con el mismo PathID.' });
+
+      const bundleFormat = unityFsCompression(bundle.data);
+      tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-import-'));
+      const bundlePath = path.join(tempDir, 'source.bundle');
+      await fs.writeFile(bundlePath, bundle.data);
+      await runUabeaWithDirectoryRecovery(['exportdumps', './source.bundle', '-all'], tempDir);
+      for (const dump of parsed) {
+        const target = await findDumpByPathId(tempDir, dump.pathId);
+        await fs.writeFile(target, dump.data);
+      }
+
+      await runUabea(['importdumps', './source.bundle', ...bundleFormat.compressionArgs, '-target-size=' + bundle.data.length, '-original-flags=' + bundleFormat.headerFlags], tempDir);
+      const result = await fs.readFile(bundlePath);
+      if (result.length !== bundle.data.length) return res.status(422).json({ error: 'size_mismatch', message: 'El tamaño final no coincide con el original. Se bloqueó la descarga.', originalBytes: bundle.data.length, resultBytes: result.length });
+      if (result.equals(bundle.data)) return res.status(422).json({ error: 'no_binary_change', message: 'El resultado es idéntico al original; no se descargará un archivo sin cambios.' });
+
+      const verifyDir = path.join(tempDir, 'verify');
+      await fs.mkdir(verifyDir);
+      await fs.writeFile(path.join(verifyDir, 'verify.bundle'), result);
+      await runUabeaWithDirectoryRecovery(['exportdumps', './verify.bundle', '-all'], verifyDir);
+      for (const dump of parsed) {
+        const verifiedPath = await findDumpByPathId(verifyDir, dump.pathId);
+        const verifiedText = await fs.readFile(verifiedPath, 'utf8');
+        const submittedText = new TextDecoder('utf-8', { fatal: true }).decode(dump.data);
+        if (verifiedText.trim() !== submittedText.trim()) return res.status(422).json({ error: 'verification_failed', message: 'El dump con PathID ' + dump.pathId + ' no coincide después de volver a exportarlo.' });
+      }
+
+      const originalName = path.basename(bundle.filename || 'assetbundle.bundle');
+      const extension = path.extname(originalName) || '.bundle';
+      const stem = path.basename(originalName, extension);
+      const downloadName = stem + '-modificado' + extension;
+      res.set({ 'Content-Type': 'application/octet-stream', 'Content-Length': String(result.length), 'Content-Disposition': 'attachment; filename="' + downloadName.replace(/["\\r\\n]/g, '_') + '"', 'Cache-Control': 'no-store', 'X-Original-Size': String(bundle.data.length), 'X-Result-Size': String(result.length), 'X-Imported-Dumps': String(parsed.length) });
+      return res.send(result);
+    } catch (error) {
+      return res.status(422).json({ error: 'dump_import_failed', message: String(error.message || 'No se pudieron importar los dumps.').slice(0, 5000) });
+    } finally {
+      if (tempDir) await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+);
+
   '/patch-mesh-bundle',
   express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
   async (req, res) => {
@@ -514,13 +586,7 @@ router.post(
 );
 
 async function findVerifyDump(directory, pathId) {
-  const names = await fs.readdir(directory);
-  const suffix = '-' + pathId + '.txt';
-  const matches = names.filter((name) => name.startsWith('verify.bundle_CAB-') && name.endsWith(suffix));
-  if (matches.length !== 1) {
-    throw new Error('No se pudo volver a exportar el Mesh con PathID ' + pathId + ' para verificar el resultado.');
-  }
-  return path.join(directory, matches[0]);
+  return findDumpByPathId(directory, pathId);
 }
 
 export function createUnityRouter() {
