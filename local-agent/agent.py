@@ -1,6 +1,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json, os, re, shutil, subprocess, threading
+from urllib.parse import urlparse, parse_qs
 
 HOST, PORT, MAX_DEVICES = "127.0.0.1", 8765, 10
 processes, lock = {}, threading.Lock()
@@ -28,6 +29,11 @@ def sdk_tool(root, relative, executable):
         if path.exists():
             return path
     return None
+
+
+def adb_exe(root):
+    return sdk_tool(root, "platform-tools/adb.exe" if os.name == "nt" else "platform-tools/adb",
+                    "adb.exe" if os.name == "nt" else "adb")
 
 
 def emulator_exe(root):
@@ -127,6 +133,33 @@ class H(BaseHTTPRequestHandler):
                     "cmdline-tools/latest/bin/avdmanager.bat" if os.name == "nt" else "cmdline-tools/latest/bin/avdmanager",
                     "avdmanager.bat" if os.name == "nt" else "avdmanager"))
             })
+        elif self.path == "/api/apps":
+            query = parse_qs(urlparse(self.path).query)
+            try:
+                slot = int(query.get("slot", ["0"])[0])
+            except ValueError:
+                return self.out(400, {"error": "Espacio inválido."})
+            current = active()
+            device = next((x for x in current if x["slot"] == slot), None)
+            adb = adb_exe(root)
+            if not device:
+                return self.out(409, {"error": "Inicia primero este dispositivo Android."})
+            if not adb:
+                return self.out(400, {"error": "No se encontró ADB. Instala Android SDK Platform-Tools."})
+            serial = "emulator-" + str(device["port"])
+            try:
+                state = subprocess.run([str(adb), "-s", serial, "get-state"], capture_output=True, text=True, timeout=8)
+                if state.returncode != 0 or "device" not in state.stdout:
+                    return self.out(409, {"error": "Android todavía está iniciando. Espera y actualiza."})
+                result = subprocess.run([str(adb), "-s", serial, "shell", "pm", "list", "packages", "-3"],
+                                        capture_output=True, text=True, timeout=20)
+                if result.returncode != 0:
+                    return self.out(500, {"error": "No se pudieron consultar las aplicaciones."})
+                packages = sorted(set(line.strip().replace("package:", "", 1) for line in result.stdout.splitlines()
+                                      if re.fullmatch(r"package:[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+", line.strip())))
+                self.out(200, {"slot": slot, "serial": serial, "packages": packages})
+            except subprocess.TimeoutExpired:
+                self.out(504, {"error": "ADB tardó demasiado en responder."})
         elif self.path == "/health":
             self.out(200, {"status": "ok", "scope": "local-device"})
         else:
@@ -145,6 +178,35 @@ class H(BaseHTTPRequestHandler):
             exe = emulator_exe(root)
             if not exe:
                 return self.out(400, {"error": "No se encontró Android Emulator. Instala Android Studio y Android Emulator desde SDK Manager."})
+
+            if self.path in ("/api/apps/install", "/api/apps/launch", "/api/apps/stop"):
+                adb = adb_exe(root)
+                if not adb:
+                    return self.out(400, {"error": "No se encontró ADB. Instala Android SDK Platform-Tools."})
+                with lock:
+                    current = processes.get(slot)
+                    if not current or current["proc"].poll() is not None:
+                        return self.out(409, {"error": "Inicia primero este dispositivo Android."})
+                    serial = "emulator-" + str(current["port"])
+                if self.path == "/api/apps/install":
+                    apk_path = Path(str(data.get("apk_path", "")).strip()).expanduser()
+                    if apk_path.suffix.lower() != ".apk" or not apk_path.is_file():
+                        return self.out(400, {"error": "Indica una ruta local válida a un archivo .apk."})
+                    result = subprocess.run([str(adb), "-s", serial, "install", "-r", str(apk_path)],
+                                            capture_output=True, text=True, timeout=240)
+                    if result.returncode != 0:
+                        return self.out(400, {"error": (result.stderr or result.stdout or "No se pudo instalar el APK.")[-700:]})
+                    return self.out(200, {"status": "installed", "slot": slot, "detail": (result.stdout or "Instalación completada.")[-300:]})
+                package = str(data.get("package", "")).strip()
+                if not re.fullmatch(r"[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+", package):
+                    return self.out(400, {"error": "Identificador de aplicación inválido."})
+                command = ([str(adb), "-s", serial, "shell", "monkey", "-p", package, "1"]
+                           if self.path == "/api/apps/launch" else
+                           [str(adb), "-s", serial, "shell", "am", "force-stop", package])
+                result = subprocess.run(command, capture_output=True, text=True, timeout=25)
+                if result.returncode != 0 or (self.path == "/api/apps/launch" and "No activities found" in (result.stdout + result.stderr)):
+                    return self.out(400, {"error": (result.stderr or result.stdout or "No se pudo ejecutar la acción.")[-500:]})
+                return self.out(200, {"status": "ok", "slot": slot, "package": package})
 
             if self.path == "/api/devices/create":
                 image = str(data.get("system_image", ""))
