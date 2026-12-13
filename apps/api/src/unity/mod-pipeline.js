@@ -396,12 +396,20 @@ function validateDump(file, expectedName, expectedMeshName) {
 }
 
 router.get('/engine', async (_req, res) => {
-  const ready = await engineIsReady();
+  const uabeaReady = await engineIsReady();
+  let assetRipperReady = false;
+  try {
+    await fs.access(process.env.ASSET_RIPPER_PATH || '/opt/assetripper/AssetRipper.GUI.Free', constants.R_OK | constants.X_OK);
+    assetRipperReady = true;
+  } catch {}
+  const ready = uabeaReady && assetRipperReady;
   res.set('Cache-Control', 'no-store');
   res.json({
     status: ready ? 'ready' : 'missing',
-    engine: 'UABEAvalonia CLI',
-    workflow: 'UnityFS + dumps MonoBehaviour UABEA'
+    engine: 'UABEAvalonia CLI + AssetRipper',
+    uabea: uabeaReady ? 'ready' : 'missing',
+    assetRipper: assetRipperReady ? 'ready' : 'missing',
+    workflow: 'UABEA dumps + raw bundle files + AssetRipper primary assets'
   });
 });
 
