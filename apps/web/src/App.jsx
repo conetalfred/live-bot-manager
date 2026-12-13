@@ -609,6 +609,11 @@ function UnityWorkspace({ token }) {
   const [dumpBusy, setDumpBusy] = React.useState(false);
   const [dumpError, setDumpError] = React.useState('');
   const [dumpMessage, setDumpMessage] = React.useState('');
+  const [importBundle, setImportBundle] = React.useState(null);
+  const [importDumps, setImportDumps] = React.useState([]);
+  const [importBusy, setImportBusy] = React.useState(false);
+  const [importError, setImportError] = React.useState('');
+  const [importMessage, setImportMessage] = React.useState('');
 
 
   React.useEffect(() => {
@@ -703,6 +708,31 @@ function UnityWorkspace({ token }) {
     finally { setDumpBusy(false); }
   }
 
+  async function importModifiedDumps() {
+    setImportError(''); setImportMessage('');
+    if (!importBundle || !importDumps.length) { setImportError('Selecciona el AssetBundle y al menos un dump TXT modificado.'); return; }
+    if (engine !== 'ready') { setImportError('El motor UABEA no está disponible.'); return; }
+    const form = new FormData();
+    form.append('bundle', importBundle, importBundle.name);
+    importDumps.forEach((file, index) => form.append('dump' + index, file, file.name));
+    setImportBusy(true);
+    try {
+      const response = await fetch(API + '/api/v1/unity/import-dumps', { method:'POST', headers:{Authorization:'Bearer '+token}, body:form });
+      if (!response.ok) { const detail=await response.json().catch(()=>({})); throw new Error(detail.message || 'No se pudieron importar los dumps.'); }
+      const blob = await response.blob();
+      const expected = Number(response.headers.get('X-Original-Size') || importBundle.size);
+      if (blob.size !== expected || Number(response.headers.get('X-Result-Size') || blob.size) !== expected) throw new Error('La verificación del tamaño final falló; la descarga se bloqueó.');
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="?([^";]+)"?/i);
+      const filename = match ? match[1] : 'assetbundle-modificado.bundle';
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a'); link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setImportMessage('Importación verificada: ' + importDumps.length + ' dump(s) integrados. Descarga: ' + filename + '.');
+    } catch (err) { setImportError(err.message || 'No se pudieron importar los dumps.'); }
+    finally { setImportBusy(false); }
+  }
+
   if (mode === 'equalize') return <div className="admin-section">
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('mesh')}>Volver a integración Mesh</button>
@@ -736,6 +766,7 @@ function UnityWorkspace({ token }) {
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('mesh')}>Volver a integración Mesh</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Importar dumps</button>
     </div>
     <div className="admin-section-head">
       <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Extraer dumps del AssetBundle</h2><p>Extrae todos los objetos disponibles directamente en Railway, sin usar UABEA en tu PC.</p></div>
@@ -755,10 +786,38 @@ function UnityWorkspace({ token }) {
     </div>
   </div>;
 
+  if (mode === 'import') return <div className="admin-section">
+    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
+      <button className="refresh-button" type="button" onClick={()=>setMode('mesh')}>Volver a Mesh</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
+    </div>
+    <div className="admin-section-head">
+      <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Importar dumps modificados</h2><p>Importa uno o varios objetos TXT de UABEA al AssetBundle que los originó.</p></div>
+      <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : 'MOTOR NO DISPONIBLE'}</span>
+    </div>
+    <div className="panel" style={{display:'grid',gap:'16px'}}>
+      <div style={{display:'grid',gap:'6px'}}>
+        <h3>1. AssetBundle original</h3>
+        <input type="file" accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{setImportBundle(e.target.files?.[0]||null);setImportError('');setImportMessage('');}}/>
+        {importBundle && <div className="plan-row"><span>{importBundle.name}</span><b>{importBundle.size.toLocaleString()} bytes</b></div>}
+      </div>
+      <div style={{display:'grid',gap:'6px'}}>
+        <h3>2. Dumps TXT modificados</h3>
+        <p className="muted">Puedes seleccionar varios. Cada nombre debe conservar su PathID, por ejemplo assetindexer-1.txt.</p>
+        <input type="file" accept=".txt,text/plain" multiple onChange={e=>{setImportDumps(Array.from(e.target.files||[]));setImportError('');setImportMessage('');}}/>
+        {importDumps.map(file=><div className="plan-row" key={file.name}><span>{file.name}</span><b>{file.size.toLocaleString()} bytes</b></div>)}
+      </div>
+      <button className="auth-submit" type="button" disabled={importBusy||engine!=='ready'||!importBundle||!importDumps.length} onClick={importModifiedDumps}>{importBusy?'Importando y verificando…':'Importar dumps al AssetBundle'} <ArrowRight size={17}/></button>
+      {importMessage && <div className="admin-feedback">{importMessage}</div>}
+      {importError && <div className="auth-error">{importError}</div>}
+    </div>
+    <div className="panel"><h3>Compatibilidad</h3><p className="muted">La importación requiere dumps TXT exportados de ese mismo AssetBundle y PathID único. Si dos contenedores tienen el mismo PathID, el sistema detendrá la operación para no modificar el objeto equivocado.</p></div>
+  </div>;
+
   if (mode === 'text') return <UnityTextEditor onBack={() => setMode('mesh')}/>;
 
   return <div className="admin-section">
-    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}><button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps de cualquier recurso</button><button className="refresh-button" type="button" onClick={()=>setMode('equalize')}>Igualador de archivos</button><button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button></div>
+    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}><button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps de cualquier recurso</button><button className="refresh-button" type="button" onClick={()=>setMode('equalize')}>Igualador de archivos</button><button className="refresh-button" type="button" onClick={()=>setMode('import')}>Importar dumps</button><button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button></div>
     <div className="admin-section-head">
       <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Integración automática de Mesh</h2><p>Sube el AssetBundle original y los dos dumps modificados. El servidor realiza la importación sin depender de tu PC.</p></div>
       <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : engine === 'checking' ? 'COMPROBANDO MOTOR…' : engine === 'missing' ? 'MOTOR NO INSTALADO' : 'MOTOR SIN CONEXIÓN'}</span>
