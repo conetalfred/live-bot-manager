@@ -263,6 +263,16 @@ async function collectDumpFiles(directory, prefix, output = [], insideDumpFolder
   return output;
 }
 
+async function collectFilesRecursive(directory, output = []) {
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) await collectFilesRecursive(fullPath, output);
+    else if (entry.isFile()) output.push(fullPath);
+  }
+  return output;
+}
+
 async function engineIsReady() {
   const executable = process.env.UABEA_CLI_PATH || '/opt/uabea/UABEAvalonia';
   try {
@@ -376,44 +386,71 @@ router.post(
       if (!(await engineIsReady())) {
         return res.status(503).json({ error: 'uabea_engine_missing', message: 'El motor UABEA todavía no está instalado en el servidor.' });
       }
-      // No validar la cabecera por adelantado: permitir que UABEA intente leer bundles modificados.
+
+      const originalFileName = path.basename(bundle.filename || 'assetbundle.bundle');
+      const originalBaseName = path.parse(originalFileName).name || 'assetbundle';
       tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-dumps-'));
-      await fs.writeFile(path.join(tempDir, 'source.bundle'), bundle.data);
-      await runUabeaWithDirectoryRecovery(['exportdumps', './source.bundle', '-all'], tempDir);
-      const dumpFiles = await collectDumpFiles(tempDir, 'source.bundle_CAB-');
-      if (dumpFiles.length === 0) {
-        return res.status(422).json({ error: 'no_dumps_found', message: 'UABEA no encontró objetos exportables en este AssetBundle.' });
+
+      // Export text dumps (TXT) from every container.
+      const dumpWorkDir = path.join(tempDir, 'dump-work');
+      await fs.mkdir(dumpWorkDir);
+      await fs.writeFile(path.join(dumpWorkDir, originalFileName), bundle.data);
+      await runUabeaWithDirectoryRecovery(['exportdumps', './' + originalFileName, '-all'], dumpWorkDir);
+      const dumpFiles = await collectDumpFiles(dumpWorkDir, originalFileName + '_CAB-');
+
+      // Export the bundle's embedded serialized files (for example CAB/asset files),
+      // not just their textual dumps. -md decompresses in memory and avoids .decomp leftovers.
+      const bundleExportDir = path.join(tempDir, 'bundle-export');
+      await fs.mkdir(bundleExportDir);
+      const bundleForExport = path.join(bundleExportDir, originalFileName);
+      await fs.writeFile(bundleForExport, bundle.data);
+      await runUabeaWithDirectoryRecovery(['batchexportbundle', './bundle-export', '-md'], tempDir);
+      const exportedFiles = (await collectFilesRecursive(bundleExportDir))
+        .filter(file => path.resolve(file) !== path.resolve(bundleForExport));
+
+      if (dumpFiles.length === 0 && exportedFiles.length === 0) {
+        return res.status(422).json({
+          error: 'no_assets_found',
+          message: 'UABEA no encontró dumps TXT ni archivos internos exportables en este AssetBundle.'
+        });
       }
 
-      // Keep the original AssetBundle name in each container folder and preserve
-      // UABEA's original dump filenames and PathIDs inside the ZIP.
-      const originalBaseName = path.parse(path.basename(bundle.filename || 'assetbundle')).name || 'assetbundle';
-      const containerDirs = [...new Set(dumpFiles.map((file) => path.relative(tempDir, file).split(path.sep)[0]))];
-      const renamedDirs = [];
-      for (const dirName of containerDirs) {
-        if (!dirName.startsWith('source.bundle_CAB-')) continue;
-        const renamed = originalBaseName + dirName.slice('source.bundle'.length);
-        await fs.rename(path.join(tempDir, dirName), path.join(tempDir, renamed));
-        renamedDirs.push(renamed);
+      // Keep the original bundle name, container paths, dump names and PathIDs.
+      const zipRoot = path.join(tempDir, originalBaseName);
+      const dumpOutputDir = path.join(zipRoot, 'Dumps-TXT');
+      const rawOutputDir = path.join(zipRoot, 'Bundle-Files');
+      for (const file of dumpFiles) {
+        const relative = path.relative(dumpWorkDir, file);
+        const target = path.join(dumpOutputDir, relative);
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.copyFile(file, target);
       }
+      for (const file of exportedFiles) {
+        const relative = path.relative(bundleExportDir, file);
+        const target = path.join(rawOutputDir, relative);
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.copyFile(file, target);
+      }
+
       const zipPath = path.join(tempDir, 'dumps-unity.zip');
-      await execFileAsync('zip', ['-q', '-r', zipPath, ...(renamedDirs.length ? renamedDirs : containerDirs)], {
+      await execFileAsync('zip', ['-q', '-r', zipPath, originalBaseName], {
         cwd: tempDir, timeout: 120000, maxBuffer: 8 * 1024 * 1024, windowsHide: true
       });
       const archive = await fs.readFile(zipPath);
-      const baseName = originalBaseName;
       res.set({
         'Content-Type': 'application/zip',
         'Content-Length': String(archive.length),
-        'Content-Disposition': 'attachment; filename="' + (baseName + '-dumps.zip').replace(/["\\r\\n]/g, '_') + '"',
+        'Content-Disposition': 'attachment; filename="' + (originalBaseName + '-exportacion-completa.zip').replace(/["\\r\\n]/g, '_') + '"',
         'Cache-Control': 'no-store',
-        'X-Dump-Count': String(dumpFiles.length)
+        'X-Dump-Count': String(dumpFiles.length),
+        'X-Bundle-File-Count': String(exportedFiles.length),
+        'X-Total-Extracted': String(dumpFiles.length + exportedFiles.length)
       });
       return res.send(archive);
     } catch (error) {
       return res.status(422).json({
         error: 'dump_extraction_failed',
-        message: String(error.message || 'No se pudieron extraer los dumps.').slice(0, 5000)
+        message: String(error.message || 'No se pudieron extraer los recursos.').slice(0, 5000)
       });
     } finally {
       if (tempDir) await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
