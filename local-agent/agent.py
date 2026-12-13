@@ -133,7 +133,7 @@ class H(BaseHTTPRequestHandler):
                     "cmdline-tools/latest/bin/avdmanager.bat" if os.name == "nt" else "cmdline-tools/latest/bin/avdmanager",
                     "avdmanager.bat" if os.name == "nt" else "avdmanager"))
             })
-        elif self.path == "/api/apps":
+        elif urlparse(self.path).path == "/api/apps":
             query = parse_qs(urlparse(self.path).query)
             try:
                 slot = int(query.get("slot", ["0"])[0])
