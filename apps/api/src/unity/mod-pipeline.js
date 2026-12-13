@@ -418,7 +418,16 @@ function normalizeDumpForVerification(text) {
     .replace(/^\uFEFF/, '')
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map(line => line.replace(/^[ \t]+|[ \t]+$/g, ''))
+    .map(line => {
+      const trimmed = line.replace(/^[ \t]+|[ \t]+$/g, '');
+      // UABEA can print the same serialized IEEE-754 float32 with
+      // different decimal precision. Compare the actual float32 value.
+      const floatValue = trimmed.match(/(\bfloat\b[^=]*=\s*)([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(.*)$/);
+      if (!floatValue) return trimmed;
+      const value = Math.fround(Number(floatValue[2]));
+      const canonical = Object.is(value, -0) ? '-0' : String(value);
+      return floatValue[1] + 'float32:' + canonical + floatValue[3];
+    })
     .join('\n')
     .replace(/\n+$/, '');
 }
