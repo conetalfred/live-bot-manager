@@ -469,77 +469,125 @@ function AndroidLab() {
   </div>;
 }
 
-function UnityWorkspace({ token }) {
-  const [desktopUrl, setDesktopUrl] = React.useState('');
-  const [status, setStatus] = React.useState('loading');
-  const [message, setMessage] = React.useState('');
-  const [refreshKey, setRefreshKey] = React.useState(0);
+function UnityWorkspace() {
+  const [fileName, setFileName] = React.useState('');
+  const [originalBytes, setOriginalBytes] = React.useState(null);
+  const [editorText, setEditorText] = React.useState('');
+  const [lineEnding, setLineEnding] = React.useState('\n');
+  const [hasBom, setHasBom] = React.useState(false);
+  const [message, setMessage] = React.useState('Selecciona un archivo de texto para comenzar.');
+  const [error, setError] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const inputRef = React.useRef(null);
+  const maxFileSize = 20 * 1024 * 1024;
+  const textExtensions = /\.(cs|txt|json|xml|shader|hlsl|yaml|yml|ini|cfg|config|mat|asset|meta|prefab|unity|asmdef|uxml|uss|cginc|compute)$/i;
 
-  const loadDesktop = React.useCallback(async () => {
-    setStatus('loading');
+  async function loadFile(file) {
+    setError('');
     setMessage('');
-    try {
-      const response = await fetch(API + '/api/v1/unity/desktop', {
-        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' }
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || 'No se pudo consultar el entorno remoto.');
-      if (!body.desktopUrl) {
-        setDesktopUrl('');
-        setStatus('unconfigured');
-        setMessage('El entorno remoto todavía no está conectado. Configura UNITY_DESKTOP_URL en el servicio API de Railway y despliega el servicio UNITY DESKTOP.');
-        return;
-      }
-      setDesktopUrl(body.desktopUrl.replace(/\/+$/, ''));
-      setStatus('online');
-    } catch (error) {
-      setStatus('error');
-      setMessage(error.message || 'No se pudo conectar con LIVE BOT MANAGER API.');
+    setFileName('');
+    setOriginalBytes(null);
+    setEditorText('');
+    if (!file) return;
+    if (!textExtensions.test(file.name)) {
+      setError('Este tipo de archivo no está habilitado para edición de texto. Los archivos binarios de Unity (.assets, .bundle, .dat y similares) requieren UABEA para no dañarlos.');
+      return;
     }
-  }, [token]);
+    if (file.size > maxFileSize) {
+      setError('El archivo supera el límite de 20 MB de esta edición desde el navegador. No se ha modificado.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+      const contentBytes = bom ? bytes.subarray(3) : bytes;
+      const decoded = new TextDecoder('utf-8', { fatal: true }).decode(contentBytes);
+      const crlf = (decoded.match(/\r\n/g) || []).length;
+      const lf = (decoded.match(/(?<!\r)\n/g) || []).length;
+      const cr = (decoded.match(/\r(?!\n)/g) || []).length;
+      const eol = crlf >= lf && crlf >= cr && crlf > 0 ? '\r\n' : cr > lf && cr > 0 ? '\r' : '\n';
+      setFileName(file.name);
+      setOriginalBytes(bytes);
+      setHasBom(bom);
+      setLineEnding(eol);
+      setEditorText(decoded.replace(/\r\n|\r/g, '\n'));
+      setMessage('Archivo cargado. Edita el contenido y verifica que el tamaño final sea idéntico al original.');
+    } catch {
+      setError('El archivo no es texto UTF-8 válido. Para protegerlo, no se abrió ni se modificó. Los archivos binarios deben editarse con una herramienta compatible como UABEA.');
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  }
 
-  React.useEffect(() => { loadDesktop(); }, [loadDesktop]);
+  const serializedText = editorText.replace(/\n/g, lineEnding);
+  const modifiedSize = originalBytes
+    ? new TextEncoder().encode(serializedText).length + (hasBom ? 3 : 0)
+    : 0;
+  const originalSize = originalBytes?.length ?? 0;
+  const sizeMatches = !!originalBytes && modifiedSize === originalSize;
 
-  const viewerUrl = desktopUrl
-    ? desktopUrl + '/vnc.html?autoconnect=1&resize=remote&path=websockify'
-    : '';
+  function downloadModified() {
+    if (!originalBytes || !sizeMatches) return;
+    const body = new TextEncoder().encode(serializedText);
+    const output = new Uint8Array(body.length + (hasBom ? 3 : 0));
+    if (hasBom) output.set([0xef, 0xbb, 0xbf], 0);
+    output.set(body, hasBom ? 3 : 0);
+    const blob = new Blob([output], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    setMessage('Descarga preparada. Tamaño comprobado: ' + output.length + ' bytes.');
+  }
+
+  function clearFile() {
+    setFileName('');
+    setOriginalBytes(null);
+    setEditorText('');
+    setError('');
+    setMessage('Selecciona otro archivo para comenzar.');
+  }
 
   return <div className="admin-section">
     <div className="admin-section-head">
-      <div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>UABEAvalonia remoto</h2><p>Tu editor Unity se ejecuta en el servidor y se controla desde este navegador, también en teléfonos.</p></div>
-      <span className={'state-pill ' + (status === 'online' ? 'is-active' : '')}>{status === 'online' ? 'SERVIDOR CONFIGURADO' : status === 'loading' ? 'CONECTANDO…' : status === 'unconfigured' ? 'PENDIENTE DE CONFIGURACIÓN' : 'SIN CONEXIÓN'}</span>
+      <div><span className="hero-tag">UNITY FILE WORKSPACE</span><h2>Editor de archivos Unity</h2><p>Abre archivos desde tu PC o teléfono, edita y descarga una copia con el mismo tamaño exacto.</p></div>
+      <span className="state-pill is-active">CONTROL DE BYTES ACTIVO</span>
     </div>
-    {message && <div className={status === 'error' ? 'auth-error' : 'admin-feedback'}>{message}</div>}
-    {viewerUrl ? <div className="panel" style={{padding:'10px'}}>
-      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'10px',flexWrap:'wrap',padding:'4px 4px 12px'}}>
-        <div><h3 style={{margin:'0 0 4px'}}>Escritorio remoto</h3><p className="muted" style={{margin:0,fontSize:'13px'}}>Inicia sesión en la ventana si el servidor solicita usuario y contraseña.</p></div>
-        <button className="refresh-button" onClick={()=>setRefreshKey(v=>v+1)}>Recargar escritorio</button>
+    <div className="panel" style={{display:'grid',gap:'14px'}}>
+      <div style={{display:'flex',gap:'10px',flexWrap:'wrap',alignItems:'center'}}>
+        <button className="auth-submit" type="button" onClick={()=>inputRef.current?.click()} disabled={busy}>{busy?'Leyendo archivo…':'Abrir archivo'} <FolderOpen size={17}/></button>
+        {fileName && <button className="refresh-button" type="button" onClick={clearFile}>Cerrar archivo</button>}
+        <input ref={inputRef} type="file" accept=".cs,.txt,.json,.xml,.shader,.hlsl,.yaml,.yml,.ini,.cfg,.config,.mat,.asset,.meta,.prefab,.unity,.asmdef,.uxml,.uss,.cginc,.compute" style={{display:'none'}} onChange={e=>loadFile(e.target.files?.[0])}/>
       </div>
-      <div style={{width:'100%',height:'min(76vh, 900px)',minHeight:'420px',background:'#111827',borderRadius:'10px',overflow:'hidden'}}>
-        <iframe key={refreshKey} title="Escritorio remoto UABEAvalonia" src={viewerUrl} style={{width:'100%',height:'100%',border:0,display:'block'}} allow="clipboard-read; clipboard-write; fullscreen" referrerPolicy="no-referrer" />
-      </div>
-      <p className="muted" style={{fontSize:'12px',margin:'10px 2px 2px'}}>En móvil, gira el teléfono a horizontal para trabajar con más espacio. Puedes usar zoom del navegador; los cambios se guardan en el volumen del servidor.</p>
-    </div> : <div className="panel">
-      <h3>Entorno de edición en la nube</h3>
-      <p className="muted">Esta integración ya no utiliza 127.0.0.1 ni depende del agente Windows. El escritorio remoto se publica como un servicio independiente de Railway y se incrusta aquí después de autenticar tu cuenta.</p>
-      <button className="auth-submit" onClick={loadDesktop} disabled={status==='loading'}>{status==='loading'?'Consultando…':'Comprobar conexión'} <Monitor size={17}/></button>
-    </div>}
-    <div className="panel">
-      <h3>Flujo de trabajo y archivos</h3>
-      <div className="plan-row"><span>Edición individual</span><b>UABEAvalonia remoto</b></div>
-      <div className="plan-row"><span>Varios archivos</span><b>Funciones nativas de UABEA</b></div>
-      <div className="plan-row"><span>Acceso desde teléfono</span><b>Escritorio integrado</b></div>
-      <div className="plan-row"><span>Almacenamiento</span><b>Volumen persistente Railway</b></div>
-      <p className="muted">Trabaja sobre copias de tus archivos. El almacenamiento persistente debe estar montado en /workspace en el servicio UNITY DESKTOP. No se modifica automáticamente ningún archivo de tu PC.</p>
+      {fileName && <div style={{display:'grid',gap:'8px'}}>
+        <div className="plan-row"><span>Archivo</span><b style={{overflowWrap:'anywhere'}}>{fileName}</b></div>
+        <div className="plan-row"><span>Tamaño original</span><b>{originalSize.toLocaleString()} bytes</b></div>
+        <div className="plan-row"><span>Tamaño modificado</span><b>{modifiedSize.toLocaleString()} bytes</b></div>
+        <div className="plan-row"><span>Diferencia</span><b>{modifiedSize-originalSize===0?'0 bytes':(modifiedSize-originalSize>0?'+':'')+(modifiedSize-originalSize).toLocaleString()+' bytes'}</b></div>
+        <span className={'state-pill '+(sizeMatches?'is-active':'')} style={{alignSelf:'start'}}>{sizeMatches?'TAMAÑO EXACTO · LISTO PARA DESCARGAR':'TAMAÑO DIFERENTE · DESCARGA BLOQUEADA'}</span>
+        <textarea aria-label="Contenido del archivo" spellCheck="false" value={editorText} onChange={e=>setEditorText(e.target.value)} style={{width:'100%',minHeight:'380px',resize:'vertical',boxSizing:'border-box',padding:'14px',borderRadius:'10px',border:'1px solid var(--border, #334155)',background:'var(--input-bg, #0f172a)',color:'inherit',fontFamily:'Consolas, Monaco, monospace',fontSize:'13px',lineHeight:1.5}}/>
+        <div style={{display:'flex',gap:'10px',flexWrap:'wrap'}}>
+          <button className="auth-submit" type="button" onClick={downloadModified} disabled={!sizeMatches}>Descargar archivo modificado <ArrowRight size={17}/></button>
+          <button className="refresh-button" type="button" onClick={()=>setEditorText(new TextDecoder('utf-8').decode(hasBom?originalBytes.subarray(3):originalBytes).replace(/\r\n|\r/g,'\n'))}>Restaurar contenido original</button>
+        </div>
+      </div>}
+      {message && <div className="admin-feedback">{message}</div>}
+      {error && <div className="auth-error">{error}</div>}
     </div>
     <div className="panel">
-      <h3>Formatos compatibles con tu flujo</h3>
-      <p className="muted">Archivos .assets, .bundle, .resS, .resource, .dat, .manifest y recursos exportados. Los archivos binarios se editan con UABEA; los archivos de texto y configuración pueden trabajarse con sus herramientas correspondientes.</p>
-      <p className="muted">El acceso al escritorio remoto debe protegerse con autenticación propia y TLS. No publiques el puerto VNC directamente a Internet.</p>
+      <h3>Regla de conservación</h3>
+      <p className="muted">El editor conserva UTF-8, la marca BOM si existe y el tipo de salto de línea detectado. La descarga solo se habilita cuando el número de bytes coincide exactamente con el original. El archivo original no se sobrescribe: siempre se descarga una copia.</p>
+      <p className="muted">Compatible con archivos de texto como .cs, .txt, .json, .xml, .shader, .hlsl, .mat, .meta, .prefab, .unity y configuraciones UTF-8. Los archivos binarios .assets, .bundle, .resS, .resource y .dat no se deben abrir como texto; necesitan UABEA u otro editor binario especializado.</p>
+      <p className="muted">La edición se realiza directamente en el navegador del dispositivo. No requiere que tu PC esté encendida ni guarda automáticamente el archivo en el servidor.</p>
     </div>
   </div>;
 }
-
 function App() {
   const [session, setSession] = React.useState(null);
   const [checkingSession, setCheckingSession] = React.useState(true);
