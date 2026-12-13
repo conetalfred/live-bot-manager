@@ -31,6 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 RUN wget -q -O /tmp/assetripper.tar.xz https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_linux_x64.tar.xz \
  && mkdir -p /opt/assetripper \
  && tar -xJf /tmp/assetripper.tar.xz -C /opt/assetripper \
+ && chmod +x /opt/assetripper/AssetRipper.GUI.Free \
  && test -x /opt/assetripper/AssetRipper.GUI.Free
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0-bookworm-slim AS assetripper-runtime
