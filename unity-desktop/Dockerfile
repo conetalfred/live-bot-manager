@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /opt/uabea /workspace /var/log/supervisor /tmp/runtime-root \
-    && curl -fsSL https://nightly.link/nesrak1/UABEA/workflows/dotnet-ubuntu/master/uabea-ubuntu.zip -o /tmp/uabea.zip \
+    && curl -fsSL https://github.com/nesrak1/UABEA/releases/download/v8/uabea-ubuntu.zip -o /tmp/uabea.zip \
     && unzip -q /tmp/uabea.zip -d /opt/uabea \
     && rm /tmp/uabea.zip \
     && test -n "$(find /opt/uabea -type f -name 'UABEAvalonia.dll' -print -quit)"
