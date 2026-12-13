@@ -1,6 +1,8 @@
+FROM alpine/git:latest AS uabea-source
+RUN git clone --depth 1 https://github.com/alexz006/UABEA-CLI.git /src/UABEA-CLI
+
 FROM mcr.microsoft.com/dotnet/sdk:6.0 AS uabea-build
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 https://github.com/alexz006/UABEA-CLI.git /tmp/UABEA-CLI
+COPY --from=uabea-source /src/UABEA-CLI /tmp/UABEA-CLI
 WORKDIR /tmp/UABEA-CLI/UABEAvalonia
 RUN dotnet publish UABEAvalonia.csproj -c Release -r linux-x64 --self-contained true -p:UseAppHost=true -p:PublishTrimmed=false -o /opt/uabea
 
