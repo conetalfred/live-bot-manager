@@ -496,96 +496,52 @@ router.post('/equalize-size', express.raw({ type: 'multipart/form-data', limit: 
     const original = files.get('original');
     const modified = files.get('modified');
     if (!original?.data.length || !modified?.data.length) return res.status(400).json({ error: 'upload_incomplete', message: 'Se necesitan los dos archivos: original y modificado.' });
-    // Igualar tamaños sin cortar contenido arbitrariamente.
-    // Archivos menores: rellenar con 00. Archivos mayores: retirar solo padding 00
-    // contiguo en una zona segura y verificable; si no alcanza, bloquear.
-    let result = Buffer.from(modified.data);
-    const sizeDifference = original.data.length - result.length;
-    const isUnityFs = result.length >= 7 && result.subarray(0, 7).toString('ascii') === 'UnityFS';
 
-    if (isUnityFs) {
-      const signatureEnd = result.indexOf(0);
-      if (signatureEnd < 0) throw new Error('La cabecera UnityFS no es válida.');
-      let offset = signatureEnd + 1 + 4;
-      const readCString = () => {
-        const end = result.indexOf(0, offset);
-        if (end < 0) throw new Error('La cabecera UnityFS está incompleta.');
-        offset = end + 1;
-      };
-      readCString();
-      readCString();
-      const sizeOffset = offset;
-      if (sizeOffset + 20 > result.length) throw new Error('La cabecera UnityFS está incompleta.');
-      const declaredSize = Number(result.readBigUInt64BE(sizeOffset));
-      const compressedInfoSize = result.readUInt32BE(sizeOffset + 8);
-      const headerFlags = result.readUInt32BE(sizeOffset + 16);
-      if (!Number.isSafeInteger(declaredSize) || declaredSize !== result.length) {
-        throw new Error('El tamaño declarado en UnityFS no coincide con el archivo modificado. No se alteró.');
-      }
-
-      if (sizeDifference > 0) {
-        if ((headerFlags & 0x80) !== 0) {
-          const infoOffset = result.length - compressedInfoSize;
-          if (compressedInfoSize < 1 || infoOffset < sizeOffset + 20) {
-            throw new Error('La tabla UnityFS al final no tiene una ubicación válida. No se alteró.');
-          }
-          result = Buffer.concat([result.subarray(0, infoOffset), Buffer.alloc(sizeDifference, 0), result.subarray(infoOffset)]);
-        } else {
-          result = Buffer.concat([result, Buffer.alloc(sizeDifference, 0)]);
-        }
-      } else if (sizeDifference < 0) {
-        const excess = -sizeDifference;
-        let removableStart;
-        let removableEnd;
-        if ((headerFlags & 0x80) !== 0) {
-          const infoOffset = result.length - compressedInfoSize;
-          if (compressedInfoSize < 1 || infoOffset < sizeOffset + 20) {
-            throw new Error('La tabla UnityFS al final no tiene una ubicación válida. No se alteró.');
-          }
-          removableEnd = infoOffset;
-          removableStart = removableEnd;
-          while (removableStart > sizeOffset + 20 && result[removableStart - 1] === 0) removableStart--;
-        } else {
-          removableEnd = result.length;
-          removableStart = removableEnd;
-          while (removableStart > sizeOffset + 20 && result[removableStart - 1] === 0) removableStart--;
-        }
-        if (removableEnd - removableStart < excess) {
-          throw new Error('No hay suficientes bytes 00 de relleno identificables en una zona segura. No se eliminó contenido.');
-        }
-        if ((headerFlags & 0x80) !== 0) {
-          result = Buffer.concat([result.subarray(0, removableEnd - excess), result.subarray(removableEnd)]);
-        } else {
-          result = result.subarray(0, result.length - excess);
-        }
-      }
-      result.writeBigUInt64BE(BigInt(original.data.length), sizeOffset);
-    } else if (sizeDifference > 0) {
-      result = Buffer.concat([result, Buffer.alloc(sizeDifference, 0)]);
-    } else if (sizeDifference < 0) {
-      const excess = -sizeDifference;
-      let removableStart = result.length;
-      while (removableStart > 0 && result[removableStart - 1] === 0) removableStart--;
-      if (result.length - removableStart < excess) {
-        throw new Error('No hay suficientes bytes 00 al final para retirarlos con seguridad. No se eliminó contenido.');
-      }
-      result = result.subarray(0, result.length - excess);
+    const targetSize = original.data.length;
+    const sourceSize = modified.data.length;
+    if (sourceSize === targetSize) {
+      return res.json({ sameSize: true, message: 'Los archivos tienen el mismo tamaño. Son iguales en tamaño.', originalBytes: targetSize, modifiedBytes: sourceSize });
     }
-    if (result.length !== original.data.length) throw new Error('No se pudo completar el relleno al tamaño exacto.');
+
+    let result;
+    let operation;
+    if (sourceSize < targetSize) {
+      result = Buffer.concat([modified.data, Buffer.alloc(targetSize - sourceSize, 0)]);
+      operation = 'padding-00';
+    } else {
+      // El usuario solicita que el Igualador siempre entregue un archivo del tamaño del original.
+      // En archivos mayores, conserva el prefijo y elimina el excedente final.
+      result = Buffer.from(modified.data.subarray(0, targetSize));
+      operation = 'trim-end';
+      if (result.length >= 7 && result.subarray(0, 7).toString('ascii') === 'UnityFS') {
+        const signatureEnd = result.indexOf(0);
+        if (signatureEnd >= 0) {
+          let offset = signatureEnd + 1 + 4;
+          for (let i = 0; i < 2; i += 1) {
+            const end = result.indexOf(0, offset);
+            if (end < 0) break;
+            offset = end + 1;
+          }
+          if (offset + 8 <= result.length) result.writeBigUInt64BE(BigInt(targetSize), offset);
+        }
+      }
+    }
+
     const baseName = path.basename(modified.filename || 'archivo-modificado');
     const stem = baseName.replace(/\\.[^.]+$/, '') || 'archivo-modificado';
     res.set({
       'Content-Type': 'application/octet-stream',
       'Content-Length': String(result.length),
-      'Content-Disposition': 'attachment; filename="' + (stem + '-igualado' + path.extname(baseName)).replace(/["\r\n]/g, '_') + '"',
+      'Content-Disposition': 'attachment; filename="' + (stem + '-igualado' + path.extname(baseName)).replace(/["\\r\\n]/g, '_') + '"',
       'Cache-Control': 'no-store',
-      'X-Original-Size': String(original.data.length),
+      'X-Original-Size': String(targetSize),
       'X-Result-Size': String(result.length),
-      'X-Size-Verified': 'true'
+      'X-Size-Verified': 'true',
+      'X-Equalizer-Operation': operation
     });
     return res.send(result);
   } catch (error) {
-    return res.status(422).json({ error: 'equalize_failed', message: String(error.message || 'No se pudo verificar el tamaño.').slice(0, 3000) });
+    return res.status(422).json({ error: 'equalize_failed', message: String(error.message || 'No se pudo igualar el tamaño.').slice(0, 3000) });
   }
 });
 
