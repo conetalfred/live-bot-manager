@@ -44,6 +44,7 @@ namespace UABEAvalonia
                 throw new InvalidDataException("A UnityFS directory entry extends beyond its data blocks.");
 
             long originalLastBlockSize = blocks[blocks.Length - 1].DecompressedSize;
+            long originalDataOffset = bundle.Header.GetFileDataOffset();
             AssetBundleHeader header = bundle.Header;
             header.FileStreamHeader.Flags =
                 (AssetBundleFSHeaderFlags)(originalHeaderFlags &
@@ -104,7 +105,6 @@ namespace UABEAvalonia
 
             long finalDataLength = checked(sourceDataLength + padding);
             byte[] data = new byte[checked((int)finalDataLength)];
-            long originalDataOffset = bundle.Header.GetFileDataOffset();
             if (originalDataOffset < 0 || originalDataOffset + sourceDataLength > packedBytes.LongLength)
                 throw new InvalidDataException("UnityFS data block range is outside the rebuilt bundle.");
 
