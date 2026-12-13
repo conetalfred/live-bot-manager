@@ -393,6 +393,26 @@ async function findExportedDump(directory, pathId) {
   return findDumpByPathId(directory, pathId);
 }
 
+async function findDumpForUpload(directory, submittedFile) {
+  const expectedName = path.basename(submittedFile.filename || '').toLowerCase();
+  const nameMatches = [];
+  async function walk(folder) {
+    const entries = await fs.readdir(folder, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(folder, entry.name);
+      if (entry.isDirectory()) await walk(fullPath);
+      else if (entry.isFile() && entry.name.toLowerCase() === expectedName) nameMatches.push(fullPath);
+    }
+  }
+  await walk(directory);
+  if (nameMatches.length === 1) return nameMatches[0];
+  if (nameMatches.length > 1) {
+    throw new Error('El nombre ' + submittedFile.filename + ' aparece en más de un contenedor. Renombra el TXT para distinguir cada dump exportada.');
+  }
+  return findDumpByPathId(directory, submittedFile.pathId);
+}
+
+
 function validateDump(file, expectedName, expectedMeshName) {
   let text;
   try {
@@ -660,7 +680,10 @@ router.post(
         catch { throw new Error(file.filename + ' no es un dump TXT UTF-8 válido de UABEA.'); }
         return { ...file, pathId };
       });
-      if (new Set(parsed.map(file => file.pathId)).size !== parsed.length) return res.status(400).json({ error: 'duplicate_path_id', message: 'Hay dos dumps con el mismo PathID.' });
+      const dumpNames = parsed.map(file => path.basename(file.filename).toLowerCase());
+      if (new Set(dumpNames).size !== dumpNames.length) {
+        return res.status(400).json({ error: 'duplicate_dump_name', message: 'Hay dos archivos TXT con el mismo nombre. Cambia el nombre de uno para distinguirlos.' });
+      }
 
       const isUnityFs = bundle.data.subarray(0, 7).toString('ascii') === 'UnityFS';
       const bundleFormat = isUnityFs ? unityFsCompression(bundle.data) : { compressionArgs: [], headerFlags: null };
@@ -669,7 +692,7 @@ router.post(
       await fs.writeFile(bundlePath, bundle.data);
       await runUabeaWithDirectoryRecovery(['exportdumps', './source.bundle', '-all'], tempDir);
       for (const dump of parsed) {
-        const target = await findDumpByPathId(tempDir, dump.pathId);
+        const target = await findDumpForUpload(tempDir, dump);
         await fs.writeFile(target, dump.data);
       }
 
@@ -685,7 +708,7 @@ router.post(
       await fs.writeFile(path.join(verifyDir, 'verify.bundle'), result);
       await runUabeaWithDirectoryRecovery(['exportdumps', './verify.bundle', '-all'], verifyDir);
       for (const dump of parsed) {
-        const verifiedPath = await findDumpByPathId(verifyDir, dump.pathId);
+        const verifiedPath = await findDumpForUpload(verifyDir, dump);
         const verifiedText = await fs.readFile(verifiedPath, 'utf8');
         const submittedText = new TextDecoder('utf-8', { fatal: true }).decode(dump.data);
         if (verifiedText.trim() !== submittedText.trim()) return res.status(422).json({ error: 'verification_failed', message: 'El dump con PathID ' + dump.pathId + ' no coincide después de volver a exportarlo.' });
