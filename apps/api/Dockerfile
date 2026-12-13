@@ -1,7 +1,15 @@
 FROM alpine/git:latest AS uabea-source
 RUN git clone --depth 1 https://github.com/alexz006/UABEA-CLI.git /src/UABEA-CLI \
  && wget -q -O /tmp/classdata.tpk https://raw.githubusercontent.com/nesrak1/UABEA/057e2f6ae67ebc94a38faca9f946f8577162fa99/ReleaseFiles/classdata.tpk \
- && echo '129e1f80f930415db6779fe6089afa75280cb51462bcee812beab6cd81a764c6  /tmp/classdata.tpk' | sha256sum -c -
+ && echo '129e1f80f930415db6779fe6089afa75280cb51462bcee812beab6cd81a764c6  /tmp/classdata.tpk' | sha256sum -c - \
+ && sed -i \
+    -e 's/if (assetBundleCompressionType != AssetBundleCompressionType.None)/if (compType != "")/' \
+    -e 's/assetBundleCompressionType, true);/assetBundleCompressionType, false);/' \
+    /src/UABEA-CLI/UABEAvalonia/CommandLineHandler.cs \
+ && sed -i '/if (flags.Contains("-lz4"))/i\
+            if (flags.Contains("-none"))\
+                compType = "none";' /src/UABEA-CLI/UABEAvalonia/CommandLineHandler.cs \
+ && sed -i 's/^            if (flags.Contains("-lz4"))/            else if (flags.Contains("-lz4"))/' /src/UABEA-CLI/UABEAvalonia/CommandLineHandler.cs
 
 FROM mcr.microsoft.com/dotnet/sdk:6.0 AS uabea-build
 COPY --from=uabea-source /src/UABEA-CLI /tmp/UABEA-CLI
