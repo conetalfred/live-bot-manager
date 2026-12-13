@@ -303,5 +303,5 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print("LIVE BOT MANAGER Android Agent - solo local en 127.0.0.1:8765")
+    print("LIVE BOT MANAGER Local Agent (Android + Unity) - solo local en 127.0.0.1:8765")
     ThreadingHTTPServer((HOST, PORT), H).serve_forever()
