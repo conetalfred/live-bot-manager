@@ -111,8 +111,11 @@ namespace UABEAvalonia
             AssetBundleCompressionType preferredCompression = (AssetBundleCompressionType)packedBundle.Header.GetCompressionType();
 
             using MemoryStream unpackedStream = new MemoryStream();
-            using (AssetsFileWriter unpackedWriter = new AssetsFileWriter(unpackedStream))
-                packedBundle.Unpack(unpackedWriter);
+            // AssetsFileWriter closes its underlying stream when disposed.
+            // Keep the MemoryStream open until the unpacked bundle is parsed.
+            AssetsFileWriter unpackedWriter = new AssetsFileWriter(unpackedStream);
+            packedBundle.Unpack(unpackedWriter);
+            unpackedWriter.Flush();
 
             unpackedStream.Position = 0;
             using AssetsFileReader rawReader = new AssetsFileReader(unpackedStream);
@@ -129,13 +132,11 @@ namespace UABEAvalonia
             byte[] padding = new byte[maxPadding];
             RandomNumberGenerator.Fill(padding);
 
-            AssetBundleCompressionType[] compressionCandidates;
-            if (preferredCompression == AssetBundleCompressionType.LZMA)
-                compressionCandidates = new[] { AssetBundleCompressionType.LZMA, AssetBundleCompressionType.LZ4, AssetBundleCompressionType.None };
-            else if (preferredCompression == AssetBundleCompressionType.LZ4)
-                compressionCandidates = new[] { AssetBundleCompressionType.LZ4, AssetBundleCompressionType.LZMA, AssetBundleCompressionType.None };
-            else
-                compressionCandidates = new[] { AssetBundleCompressionType.None, AssetBundleCompressionType.LZ4, AssetBundleCompressionType.LZMA };
+            // The requested output format is LZMA. Random padding is appended
+            // only after the last referenced directory entry, then compressed
+            // as part of the final unreferenced data-block tail.
+            AssetBundleCompressionType[] compressionCandidates =
+                new[] { AssetBundleCompressionType.LZMA };
 
             long bestSize = -1;
             long bestDifference = long.MaxValue;
