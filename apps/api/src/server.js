@@ -645,6 +645,116 @@ app.get('/api/v1/plans', requireDatabase, async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
+
+// Owner-only sales workspace: NEX POXY access keys and Free Fire product catalog.
+app.get('/api/v1/admin/nex-poxy', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
+  try {
+    const [customers, sales] = await Promise.all([
+      pool.query('SELECT id, name, contact, notes, created_at FROM nex_poxy_customers ORDER BY created_at DESC'),
+      pool.query(\`SELECT s.id, s.customer_id, c.name AS customer_name, c.contact,
+        s.access_key, s.duration_days, s.starts_at, s.ends_at, s.sale_type, s.notes, s.created_at
+        FROM nex_poxy_sales s JOIN nex_poxy_customers c ON c.id = s.customer_id
+        ORDER BY s.created_at DESC LIMIT 1000\`)
+    ]);
+    res.json({ customers: customers.rows, sales: sales.rows });
+  } catch (error) { next(error); }
+});
+app.post('/api/v1/admin/nex-poxy/customers', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const contact = String(req.body?.contact || '').trim();
+    const notes = String(req.body?.notes || '').trim();
+    if (name.length < 2 || name.length > 120 || contact.length > 160 || notes.length > 1000) {
+      return res.status(400).json({ error: 'invalid_customer', message: 'Revisa el nombre, contacto y notas del cliente.' });
+    }
+    const result = await pool.query(
+      'INSERT INTO nex_poxy_customers (name, contact, notes) VALUES ($1,$2,$3) RETURNING id,name,contact,notes,created_at',
+      [name, contact || null, notes || null]
+    );
+    res.status(201).json({ customer: result.rows[0] });
+  } catch (error) { next(error); }
+});
+app.post('/api/v1/admin/nex-poxy/sales', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+  const customerId = Number(req.body?.customer_id);
+  const accessKey = String(req.body?.access_key || '').trim();
+  const durationDays = Number(req.body?.duration_days ?? 30);
+  const notes = String(req.body?.notes || '').trim();
+  if (!Number.isSafeInteger(customerId) || customerId < 1 || !accessKey || accessKey.length > 500 ||
+      !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3660 || notes.length > 1000) {
+    return res.status(400).json({ error: 'invalid_nex_poxy_sale', message: 'Selecciona un cliente, introduce una KEY y una duración válida (1 a 3660 días).' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const customer = await client.query('SELECT id FROM nex_poxy_customers WHERE id = $1 FOR UPDATE', [customerId]);
+    if (!customer.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'customer_not_found', message: 'No se encontró ese cliente.' });
+    }
+    const previous = await client.query(
+      "SELECT ends_at FROM nex_poxy_sales WHERE customer_id = $1 ORDER BY ends_at DESC LIMIT 1",
+      [customerId]
+    );
+    const saleType = previous.rowCount ? 'renewal' : 'initial';
+    const now = new Date();
+    const previousEnd = previous.rows[0]?.ends_at ? new Date(previous.rows[0].ends_at) : null;
+    const startsAt = previousEnd && previousEnd > now ? previousEnd : now;
+    const endsAt = new Date(startsAt.getTime() + durationDays * 86400000);
+    const result = await client.query(
+      \`INSERT INTO nex_poxy_sales
+       (customer_id, access_key, duration_days, starts_at, ends_at, sale_type, notes, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, customer_id, access_key, duration_days, starts_at, ends_at, sale_type, notes, created_at\`,
+      [customerId, accessKey, durationDays, startsAt, endsAt, saleType, notes || null, req.user.id]
+    );
+    await client.query('COMMIT');
+    res.status(201).json({ sale: result.rows[0], message: saleType === 'renewal' ? 'Renovación registrada con una KEY nueva.' : 'Venta inicial registrada.' });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally { client.release(); }
+});
+app.get('/api/v1/admin/free-fire-products', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
+  try {
+    const result = await pool.query('SELECT id,name,description,price,active,created_at,updated_at FROM free_fire_products ORDER BY name');
+    res.json({ products: result.rows });
+  } catch (error) { next(error); }
+});
+app.post('/api/v1/admin/free-fire-products', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const description = String(req.body?.description || '').trim();
+    const price = Number(req.body?.price);
+    if (name.length < 2 || name.length > 120 || description.length > 1000 || !Number.isFinite(price) || price < 0 || price > 100000) {
+      return res.status(400).json({ error: 'invalid_product', message: 'Revisa el nombre, descripción y precio del producto.' });
+    }
+    const result = await pool.query(
+      'INSERT INTO free_fire_products (name,description,price) VALUES ($1,$2,$3) RETURNING id,name,description,price,active,created_at',
+      [name, description || null, price]
+    );
+    res.status(201).json({ product: result.rows[0] });
+  } catch (error) { next(error); }
+});
+app.patch('/api/v1/admin/free-fire-products/:id', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const name = String(req.body?.name || '').trim();
+    const description = String(req.body?.description || '').trim();
+    const price = Number(req.body?.price);
+    const active = req.body?.active;
+    if (!Number.isSafeInteger(id) || id < 1 || name.length < 2 || name.length > 120 || description.length > 1000 ||
+        !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean') {
+      return res.status(400).json({ error: 'invalid_product', message: 'Revisa los datos del producto.' });
+    }
+    const result = await pool.query(
+      'UPDATE free_fire_products SET name=$1,description=$2,price=$3,active=$4,updated_at=NOW() WHERE id=$5 RETURNING id,name,description,price,active,updated_at',
+      [name, description || null, price, active, id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'product_not_found', message: 'No se encontró ese producto.' });
+    res.json({ product: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 app.use((_req, res) => res.status(404).json({ error: 'not_found', message: 'La ruta solicitada no existe.' }));
 app.use((error, _req, res, _next) => {
   console.error('API error:', error.message);
