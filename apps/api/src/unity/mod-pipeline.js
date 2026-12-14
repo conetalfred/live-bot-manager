@@ -671,7 +671,10 @@ router.post(
           await execFileAsync(uabeaExecutable, ['assetindex', serializedFile, indexFile], {
             cwd: path.dirname(serializedFile), timeout: 180000, maxBuffer: 4 * 1024 * 1024, windowsHide: true
           });
-          const indexed = JSON.parse(await fs.readFile(indexFile, 'utf8'));
+          // Los PathID de Unity son enteros de 64 bits. JSON.parse los redondea a
+          // doble precisión, así que se leen como texto para conservarlos exactos.
+          const rawIndex = await fs.readFile(indexFile, 'utf8');
+          const indexed = JSON.parse(rawIndex.replace(/("pathId"\s*:\s*)(-?\d+)/gi, '$1"$2"'));
           for (const item of indexed) {
             assetIndex.push({ ...item, sourceFile: path.basename(serializedFile) });
           }
