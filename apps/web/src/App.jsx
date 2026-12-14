@@ -722,7 +722,7 @@ function UnityWorkspace({ token }) {
           // numbers to IEEE-754 doubles and silently changes their last digits.
           // Preserve every integer outside the safe Number range as a decimal string.
           const exactIntegers = decoded.replace(
-            /(^|[:,\\[]\\s*)(-?\\d+)(?=\\s*[,}\\]])/g,
+            /(^|[:,\[]\s*)(-?\d+)(?=\s*[,}\]])/g,
             (match, prefix, digits) => {
               try {
                 const value = BigInt(digits);
