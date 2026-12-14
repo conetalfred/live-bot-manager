@@ -857,14 +857,14 @@ function UnityWorkspace({ token }) {
     }
     const currentBytes = (importBundle?.size || 0) + importDumps.reduce((sum, file) => sum + file.size, 0);
     const incomingBytes = accepted.reduce((sum, file) => sum + file.size, 0);
-    if (currentBytes + incomingBytes > MAX_UPLOAD_BYTES) {
-      setImportError('Las dumps agregadas superan el máximo combinado de 800 MB junto con el archivo original. No se añadió esta selección.');
-      accepted.length = 0;
-    }
+    const sizeExceeded = currentBytes + incomingBytes > MAX_UPLOAD_BYTES;
+    if (sizeExceeded) accepted.length = 0;
     if (accepted.length) setImportDumps(current => [...current, ...accepted]);
-    setImportError(duplicates.length
-      ? 'Ya está agregada una dump con este nombre: ' + duplicates.join(', ') + '.'
-      : '');
+    setImportError(sizeExceeded
+      ? 'Las dumps agregadas superan el máximo combinado de 800 MB junto con el archivo original. No se añadió esta selección.'
+      : duplicates.length
+        ? 'Ya está agregada una dump con este nombre: ' + duplicates.join(', ') + '.'
+        : '');
     setImportMessage('');
     if (importDumpsInput.current) importDumpsInput.current.value = '';
   }
