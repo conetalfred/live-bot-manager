@@ -8,7 +8,17 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 800 * 1024 * 1024;
+const MAX_MULTIPART_BODY_BYTES = MAX_UPLOAD_BYTES + 16 * 1024 * 1024;
+
+function assertMultipartFileSize(files) {
+  const total = [...files.values()].reduce((sum, file) => sum + file.data.length, 0);
+  if (total > MAX_UPLOAD_BYTES) {
+    const error = new Error('El tamaño combinado de los archivos supera el máximo permitido de 800 MB.');
+    error.status = 413;
+    throw error;
+  }
+}
 const router = express.Router();
 const dumpDownloadSessions = new Map();
 const DUMP_DOWNLOAD_TTL_MS = 60 * 60 * 1000;
@@ -521,10 +531,11 @@ router.get('/engine', async (_req, res) => {
 
 
 
-router.post('/equalize-size', express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }), async (req, res) => {
+router.post('/equalize-size', express.raw({ type: 'multipart/form-data', limit: MAX_MULTIPART_BODY_BYTES }), async (req, res) => {
   try {
     if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'upload_missing', message: 'Selecciona el archivo original y el modificado.' });
     const files = multipartFiles(req.body, req.headers['content-type']);
+    assertMultipartFileSize(files);
     const original = files.get('original');
     const modified = files.get('modified');
     if (!original?.data.length || !modified?.data.length) return res.status(400).json({ error: 'upload_incomplete', message: 'Se necesitan los dos archivos: original y modificado.' });
@@ -607,7 +618,7 @@ router.get('/extract-dumps/:token/:index', async (req, res) => {
 
 router.post(
   '/extract-dumps',
-  express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
+  express.raw({ type: 'multipart/form-data', limit: MAX_MULTIPART_BODY_BYTES }),
   async (req, res) => {
     let tempDir;
     try {
@@ -615,6 +626,7 @@ router.post(
         return res.status(400).json({ error: 'upload_missing', message: 'Selecciona un AssetBundle original.' });
       }
       const files = multipartFiles(req.body, req.headers['content-type']);
+      assertMultipartFileSize(files);
       const bundle = files.get('bundle');
       if (!bundle || bundle.data.length === 0) {
         return res.status(400).json({ error: 'upload_incomplete', message: 'Selecciona el AssetBundle original.' });
@@ -824,12 +836,13 @@ router.post(
 
 router.post(
   '/import-dumps',
-  express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
+  express.raw({ type: 'multipart/form-data', limit: MAX_MULTIPART_BODY_BYTES }),
   async (req, res) => {
     let tempDir;
     try {
       if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'upload_missing', message: 'Selecciona el AssetBundle y al menos un dump TXT modificado.' });
       const files = multipartFiles(req.body, req.headers['content-type']);
+      assertMultipartFileSize(files);
       const bundle = files.get('bundle');
       const dumps = [...files.entries()].filter(([key]) => /^dump\d+$/.test(key)).map(([, file]) => file);
       if (!bundle?.data.length || !dumps.length) return res.status(400).json({ error: 'upload_incomplete', message: 'Se necesita el AssetBundle y al menos un dump TXT.' });
@@ -898,7 +911,7 @@ router.post(
 
 router.post(
   '/patch-mesh-bundle',
-  express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES }),
+  express.raw({ type: 'multipart/form-data', limit: MAX_MULTIPART_BODY_BYTES }),
   async (req, res) => {
     let tempDir;
     try {
@@ -906,6 +919,7 @@ router.post(
         return res.status(400).json({ error: 'upload_missing', message: 'Selecciona el AssetBundle original y los dos dumps modificados.' });
       }
       const files = multipartFiles(req.body, req.headers['content-type']);
+      assertMultipartFileSize(files);
       const bundle = files.get('bundle');
       const female = files.get('femaleDump');
       const male = files.get('maleDump');
@@ -914,7 +928,7 @@ router.post(
       }
       const total = bundle.data.length + female.data.length + male.data.length;
       if (total > MAX_UPLOAD_BYTES) {
-        return res.status(413).json({ error: 'upload_too_large', message: 'El conjunto supera el límite de 64 MB de este servidor.' });
+        return res.status(413).json({ error: 'upload_too_large', message: 'El conjunto supera el límite de 800 MB de este servidor.' });
       }
       if (!(await engineIsReady())) {
         return res.status(503).json({ error: 'uabea_engine_missing', message: 'El motor UABEA todavía no está instalado en el servidor.' });
