@@ -57,7 +57,7 @@ function normalizeDumpFilename(filename) {
   const base = path.basename(filename);
   // UABEA puede anteponer el nombre interno del SerializedFile:
   // <prefijo>_CAB-<hash>-<objeto>-<PathID>.txt
-  const match = base.match(/^.+?_CAB-([a-f0-9]{32})-(.+)-(-?\\d+)(?:\\(\\d+\\))?\\.txt$/i);
+  const match = base.match(/^.+?_CAB-([a-f0-9]{32})-(.+)-(-?\d+)(?:\(\d+\))?\.txt$/i);
   if (!match) return base;
   const [, cabHash, objectName, pathId] = match;
   return objectName + '-CAB-' + cabHash + '-' + pathId + '.txt';
