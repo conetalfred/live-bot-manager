@@ -597,6 +597,11 @@ function UnityWorkspace({ token }) {
   const [equalizerError, setEqualizerError] = React.useState('');
   const [equalizerMessage, setEqualizerMessage] = React.useState('');
 
+  const [compareOriginal, setCompareOriginal] = React.useState(null);
+  const [compareModified, setCompareModified] = React.useState(null);
+  const [compareBusy, setCompareBusy] = React.useState(false);
+  const [compareError, setCompareError] = React.useState('');
+  const [compareResult, setCompareResult] = React.useState(null);
   const [mode, setMode] = React.useState('import');
   const [bundle, setBundle] = React.useState(null);
   const [femaleDump, setFemaleDump] = React.useState(null);
@@ -931,11 +936,92 @@ function UnityWorkspace({ token }) {
     finally { setImportBusy(false); }
   }
 
+  async function compareBundles() {
+    setCompareError('');
+    setCompareResult(null);
+    if (!compareOriginal || !compareModified) {
+      setCompareError('Selecciona el archivo original y el archivo modificado.');
+      return;
+    }
+    if (compareOriginal.size + compareModified.size > MAX_UPLOAD_BYTES) {
+      setCompareError('El tamaño combinado de ambos archivos supera el máximo de 800 MB.');
+      return;
+    }
+    if (engine !== 'ready') {
+      setCompareError('El motor UABEA no está disponible en este momento.');
+      return;
+    }
+    const form = new FormData();
+    form.append('original', compareOriginal, compareOriginal.name);
+    form.append('modified', compareModified, compareModified.name);
+    setCompareBusy(true);
+    try {
+      const response = await fetch(API + '/api/v1/unity/compare-bundles', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
+        body: form
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(detail.message || 'No se pudieron comparar los archivos.');
+      }
+      const decodeHeader = (header) => {
+        if (!header) return [];
+        try {
+          const binary = atob(header);
+          const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+          return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        } catch { return []; }
+      };
+      const contentType = response.headers.get('Content-Type') || '';
+      if (contentType.includes('application/json')) {
+        const detail = await response.json();
+        setCompareResult({
+          changedFiles: [],
+          addedFiles: detail.addedFiles || [],
+          removedFiles: detail.removedFiles || [],
+          changedCount: Number(detail.changedCount || 0),
+          addedCount: Number(detail.addedCount || 0),
+          removedCount: Number(detail.removedCount || 0),
+          message: detail.message || 'No se detectaron dumps modificadas.'
+        });
+        return;
+      }
+      const blob = await response.blob();
+      const changedFiles = decodeHeader(response.headers.get('X-Changed-Files'));
+      const addedFiles = decodeHeader(response.headers.get('X-Added-Files'));
+      const removedFiles = decodeHeader(response.headers.get('X-Removed-Files'));
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Dumps-Modificadas.zip';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setCompareResult({
+        changedFiles,
+        addedFiles,
+        removedFiles,
+        changedCount: Number(response.headers.get('X-Changed-Count') || changedFiles.length),
+        addedCount: Number(response.headers.get('X-Added-Count') || addedFiles.length),
+        removedCount: Number(response.headers.get('X-Removed-Count') || removedFiles.length),
+        message: 'Comparación terminada. Se descargó el ZIP con las dumps modificadas.'
+      });
+    } catch (err) {
+      setCompareError(err.message || 'No se pudo completar la comparación.');
+    } finally {
+      setCompareBusy(false);
+    }
+  }
+
   if (mode === 'equalize') return <div className="admin-section">
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a integración de archivos</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('compare')}>Detectar dumps modificadas</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Editor de texto</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('compare')}>Detectar dumps modificadas</button>
     </div>
     <div className="admin-section-head"><div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>Igualador de archivos</h2><p>Compara ambos archivos y ajusta el modificado al tamaño exacto del original. Tamaño combinado máximo: 800 MB.</p></div></div>
     <div className="panel" style={{display:'grid',gap:'16px'}}>
@@ -967,6 +1053,7 @@ function UnityWorkspace({ token }) {
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a integración de archivos</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('compare')}>Detectar dumps modificadas</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Importar dumps</button>
     </div>
     <div className="admin-section-head">
@@ -1030,6 +1117,45 @@ function UnityWorkspace({ token }) {
         </div>
       </div>}
       {dumpError && <div className="auth-error">{dumpError}</div>}
+    </div>
+  </div>;
+
+  if (mode === 'compare') return <div className="admin-section">
+    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
+      <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a integración</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
+      <button className="refresh-button" type="button" onClick={()=>setMode('equalize')}>Igualador de archivos</button>
+    </div>
+    <div className="admin-section-head">
+      <div><span className="hero-tag">UNITY WORKSPACE · COMPARACIÓN UABEA</span><h2>Detectar dumps modificadas</h2><p>Sube el AssetBundle original y el modificado. UABEA extraerá los objetos de ambos y comparará sus dumps.</p></div>
+      <span className={'state-pill ' + (engine === 'ready' ? 'is-active' : '')}>{engine === 'ready' ? 'MOTOR UABEA LISTO' : engine === 'checking' ? 'COMPROBANDO MOTOR…' : 'MOTOR NO DISPONIBLE'}</span>
+    </div>
+    <div className="panel" style={{display:'grid',gap:'16px'}}>
+      <div style={{display:'grid',gap:'6px'}}>
+        <h3>1. Archivo original</h3>
+        <p className="muted">Selecciona el AssetBundle o archivo Assets original, sin modificaciones.</p>
+        <input type="file" accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{setCompareOriginal(e.target.files?.[0]||null);setCompareError('');setCompareResult(null);}}/>
+        {compareOriginal && <div className="plan-row"><span>{compareOriginal.name}</span><b>{compareOriginal.size.toLocaleString()} bytes</b></div>}
+      </div>
+      <div style={{display:'grid',gap:'6px'}}>
+        <h3>2. Archivo modificado</h3>
+        <p className="muted">Selecciona la copia del mismo archivo después de realizar tus modificaciones.</p>
+        <input type="file" accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{setCompareModified(e.target.files?.[0]||null);setCompareError('');setCompareResult(null);}}/>
+        {compareModified && <div className="plan-row"><span>{compareModified.name}</span><b>{compareModified.size.toLocaleString()} bytes</b></div>}
+      </div>
+      <p className="muted">Tamaño combinado máximo: 800 MB. Se comparan los objetos exportados por UABEA, no solamente el tamaño o el hash del archivo.</p>
+      <button className="auth-submit" type="button" disabled={compareBusy||engine!=='ready'||!compareOriginal||!compareModified} onClick={compareBundles}>{compareBusy?'Extrayendo y comparando objetos…':'Detectar dumps modificadas y descargar ZIP'} <ArrowRight size={17}/></button>
+      {compareError && <div className="auth-error">{compareError}</div>}
+      {compareResult && <div className="panel" style={{display:'grid',gap:'10px'}}>
+        <h3>Resultado de la comparación</h3>
+        <div className="plan-row"><span>Dumps modificadas</span><b>{compareResult.changedCount}</b></div>
+        <div className="plan-row"><span>Dumps nuevas</span><b>{compareResult.addedCount}</b></div>
+        <div className="plan-row"><span>Dumps eliminadas</span><b>{compareResult.removedCount}</b></div>
+        <p className="muted">{compareResult.message}</p>
+        {compareResult.changedFiles.length>0 && <div style={{display:'grid',gap:'6px'}}><b>Incluidas en Dumps-Modificadas.zip</b>{compareResult.changedFiles.map((name,index)=><div className="plan-row" key={name+':'+index}><span style={{overflowWrap:'anywhere'}}>{name}</span></div>)}</div>}
+        {compareResult.addedFiles.length>0 && <div style={{display:'grid',gap:'6px'}}><b>Dumps nuevas</b>{compareResult.addedFiles.map((name,index)=><div className="plan-row" key={name+':'+index}><span style={{overflowWrap:'anywhere'}}>{name}</span></div>)}</div>}
+        {compareResult.removedFiles.length>0 && <div style={{display:'grid',gap:'6px'}}><b>Dumps eliminadas</b>{compareResult.removedFiles.map((name,index)=><div className="plan-row" key={name+':'+index}><span style={{overflowWrap:'anywhere'}}>{name}</span></div>)}</div>}
+      </div>}
     </div>
   </div>;
 
