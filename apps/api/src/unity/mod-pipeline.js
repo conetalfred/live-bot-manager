@@ -49,7 +49,7 @@ function multipartFiles(buffer, contentType) {
 }
 
 function dumpPathId(filename) {
-  const match = path.basename(filename).match(/-(-?\\d+)(?:\\(\\d+\\))?\\.txt$/i);
+  const match = path.basename(filename).match(/-(-?\d+)(?:\(\d+\))?\.txt$/i);
   return match ? match[1] : null;
 }
 
@@ -653,7 +653,7 @@ router.post(
             ['exportassetdumps', './' + serializedName, '-all'],
             serializedDumpDir
           );
-          const namedDumps = await collectDumpFiles(serializedDumpDir, serializedName + '-');
+          const namedDumps = await collectDumpFiles(serializedDumpDir, '');
           dumpFiles.push(...namedDumps);
         } catch (error) {
           extractionWarnings.push('UABEA no pudo extraer objetos de ' + serializedName + ': ' + String(error.message || error).slice(0, 1000));
@@ -745,7 +745,7 @@ router.post(
         const relative = path.relative(dumpWorkDir, file).replace(/\\\\/g, '/');
         const filename = path.basename(file);
         const pathId = dumpPathId(filename);
-        const name = filename.replace(/-(-?\\d+)(?:\\(\\d+\\))?\\.txt$/i, '').replace(/\\.txt$/i, '');
+        const name = filename.replace(/-(-?\d+)(?:\(\d+\))?\.txt$/i, '').replace(/\\.txt$/i, '');
         const stat = await fs.stat(file);
         return { name, filename, container: path.dirname(relative) === '.' ? '' : path.dirname(relative), pathId, size: stat.size, type: 'Dump TXT' };
       }));
