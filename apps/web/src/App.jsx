@@ -721,8 +721,20 @@ function UnityWorkspace({ token }) {
       setDumpDownloadToken(response.headers.get('X-Dump-Download-Token') || '');
       const assetIndex=decodeIndex(response.headers.get('X-Asset-Index') || '');
       const parsedIndex=assetIndex.map((item,index)=>{
-        const matchingDumpIndex=textDumpIndex.findIndex(dump=>String(dump.pathId)===String(item.pathId) && (!item.sourceFile || dump.filename?.includes(item.sourceFile)));
-        const matchingDump=matchingDumpIndex>=0 ? textDumpIndex[matchingDumpIndex] : null;
+        const samePathDumps=textDumpIndex
+          .map((dump,dumpIndex)=>({dump,dumpIndex}))
+          .filter(entry=>String(entry.dump.pathId)===String(item.pathId));
+        const sourceCabHash=String(item.sourceFile || '').match(/[a-f0-9]{32}/i)?.[0]?.toLowerCase();
+        const exactCabMatch=sourceCabHash
+          ? samePathDumps.filter(entry=>String(entry.dump.filename || '').toLowerCase().includes('cab-'+sourceCabHash+'-'))
+          : [];
+        // Los nombres TXT normalizados contienen el hash CAB, no el nombre completo
+        // del SerializedFile. Si no hay hash disponible, solo asociamos PathID único.
+        const matching=samePathDumps.length
+          ? (exactCabMatch.length===1 ? exactCabMatch[0] : (!sourceCabHash && samePathDumps.length===1 ? samePathDumps[0] : null))
+          : null;
+        const matchingDumpIndex=matching?.dumpIndex ?? -1;
+        const matchingDump=matching?.dump || null;
         return {...item, filename:matchingDump?.filename || '', dumpSize:matchingDump?.size || 0, dumpFileIndex:matchingDumpIndex, key:(item.sourceFile || 'asset')+':'+item.fileId+':'+item.pathId+':'+index};
       });
       const visibleIndex=parsedIndex.length ? parsedIndex : textDumpIndex.map((item,index)=>({...item,dumpFileIndex:index}));
