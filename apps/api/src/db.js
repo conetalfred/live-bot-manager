@@ -128,5 +128,42 @@ export async function initializeDatabase() {
       console.log('Configured superadmin account promoted and credentials synchronized.');
     }
   }
+  await pool.query(\`
+    CREATE TABLE IF NOT EXISTS nex_poxy_customers (
+      id BIGSERIAL PRIMARY KEY,
+      name VARCHAR(120) NOT NULL,
+      contact VARCHAR(160),
+      notes VARCHAR(1000),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS nex_poxy_sales (
+      id BIGSERIAL PRIMARY KEY,
+      customer_id BIGINT NOT NULL REFERENCES nex_poxy_customers(id) ON DELETE RESTRICT,
+      access_key TEXT NOT NULL,
+      duration_days INTEGER NOT NULL CHECK (duration_days BETWEEN 1 AND 3660),
+      starts_at TIMESTAMPTZ NOT NULL,
+      ends_at TIMESTAMPTZ NOT NULL,
+      sale_type VARCHAR(20) NOT NULL DEFAULT 'initial' CHECK (sale_type IN ('initial','renewal')),
+      notes VARCHAR(1000),
+      created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS nex_poxy_sales_customer_idx ON nex_poxy_sales(customer_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS nex_poxy_sales_expiry_idx ON nex_poxy_sales(ends_at);
+    CREATE TABLE IF NOT EXISTS free_fire_products (
+      id BIGSERIAL PRIMARY KEY,
+      name VARCHAR(120) NOT NULL,
+      description VARCHAR(1000),
+      price NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (price >= 0),
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO free_fire_products (name) VALUES
+      ('DISI PECHO BR'), ('DISI PECHO DCL'), ('DISI ALTO'), ('DISI CUELLO'),
+      ('BALA MÁGICA'), ('HOLOGRAMA ARMA'), ('HOLOGRAMA PERSONAJE'),
+      ('GLOBAL'), ('TRASPASA GLOO')
+    ON CONFLICT DO NOTHING;
+  \`);
   return true;
 }
