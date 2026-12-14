@@ -714,7 +714,29 @@ function UnityWorkspace({ token }) {
       const primaryAssetCount=Number(response.headers.get('X-Primary-Asset-Count') || 0);
       const decodeIndex = (header) => {
         if (!header) return [];
-        try { return JSON.parse(decodeURIComponent(escape(atob(header)))); } catch { return []; }
+        try {
+          const binary = atob(header);
+          const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+          const decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+          // PathID is a signed 64-bit integer. JSON.parse converts large JSON
+          // numbers to IEEE-754 doubles and silently changes their last digits.
+          // Preserve every integer outside the safe Number range as a decimal string.
+          const exactIntegers = decoded.replace(
+            /(^|[:,\\[]\\s*)(-?\\d+)(?=\\s*[,}\\]])/g,
+            (match, prefix, digits) => {
+              try {
+                const value = BigInt(digits);
+                const limit = BigInt(Number.MAX_SAFE_INTEGER);
+                return prefix + (value > limit || value < -limit ? JSON.stringify(digits) : digits);
+              } catch {
+                return match;
+              }
+            }
+          );
+          return JSON.parse(exactIntegers);
+        } catch {
+          return [];
+        }
       };
       const textDumpIndex=decodeIndex(response.headers.get('X-Dump-Index') || '');
       setDumpFiles(textDumpIndex);
