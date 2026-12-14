@@ -152,7 +152,7 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS nex_poxy_sales_expiry_idx ON nex_poxy_sales(ends_at);
     CREATE TABLE IF NOT EXISTS free_fire_products (
       id BIGSERIAL PRIMARY KEY,
-      name VARCHAR(120) NOT NULL,
+      name VARCHAR(120) NOT NULL UNIQUE,
       description VARCHAR(1000),
       price NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (price >= 0),
       active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -163,7 +163,7 @@ export async function initializeDatabase() {
       ('DISI PECHO BR'), ('DISI PECHO DCL'), ('DISI ALTO'), ('DISI CUELLO'),
       ('BALA MÁGICA'), ('HOLOGRAMA ARMA'), ('HOLOGRAMA PERSONAJE'),
       ('GLOBAL'), ('TRASPASA GLOO')
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (name) DO NOTHING;
   \`);
   return true;
 }
