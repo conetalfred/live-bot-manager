@@ -318,3 +318,58 @@ body{background:var(--alfred-black);color:#f4f4f7}
  .alfred-module p{font-size:7.5px}
  .top-actions .avatar{width:26px;height:26px}
 }
+
+
+/* Modo compacto: aprovecha mejor el espacio sin ocultar funciones */
+@media (min-width:621px){
+  .sidebar{width:218px;padding:17px 12px}
+  .brand{padding-bottom:22px;gap:9px}
+  .brand-mark{width:34px;height:34px}
+  .nav-item{padding:9px 10px;font-size:12px;gap:10px}
+  nav{gap:3px}
+  .sidebar-bottom{padding-top:13px}
+  .topbar{height:58px;padding:0 26px}
+  .content{padding:25px 26px}
+  .welcome-row{margin-bottom:19px}
+  .welcome-row h1{font-size:25px}
+  .alfred-hero{min-height:190px;padding:22px 25px}
+  .alfred-hero h2{font-size:28px;margin:10px 0 7px}
+  .alfred-hero h2 strong{font-size:33px}
+  .alfred-hero-mark{transform:scale(.86)}
+  .alfred-stats{margin:12px 0 20px;gap:9px}
+  .alfred-stats article{padding:11px 13px}
+  .alfred-stats b{font-size:18px;margin:6px 0 1px}
+  .alfred-section-heading h3{font-size:17px}
+  .alfred-module-grid{gap:9px}
+  .alfred-module{min-height:112px;padding:12px 38px 12px 12px;gap:10px}
+  .alfred-module .module-icon{width:37px;height:37px;flex-basis:37px}
+  .module-card,.panel,.empty-panel{padding:15px}
+  .admin-section{gap:12px}
+  .admin-section-head h2{font-size:23px}
+  .admin-stats{gap:9px}
+  .admin-stats article{padding:14px}
+  .admin-stats strong{font-size:23px;margin-top:8px}
+  .admin-table th{padding:9px 10px}
+  .admin-table td{padding:9px 10px}
+  .assign-form{gap:10px}
+  .admin-plan-grid{gap:10px}
+}
+/* Formularios y controles más bajos en todas las pantallas */
+.field-wrap{height:42px}
+.admin-plan input:not([type=checkbox]),.assign-form input,.assign-form select{height:36px}
+.assign-form .auth-submit{height:36px}
+.auth-submit{height:43px}
+.admin-table-wrap h3,.assign-form h3{margin-bottom:12px}
+.section-heading{margin:22px 0 11px}
+.bottom-grid{gap:10px;margin-top:12px}
+@media(max-width:620px){
+  .content{padding:14px 11px 18px}
+  .topbar{height:54px}
+  .alfred-hero{padding:17px 15px 48px}
+  .alfred-hero h2{font-size:22px}
+  .alfred-hero h2 strong{font-size:25px}
+  .alfred-stats{margin:10px 0 17px;gap:7px}
+  .alfred-stats article{min-height:91px;padding:8px 9px}
+  .alfred-module{min-height:154px;padding:10px 9px 11px;gap:7px}
+  .panel{padding:12px}
+}
