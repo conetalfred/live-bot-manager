@@ -150,6 +150,7 @@ function unityFsCompression(buffer) {
   const decompressedInfoSize = buffer.readUInt32BE(offset);
   offset += 4;
   const headerFlags = buffer.readUInt32BE(offset);
+  offset += 4;
 
   if (!Number.isSafeInteger(totalFileSize) || totalFileSize < 1) {
     throw new Error('La cabecera UnityFS declara un tamaño no válido.');
@@ -163,7 +164,7 @@ function unityFsCompression(buffer) {
   // 'offset' ya apunta al byte exacto posterior a los campos de la cabecera.
   // No recalcularlo con el flag 0x100: OldWebPluginCompatibility es un flag
   // de compatibilidad, no añade bytes a la cabecera UnityFS.
-  const engineVersionParts = engineVersion.match(/^(\\d+)\\.(\\d+)\\.(\\d+)/);
+  const engineVersionParts = engineVersion.match(/^(\d+)\.(\d+)\.(\d+)/);
   const engineVersionTuple = engineVersionParts
     ? engineVersionParts.slice(1).map(Number)
     : null;
