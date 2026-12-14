@@ -49,8 +49,18 @@ function multipartFiles(buffer, contentType) {
 }
 
 function dumpPathId(filename) {
-  const match = path.basename(filename).match(/-(-?\d+)(?:\(\d+\))?\.txt$/i);
+  const match = path.basename(filename).match(/-(-?\\d+)(?:\\(\\d+\\))?\\.txt$/i);
   return match ? match[1] : null;
+}
+
+function normalizeDumpFilename(filename) {
+  const base = path.basename(filename);
+  // UABEA puede anteponer el nombre interno del SerializedFile:
+  // <prefijo>_CAB-<hash>-<objeto>-<PathID>.txt
+  const match = base.match(/^.+?_CAB-([a-f0-9]{32})-(.+)-(-?\\d+)(?:\\(\\d+\\))?\\.txt$/i);
+  if (!match) return base;
+  const [, cabHash, objectName, pathId] = match;
+  return objectName + '-CAB-' + cabHash + '-' + pathId + '.txt';
 }
 
 function decompressLz4Block(input, expectedSize) {
@@ -681,6 +691,18 @@ router.post(
       } catch (error) {
         extractionWarnings.push('AssetRipper: ' + String(error.message || error).slice(0, 1200));
         console.warn('[AssetRipper] primary export skipped:', String(error.message || error).slice(0, 1200));
+      }
+
+      // Normaliza los nombres antes de crear el ZIP y la lista de descargas.
+      // Los TXT dentro del ZIP y los botones individuales usan el mismo nombre.
+      for (let index = 0; index < dumpFiles.length; index += 1) {
+        const currentPath = dumpFiles[index];
+        const normalizedName = normalizeDumpFilename(path.basename(currentPath));
+        if (normalizedName !== path.basename(currentPath)) {
+          const normalizedPath = path.join(path.dirname(currentPath), normalizedName);
+          await fs.rename(currentPath, normalizedPath);
+          dumpFiles[index] = normalizedPath;
+        }
       }
 
       if (dumpFiles.length === 0 && exportedFiles.length === 0 && primaryFiles.length === 0) {
