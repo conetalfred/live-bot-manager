@@ -1010,7 +1010,7 @@ function UnityWorkspace({ token }) {
               <button className="refresh-button" type="button" disabled title="La eliminación real del objeto requiere soporte de modificación en UABEA; no se simula una eliminación.">Remove</button>
               <button className="refresh-button" type="button" onClick={saveDumpZip} disabled={!dumpDownload?.blob || dumpSaveBusy}>{dumpSaveBusy ? 'Saving…' : 'Save ZIP'}</button>
             </div>
-            <p className="muted" style={{fontSize:'11px'}}>Selecciona un objeto de la tabla para habilitar las acciones compatibles.</p>
+            <p className="muted" style={{fontSize:'11px'}}>{!selectedDump ? 'Selecciona un objeto de la tabla para habilitar las acciones compatibles.' : selectedDump.dumpFileIndex < 0 ? 'Este objeto no tiene un dump TXT asociado (por ejemplo sprites o texturas), por eso Export, Import y Edit Data no están disponibles. Elige otro objeto de la tabla.' : !dumpDownloadToken ? 'No hay una extracción activa. Vuelve a extraer el archivo para usar Export, Import y Edit Data.' : 'Export, Import y Edit Data están disponibles para el objeto seleccionado. Plugins y Remove todavía no están implementados.'}</p>
           </div>
         </div>
       </div>}
