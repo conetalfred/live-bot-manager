@@ -159,18 +159,36 @@ function unityFsCompression(buffer) {
   }
 
   const blockInfoAtEnd = (headerFlags & 0x80) !== 0;
-  const oldWebCompatibility = (headerFlags & 0x100) !== 0;
+
+  // 'offset' ya apunta al byte exacto posterior a los campos de la cabecera.
+  // No recalcularlo con el flag 0x100: OldWebPluginCompatibility es un flag
+  // de compatibilidad, no añade bytes a la cabecera UnityFS.
+  const engineVersionParts = engineVersion.match(/^(\\d+)\\.(\\d+)\\.(\\d+)/);
+  const engineVersionTuple = engineVersionParts
+    ? engineVersionParts.slice(1).map(Number)
+    : null;
+  const engineRequiresAlignment = engineVersionTuple && (
+    engineVersionTuple[0] > 2019 ||
+    (engineVersionTuple[0] === 2019 && engineVersionTuple[1] > 4) ||
+    (engineVersionTuple[0] === 2019 && engineVersionTuple[1] === 4 && engineVersionTuple[2] >= 15)
+  );
+  const alignedHeaderOffset = version >= 7 || engineRequiresAlignment
+    ? ((offset + 15) & ~15)
+    : offset;
+
   let infoOffset;
   if (blockInfoAtEnd) {
-    infoOffset = buffer.length - compressedInfoSize;
+    infoOffset = totalFileSize - compressedInfoSize;
   } else {
-    const headerBaseSize = Buffer.byteLength(generationVersion) +
-      Buffer.byteLength(engineVersion) + 0x1a +
-      (oldWebCompatibility ? 0x0a : Buffer.byteLength('UnityFS') + 1);
-    infoOffset = version >= 7 ? ((headerBaseSize + 15) & ~15) : headerBaseSize;
+    infoOffset = alignedHeaderOffset;
   }
 
-  if (infoOffset < 0 || infoOffset + compressedInfoSize > buffer.length) {
+  if (
+    infoOffset < 0 ||
+    infoOffset < alignedHeaderOffset ||
+    infoOffset + compressedInfoSize > totalFileSize ||
+    totalFileSize > buffer.length
+  ) {
     throw new Error('La ubicación de la tabla de bloques UnityFS no es válida.');
   }
 
