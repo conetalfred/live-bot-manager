@@ -92,12 +92,12 @@ export async function initializeDatabase() {
   await pool.query("ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS reviewed_by BIGINT REFERENCES users(id) ON DELETE SET NULL");
   await pool.query("CREATE INDEX IF NOT EXISTS subscriptions_pending_user_idx ON subscriptions(user_id, created_at DESC) WHERE status = 'pending'");
 
-  await pool.query(\`
+  await pool.query(`
     DELETE FROM free_fire_products older
     USING free_fire_products newer
     WHERE older.name = newer.name AND older.id > newer.id;
     CREATE UNIQUE INDEX IF NOT EXISTS free_fire_products_name_idx ON free_fire_products(name);
-  \`);
+  `);
   // Connections live only inside the current API process. Clear stale runtime states after a restart.
   await pool.query("UPDATE live_connections SET status = 'stopped', room_id = NULL, updated_at = NOW() WHERE status IN ('connecting','connected')");
 
@@ -134,7 +134,7 @@ export async function initializeDatabase() {
       console.log('Configured superadmin account promoted and credentials synchronized.');
     }
   }
-  await pool.query(\`
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS nex_poxy_customers (
       id BIGSERIAL PRIMARY KEY,
       name VARCHAR(120) NOT NULL,
@@ -170,6 +170,6 @@ export async function initializeDatabase() {
       ('BALA MÁGICA'), ('HOLOGRAMA ARMA'), ('HOLOGRAMA PERSONAJE'),
       ('GLOBAL'), ('TRASPASA GLOO')
     ON CONFLICT (name) DO NOTHING;
-  \`);
+  `);
   return true;
 }
