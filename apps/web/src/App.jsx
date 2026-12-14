@@ -730,8 +730,13 @@ function UnityWorkspace({ token }) {
           : [];
         // Los nombres TXT normalizados contienen el hash CAB, no el nombre completo
         // del SerializedFile. Si no hay hash disponible, solo asociamos PathID único.
+        // Si el hash CAB no coincide con el nombre exportado, permite asociar
+        // por PathID únicamente cuando existe una sola dump candidata.
+        // Nunca elige arbitrariamente entre PathID duplicados.
         const matching=samePathDumps.length
-          ? (exactCabMatch.length===1 ? exactCabMatch[0] : (!sourceCabHash && samePathDumps.length===1 ? samePathDumps[0] : null))
+          ? (exactCabMatch.length===1
+              ? exactCabMatch[0]
+              : (samePathDumps.length===1 ? samePathDumps[0] : null))
           : null;
         const matchingDumpIndex=matching?.dumpIndex ?? -1;
         const matchingDump=matching?.dump || null;
@@ -739,7 +744,9 @@ function UnityWorkspace({ token }) {
       });
       const visibleIndex=parsedIndex.length ? parsedIndex : textDumpIndex.map((item,index)=>({...item,dumpFileIndex:index}));
       setDumpIndex(visibleIndex);
-      setSelectedDump(visibleIndex[0] || null);
+      // Selecciona primero un objeto que tenga una dump asociada para que
+      // Export / Import / Edit Data estén disponibles al abrir la lista.
+      setSelectedDump(visibleIndex.find(item => Number.isInteger(item.dumpFileIndex) && item.dumpFileIndex >= 0) || visibleIndex[0] || null);
       const disposition=response.headers.get('Content-Disposition') || '';
       const match=disposition.match(/filename="?([^";]+)"?/i);
       const filename=match ? match[1] : 'assetbundle-exportacion-completa.zip';
