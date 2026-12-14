@@ -590,6 +590,7 @@ function UnityTextEditor({ onBack }) {
   </div>;
 }
 function UnityWorkspace({ token }) {
+  const MAX_UPLOAD_BYTES = 800 * 1024 * 1024;
   const [originalForEqualizer, setOriginalForEqualizer] = React.useState(null);
   const [modifiedForEqualizer, setModifiedForEqualizer] = React.useState(null);
   const [equalizerBusy, setEqualizerBusy] = React.useState(false);
@@ -650,6 +651,10 @@ function UnityWorkspace({ token }) {
       setError('Selecciona el AssetBundle original y los dos dumps modificados.');
       return;
     }
+    if (bundle.size + femaleDump.size + maleDump.size > MAX_UPLOAD_BYTES) {
+      setError('El tamaño combinado del AssetBundle y los dos dumps supera el máximo de 800 MB.');
+      return;
+    }
     if (engine !== 'ready') {
       setError('El motor UABEA no está disponible en este momento.');
       return;
@@ -702,6 +707,7 @@ function UnityWorkspace({ token }) {
   async function extractAllDumps() {
     setDumpError(''); setDumpMessage('');
     if (!dumpBundle) { setDumpError('Selecciona el AssetBundle original.'); return; }
+    if (dumpBundle.size > MAX_UPLOAD_BYTES) { setDumpError('El AssetBundle supera el máximo permitido de 800 MB.'); return; }
     if (engine !== 'ready') { setDumpError('El motor UABEA no está disponible.'); return; }
     const form = new FormData(); form.append('bundle', dumpBundle, dumpBundle.name);
     setDumpBusy(true);
@@ -849,6 +855,12 @@ function UnityWorkspace({ token }) {
         accepted.push(file);
       }
     }
+    const currentBytes = (importBundle?.size || 0) + importDumps.reduce((sum, file) => sum + file.size, 0);
+    const incomingBytes = accepted.reduce((sum, file) => sum + file.size, 0);
+    if (currentBytes + incomingBytes > MAX_UPLOAD_BYTES) {
+      setImportError('Las dumps agregadas superan el máximo combinado de 800 MB junto con el archivo original. No se añadió esta selección.');
+      accepted.length = 0;
+    }
     if (accepted.length) setImportDumps(current => [...current, ...accepted]);
     setImportError(duplicates.length
       ? 'Ya está agregada una dump con este nombre: ' + duplicates.join(', ') + '.'
@@ -895,6 +907,8 @@ function UnityWorkspace({ token }) {
   async function importModifiedDumps() {
     setImportError(''); setImportMessage('');
     if (!importBundle || !importDumps.length) { setImportError('Selecciona el archivo original y una dump TXT modificada.'); return; }
+    const importTotalBytes = importBundle.size + importDumps.reduce((sum, file) => sum + file.size, 0);
+    if (importTotalBytes > MAX_UPLOAD_BYTES) { setImportError('El tamaño combinado del original y las dumps supera el máximo de 800 MB.'); return; }
     if (engine !== 'ready') { setImportError('El motor UABEA no está disponible.'); return; }
     const form = new FormData();
     form.append('bundle', importBundle, importBundle.name);
@@ -923,12 +937,13 @@ function UnityWorkspace({ token }) {
       <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Editor de texto</button>
     </div>
-    <div className="admin-section-head"><div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>Igualador de archivos</h2><p>Compara ambos archivos y ajusta el modificado al tamaño exacto del original.</p></div></div>
+    <div className="admin-section-head"><div><span className="hero-tag">UNITY ASSET WORKSPACE</span><h2>Igualador de archivos</h2><p>Compara ambos archivos y ajusta el modificado al tamaño exacto del original. Tamaño combinado máximo: 800 MB.</p></div></div>
     <div className="panel" style={{display:'grid',gap:'16px'}}>
       <div style={{display:'grid',gap:'6px'}}><h3>1. Archivo original</h3><input type="file" onChange={e=>{setOriginalForEqualizer(e.target.files?.[0]||null);setEqualizerError('');setEqualizerMessage('');}}/>{originalForEqualizer&&<div className="plan-row"><span>{originalForEqualizer.name}</span><b>{originalForEqualizer.size.toLocaleString()} bytes</b></div>}</div>
       <div style={{display:'grid',gap:'6px'}}><h3>2. Archivo modificado</h3><input type="file" onChange={e=>{setModifiedForEqualizer(e.target.files?.[0]||null);setEqualizerError('');setEqualizerMessage('');}}/>{modifiedForEqualizer&&<div className="plan-row"><span>{modifiedForEqualizer.name}</span><b>{modifiedForEqualizer.size.toLocaleString()} bytes</b></div>}</div>
       {originalForEqualizer&&modifiedForEqualizer&&<div className="plan-row"><span>Diferencia de tamaño</span><b>{(modifiedForEqualizer.size-originalForEqualizer.size).toLocaleString()} bytes</b></div>}
       <button className="auth-submit" type="button" disabled={equalizerBusy||!originalForEqualizer||!modifiedForEqualizer} onClick={async()=>{
+        if (originalForEqualizer.size + modifiedForEqualizer.size > MAX_UPLOAD_BYTES) { setEqualizerError('El tamaño combinado de ambos archivos supera el máximo de 800 MB.'); return; }
         setEqualizerBusy(true);setEqualizerError('');setEqualizerMessage('');
         try {
           const form=new FormData();form.append('original',originalForEqualizer,originalForEqualizer.name);form.append('modified',modifiedForEqualizer,modifiedForEqualizer.name);
@@ -961,7 +976,7 @@ function UnityWorkspace({ token }) {
     <div className="panel" style={{display:'grid',gap:'16px'}}>
       <div style={{display:'grid',gap:'6px'}}>
         <h3>AssetBundle original</h3>
-        <p className="muted">Selecciona el archivo UnityFS que quieres explorar.</p>
+        <p className="muted">Selecciona el archivo UnityFS que quieres explorar. Tamaño máximo: 800 MB.</p>
         <input type="file" accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{setDumpBundle(e.target.files?.[0]||null);setDumpError('');setDumpMessage('');}}/>
         {dumpBundle && <div className="plan-row"><span>{dumpBundle.name}</span><b>{dumpBundle.size.toLocaleString()} bytes</b></div>}
       </div>
@@ -1066,7 +1081,7 @@ function UnityWorkspace({ token }) {
         </div>)}
         {editingDumpMessage && <div className="admin-feedback">{editingDumpMessage}</div>}
         {editingDumpError && <div className="auth-error">{editingDumpError}</div>}
-        <p className="muted">No hay límite por cantidad de dumps. El envío completo sí está sujeto al límite de tamaño total del servidor: 64 MB, contando el archivo original y todas las dumps.</p>
+        <p className="muted">No hay límite por cantidad de dumps. El tamaño combinado del archivo original y todas las dumps no puede superar 800 MB.</p>
       </div>
       <button className="auth-submit" type="button" disabled={importBusy||engine!=='ready'||!importBundle||!importDumps.length} onClick={importModifiedDumps}>{importBusy?'Integrando y verificando…':'Integrar dumps modificadas y descargar archivo final'} <ArrowRight size={17}/></button>
       {importMessage && <div className="admin-feedback">{importMessage}</div>}
@@ -1108,7 +1123,7 @@ function UnityWorkspace({ token }) {
       </div>
       <div style={{display:'flex',gap:'10px',flexWrap:'wrap',alignItems:'center'}}>
         <button className="auth-submit" type="button" onClick={processBundle} disabled={busy || engine !== 'ready' || !bundle || !femaleDump || !maleDump}>{busy ? 'Integrando y verificando…' : 'Integrar los dos Mesh'} <ArrowRight size={17}/></button>
-        <span className="muted">Original máximo + dos dumps: 64 MB.</span>
+        <span className="muted">Tamaño combinado máximo del original y los dos dumps: 800 MB.</span>
       </div>
       {message && <div className="admin-feedback">{message}</div>}
       {error && <div className="auth-error">{error}</div>}
