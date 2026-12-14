@@ -835,6 +835,139 @@ router.post(
 );
 
 router.post(
+  '/compare-bundles',
+  express.raw({ type: 'multipart/form-data', limit: MAX_MULTIPART_BODY_BYTES }),
+  async (req, res) => {
+    let tempDir;
+    try {
+      if (!Buffer.isBuffer(req.body)) {
+        return res.status(400).json({ error: 'upload_missing', message: 'Selecciona el archivo original y el archivo modificado.' });
+      }
+      const files = multipartFiles(req.body, req.headers['content-type']);
+      assertMultipartFileSize(files);
+      const original = files.get('original');
+      const modified = files.get('modified');
+      if (!original?.data?.length || !modified?.data?.length) {
+        return res.status(400).json({ error: 'upload_incomplete', message: 'Debes seleccionar los dos archivos para comparar.' });
+      }
+      if (!(await engineIsReady())) {
+        return res.status(503).json({ error: 'uabea_engine_missing', message: 'El motor UABEA todavía no está instalado en el servidor.' });
+      }
+
+      tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lbm-compare-'));
+      const extractInventory = async (upload, label) => {
+        const root = path.join(tempDir, label);
+        const inputDir = path.join(root, 'input');
+        const exportDir = path.join(root, 'bundle-export');
+        const dumpDir = path.join(root, 'dumps');
+        await fs.mkdir(inputDir, { recursive: true });
+        await fs.mkdir(exportDir, { recursive: true });
+        await fs.mkdir(dumpDir, { recursive: true });
+        const filename = path.basename(upload.filename || (label + '.bundle'));
+        const inputPath = path.join(inputDir, filename);
+        await fs.writeFile(inputPath, upload.data);
+        const signature = upload.data.subarray(0, 7).toString('ascii');
+        const isBundle = ['UnityFS', 'UnityRaw', 'UnityWeb'].includes(signature);
+        let serializedFiles = [];
+        if (isBundle) {
+          await fs.copyFile(inputPath, path.join(exportDir, filename));
+          await runUabeaWithDirectoryRecovery(['batchexportbundle', './bundle-export', '-md'], root);
+          serializedFiles = await collectFilesRecursive(exportDir);
+          serializedFiles = serializedFiles.filter(file => path.resolve(file) !== path.resolve(exportDir, filename));
+        } else {
+          serializedFiles = [inputPath];
+        }
+        if (!serializedFiles.length) {
+          throw new Error('UABEA no encontró archivos SerializedFile dentro de ' + filename + '.');
+        }
+        const dumps = [];
+        for (let index = 0; index < serializedFiles.length; index += 1) {
+          const serialized = serializedFiles[index];
+          const work = path.join(dumpDir, 'serialized-' + index);
+          await fs.mkdir(work, { recursive: true });
+          const localName = path.basename(serialized);
+          await fs.copyFile(serialized, path.join(work, localName));
+          await runUabeaWithDirectoryRecovery(['exportassetdumps', './' + localName, '-all'], work);
+          const exported = await collectDumpFiles(work, '');
+          for (const file of exported) {
+            const filename = normalizeDumpFilename(path.basename(file));
+            const key = filename.toLowerCase();
+            if (dumps.some(item => item.key === key)) {
+              throw new Error('UABEA produjo nombres de dump duplicados (' + filename + '). No se puede comparar sin confundir objetos.');
+            }
+            dumps.push({ key, filename, path: file, text: await fs.readFile(file, 'utf8') });
+          }
+        }
+        return dumps;
+      };
+
+      const [originalDumps, modifiedDumps] = await Promise.all([
+        extractInventory(original, 'original'),
+        extractInventory(modified, 'modified')
+      ]);
+      if (!originalDumps.length || !modifiedDumps.length) {
+        throw new Error('No se encontraron dumps TXT en uno de los archivos. No se puede hacer una comparación fiable.');
+      }
+      const originalMap = new Map(originalDumps.map(item => [item.key, item]));
+      const modifiedMap = new Map(modifiedDumps.map(item => [item.key, item]));
+      const changed = [];
+      const added = [];
+      const removed = [];
+      for (const item of modifiedDumps) {
+        const previous = originalMap.get(item.key);
+        if (!previous) added.push(item.filename);
+        else if (firstDumpDifference(previous.text, item.text)) changed.push(item);
+      }
+      for (const item of originalDumps) {
+        if (!modifiedMap.has(item.key)) removed.push(item.filename);
+      }
+
+      if (!changed.length) {
+        return res.json({
+          changedCount: 0,
+          addedCount: added.length,
+          removedCount: removed.length,
+          changedFiles: [],
+          addedFiles: added,
+          removedFiles: removed,
+          message: 'No se detectaron dumps modificadas. Los objetos comparados son iguales.'
+        });
+      }
+
+      const zipRoot = path.join(tempDir, 'Dumps-Modificadas');
+      await fs.mkdir(zipRoot, { recursive: true });
+      for (const item of changed) {
+        await fs.copyFile(item.path, path.join(zipRoot, item.filename));
+      }
+      const zipPath = path.join(tempDir, 'Dumps-Modificadas.zip');
+      await execFileAsync('zip', ['-q', '-r', zipPath, 'Dumps-Modificadas'], {
+        cwd: tempDir, timeout: 900000, maxBuffer: 8 * 1024 * 1024, windowsHide: true
+      });
+      const archive = await fs.readFile(zipPath);
+      return res.set({
+        'Content-Type': 'application/zip',
+        'Content-Length': String(archive.length),
+        'Content-Disposition': 'attachment; filename="Dumps-Modificadas.zip"',
+        'Cache-Control': 'no-store',
+        'X-Changed-Count': String(changed.length),
+        'X-Added-Count': String(added.length),
+        'X-Removed-Count': String(removed.length),
+        'X-Changed-Files': Buffer.from(JSON.stringify(changed.map(item => item.filename)), 'utf8').toString('base64'),
+        'X-Added-Files': Buffer.from(JSON.stringify(added), 'utf8').toString('base64'),
+        'X-Removed-Files': Buffer.from(JSON.stringify(removed), 'utf8').toString('base64')
+      }).send(archive);
+    } catch (error) {
+      return res.status(422).json({
+        error: 'bundle_comparison_failed',
+        message: String(error.message || 'No se pudieron comparar los archivos.').slice(0, 5000)
+      });
+    } finally {
+      if (tempDir) await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+);
+
+router.post(
   '/import-dumps',
   express.raw({ type: 'multipart/form-data', limit: MAX_MULTIPART_BODY_BYTES }),
   async (req, res) => {
