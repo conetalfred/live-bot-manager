@@ -11,7 +11,7 @@ const execFileAsync = promisify(execFile);
 const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 const router = express.Router();
 const dumpDownloadSessions = new Map();
-const DUMP_DOWNLOAD_TTL_MS = 10 * 60 * 1000;
+const DUMP_DOWNLOAD_TTL_MS = 60 * 60 * 1000;
 
 function multipartFiles(buffer, contentType) {
   const match = String(contentType || '').match(/boundary=(?:"([^"]+)"|([^;]+))/i);
@@ -577,7 +577,7 @@ router.get('/extract-dumps/:token/:index', async (req, res) => {
     res.set({
       'Content-Type': 'text/plain; charset=utf-8',
       'Content-Length': String(data.length),
-      'Content-Disposition': 'attachment; filename="' + item.filename.replace(/["\\r\\n]/g, '_') + '"',
+      'Content-Disposition': 'attachment; filename="' + item.filename.replace(/["\r\n]/g, '_') + '"',
       'Cache-Control': 'no-store'
     });
     return res.send(data);
@@ -775,7 +775,7 @@ router.post(
       res.set({
         'Content-Type': 'application/zip',
         'Content-Length': String(archive.length),
-        'Content-Disposition': 'attachment; filename="' + (originalBaseName + '-exportacion-completa.zip').replace(/["\\r\\n]/g, '_') + '"',
+        'Content-Disposition': 'attachment; filename="' + (originalBaseName + '-exportacion-completa.zip').replace(/["\r\n]/g, '_') + '"',
         'Cache-Control': 'no-store',
         'X-Dump-Count': String(dumpFiles.length),
         'X-Bundle-File-Count': String(exportedFiles.length),
