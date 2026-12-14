@@ -10,6 +10,8 @@ const configuredApi = (import.meta.env.VITE_API_URL || 'https://live-bot-manager
 const API = configuredApi.replace(/^https:\/\/live-bot-managerapi-production\.up\.railway\.app(?=\/|$)/i, 'https://live-bot-managerapi-production-328864f4.up.railway.app').replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
 const navigation = [
   [LayoutDashboard, 'Panel principal'],
+  [CreditCard, 'VENTAS FREE FIRE'],
+  [Zap, 'VENTAS NEX POXY'],
   [Smartphone, 'Laboratorio Android'],
   [FolderOpen, 'UNITY WORKSPACE'],
   [RadioTower, 'Gestión de LIVE'],
@@ -94,8 +96,6 @@ function AuthScreen({ onAuthenticated }) {
 
 
 const adminNavigation = [
-  [CreditCard, 'VENTAS FREE FIRE'],
-  [Zap, 'VENTAS NEX POXY'],
   [ShieldCheck, 'Administración'],
   [Users, 'Usuarios'],
   [CreditCard, 'Planes y suscripciones']
