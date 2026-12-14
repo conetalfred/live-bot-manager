@@ -92,12 +92,6 @@ export async function initializeDatabase() {
   await pool.query("ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS reviewed_by BIGINT REFERENCES users(id) ON DELETE SET NULL");
   await pool.query("CREATE INDEX IF NOT EXISTS subscriptions_pending_user_idx ON subscriptions(user_id, created_at DESC) WHERE status = 'pending'");
 
-  await pool.query(`
-    DELETE FROM free_fire_products older
-    USING free_fire_products newer
-    WHERE older.name = newer.name AND older.id > newer.id;
-    CREATE UNIQUE INDEX IF NOT EXISTS free_fire_products_name_idx ON free_fire_products(name);
-  `);
   // Connections live only inside the current API process. Clear stale runtime states after a restart.
   await pool.query("UPDATE live_connections SET status = 'stopped', room_id = NULL, updated_at = NOW() WHERE status IN ('connecting','connected')");
 
@@ -165,6 +159,10 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    DELETE FROM free_fire_products older
+    USING free_fire_products newer
+    WHERE older.name = newer.name AND older.id > newer.id;
+    CREATE UNIQUE INDEX IF NOT EXISTS free_fire_products_name_idx ON free_fire_products(name);
     INSERT INTO free_fire_products (name) VALUES
       ('DISI PECHO BR'), ('DISI PECHO DCL'), ('DISI ALTO'), ('DISI CUELLO'),
       ('BALA MÁGICA'), ('HOLOGRAMA ARMA'), ('HOLOGRAMA PERSONAJE'),
