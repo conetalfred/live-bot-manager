@@ -651,10 +651,10 @@ app.get('/api/v1/admin/nex-poxy', requireDatabase, authenticate, requireSuperadm
   try {
     const [customers, sales] = await Promise.all([
       pool.query('SELECT id, name, contact, notes, created_at FROM nex_poxy_customers ORDER BY created_at DESC'),
-      pool.query(\`SELECT s.id, s.customer_id, c.name AS customer_name, c.contact,
+      pool.query(`SELECT s.id, s.customer_id, c.name AS customer_name, c.contact,
         s.access_key, s.duration_days, s.starts_at, s.ends_at, s.sale_type, s.notes, s.created_at
         FROM nex_poxy_sales s JOIN nex_poxy_customers c ON c.id = s.customer_id
-        ORDER BY s.created_at DESC LIMIT 1000\`)
+        ORDER BY s.created_at DESC LIMIT 1000`)
     ]);
     res.json({ customers: customers.rows, sales: sales.rows });
   } catch (error) { next(error); }
@@ -701,10 +701,10 @@ app.post('/api/v1/admin/nex-poxy/sales', requireDatabase, authenticate, requireS
     const startsAt = previousEnd && previousEnd > now ? previousEnd : now;
     const endsAt = new Date(startsAt.getTime() + durationDays * 86400000);
     const result = await client.query(
-      \`INSERT INTO nex_poxy_sales
+      `INSERT INTO nex_poxy_sales
        (customer_id, access_key, duration_days, starts_at, ends_at, sale_type, notes, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       RETURNING id, customer_id, access_key, duration_days, starts_at, ends_at, sale_type, notes, created_at\`,
+       RETURNING id, customer_id, access_key, duration_days, starts_at, ends_at, sale_type, notes, created_at`,
       [customerId, accessKey, durationDays, startsAt, endsAt, saleType, notes || null, req.user.id]
     );
     await client.query('COMMIT');
