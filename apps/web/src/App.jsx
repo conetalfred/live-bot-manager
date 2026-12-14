@@ -94,6 +94,8 @@ function AuthScreen({ onAuthenticated }) {
 
 
 const adminNavigation = [
+  [CreditCard, 'VENTAS FREE FIRE'],
+  [Zap, 'VENTAS NEX POXY'],
   [ShieldCheck, 'Administración'],
   [Users, 'Usuarios'],
   [CreditCard, 'Planes y suscripciones']
@@ -199,6 +201,130 @@ function AdminSection({ section, token }) {
   </div>;
 }
 
+
+
+function SalesSection({ section, token }) {
+  const [customers, setCustomers] = React.useState([]);
+  const [sales, setSales] = React.useState([]);
+  const [products, setProducts] = React.useState([]);
+  const [customerForm, setCustomerForm] = React.useState({ name: '', contact: '', notes: '' });
+  const [saleForm, setSaleForm] = React.useState({ customer_id: '', access_key: '', duration_days: 30, notes: '' });
+  const [productForm, setProductForm] = React.useState({ name: '', description: '', price: 0 });
+  const [error, setError] = React.useState('');
+  const [message, setMessage] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const load = React.useCallback(async () => {
+    setError('');
+    try {
+      if (section === 'VENTAS NEX POXY') {
+        const response = await fetch(API + '/api/v1/admin/nex-poxy', { headers });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || 'No se pudieron cargar los clientes y las ventas.');
+        setCustomers(body.customers || []);
+        setSales(body.sales || []);
+        setSaleForm(current => ({ ...current, customer_id: current.customer_id || String(body.customers?.[0]?.id || '') }));
+      } else {
+        const response = await fetch(API + '/api/v1/admin/free-fire-products', { headers });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || 'No se pudo cargar el catálogo.');
+        setProducts(body.products || []);
+      }
+    } catch (e) { setError(e.message); }
+  }, [section, token]);
+  React.useEffect(() => { load(); }, [load]);
+
+  async function createCustomer(e) {
+    e.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch(API + '/api/v1/admin/nex-poxy/customers', { method: 'POST', headers, body: JSON.stringify(customerForm) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'No se pudo guardar el cliente.');
+      setCustomerForm({ name: '', contact: '', notes: '' });
+      setMessage('Cliente guardado correctamente.');
+      await load();
+      setSaleForm(current => ({ ...current, customer_id: String(body.customer.id) }));
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  async function createSale(e) {
+    e.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch(API + '/api/v1/admin/nex-poxy/sales', { method: 'POST', headers, body: JSON.stringify({ ...saleForm, customer_id: Number(saleForm.customer_id), duration_days: Number(saleForm.duration_days) }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'No se pudo registrar la venta.');
+      setSaleForm(current => ({ ...current, access_key: '', notes: '', duration_days: 30 }));
+      setMessage(body.message || 'Venta registrada.');
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  async function saveProduct(product) {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch(API + '/api/v1/admin/free-fire-products/' + product.id, { method: 'PATCH', headers, body: JSON.stringify({ name: product.name, description: product.description || '', price: Number(product.price), active: product.active }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'No se pudo actualizar el producto.');
+      setMessage('Producto actualizado.');
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  async function addProduct(e) {
+    e.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch(API + '/api/v1/admin/free-fire-products', { method: 'POST', headers, body: JSON.stringify({ ...productForm, price: Number(productForm.price) }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'No se pudo crear el producto.');
+      setProductForm({ name: '', description: '', price: 0 });
+      setMessage('Producto agregado al catálogo.');
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  if (section === 'VENTAS NEX POXY') return <div className="admin-section">
+    <div className="admin-section-head"><div><span className="hero-tag">CONTROL DE ACCESOS · NEX POXY</span><h2>VENTAS NEX POXY</h2><p>Registra clientes, entrega una IPA compartida y asigna una KEY individual en cada venta. Las renovaciones usan una KEY nueva.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
+    {error && <div className="auth-error">{error}</div>}{message && <div className="admin-feedback">{message}</div>}
+    <div className="bottom-grid">
+      <form className="panel assign-form" onSubmit={createCustomer}><h3>Registrar cliente</h3>
+        <label>Nombre del cliente<input required minLength="2" maxLength="120" value={customerForm.name} onChange={e=>setCustomerForm(v=>({...v,name:e.target.value}))} placeholder="Nombre"/></label>
+        <label>Contacto / WhatsApp<input maxLength="160" value={customerForm.contact} onChange={e=>setCustomerForm(v=>({...v,contact:e.target.value}))} placeholder="Número o usuario"/></label>
+        <label>Notas<textarea maxLength="1000" value={customerForm.notes} onChange={e=>setCustomerForm(v=>({...v,notes:e.target.value}))}/></label>
+        <button className="auth-submit" disabled={busy}>Guardar cliente</button>
+      </form>
+      <form className="panel assign-form" onSubmit={createSale}><h3>Registrar venta o renovación</h3>
+        <label>Cliente<select required value={saleForm.customer_id} onChange={e=>setSaleForm(v=>({...v,customer_id:e.target.value}))}><option value="">Selecciona un cliente</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}{c.contact?' · '+c.contact:''}</option>)}</select></label>
+        <label>KEY individual<input required maxLength="500" value={saleForm.access_key} onChange={e=>setSaleForm(v=>({...v,access_key:e.target.value}))} placeholder="Introduce la KEY manualmente"/></label>
+        <label>Duración en días<input required type="number" min="1" max="3660" value={saleForm.duration_days} onChange={e=>setSaleForm(v=>({...v,duration_days:e.target.value}))}/></label>
+        <label>Notas<textarea maxLength="1000" value={saleForm.notes} onChange={e=>setSaleForm(v=>({...v,notes:e.target.value}))}/></label>
+        <button className="auth-submit" disabled={busy || !customers.length}>Registrar venta / renovación</button>
+        <p className="muted">La duración inicial predeterminada es de 30 días. Cada renovación guarda una KEY nueva y conserva la anterior en el historial. Si el acceso actual aún no vence, la nueva duración comienza al terminar el período vigente.</p>
+      </form>
+    </div>
+    <div className="panel admin-table-wrap"><h3>Clientes registrados</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Cliente</th><th>Contacto</th><th>Registro</th></tr></thead><tbody>{customers.map(c=><tr key={c.id}><td>{c.name}</td><td>{c.contact || '—'}</td><td>{new Date(c.created_at).toLocaleDateString()}</td></tr>)}</tbody></table></div></div>
+    <div className="panel admin-table-wrap"><h3>Historial de KEY, ventas y renovaciones</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Cliente</th><th>KEY entregada</th><th>Tipo</th><th>Duración</th><th>Inicio</th><th>Vencimiento</th></tr></thead><tbody>{sales.map(s=><tr key={s.id}><td>{s.customer_name}</td><td style={{maxWidth:'260px',overflowWrap:'anywhere'}}>{s.access_key}</td><td>{s.sale_type==='renewal'?'Renovación':'Inicial'}</td><td>{s.duration_days} días</td><td>{new Date(s.starts_at).toLocaleDateString()}</td><td>{new Date(s.ends_at).toLocaleDateString()}</td></tr>)}</tbody></table></div></div>
+  </div>;
+
+  return <div className="admin-section">
+    <div className="admin-section-head"><div><span className="hero-tag">CATÁLOGO DE ARCHIVOS</span><h2>VENTAS FREE FIRE</h2><p>Administra los productos, descripciones y precios de los archivos que ofrecerás.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
+    {error && <div className="auth-error">{error}</div>}{message && <div className="admin-feedback">{message}</div>}
+    <form className="panel assign-form" onSubmit={addProduct}><h3>Agregar producto</h3>
+      <label>Nombre<input required minLength="2" maxLength="120" value={productForm.name} onChange={e=>setProductForm(v=>({...v,name:e.target.value}))} placeholder="Nombre del archivo"/></label>
+      <label>Descripción<textarea maxLength="1000" value={productForm.description} onChange={e=>setProductForm(v=>({...v,description:e.target.value}))}/></label>
+      <label>Precio<input type="number" min="0" max="100000" step="0.01" required value={productForm.price} onChange={e=>setProductForm(v=>({...v,price:e.target.value}))}/></label>
+      <button className="auth-submit" disabled={busy}>Agregar al catálogo</button>
+    </form>
+    <div className="panel admin-table-wrap"><h3>Catálogo Free Fire</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Producto</th><th>Descripción</th><th>Precio</th><th>Visible</th><th></th></tr></thead><tbody>{products.map(p=><ProductAdminRow key={p.id} product={p} busy={busy} onSave={saveProduct}/>)}</tbody></table></div></div>
+    <p className="muted">Esta primera parte administra el catálogo. La carga del archivo descargable y el cobro al cliente se integrarán como siguiente paso, cuando definamos el método de entrega y pago.</p>
+  </div>;
+}
+
+function ProductAdminRow({ product, busy, onSave }) {
+  const [value, setValue] = React.useState({ ...product });
+  React.useEffect(() => setValue({ ...product }), [product]);
+  return <tr><td><input value={value.name} onChange={e=>setValue(v=>({...v,name:e.target.value}))}/></td><td><input value={value.description || ''} onChange={e=>setValue(v=>({...v,description:e.target.value}))}/></td><td><input type="number" min="0" step="0.01" value={value.price} onChange={e=>setValue(v=>({...v,price:e.target.value}))}/></td><td><input type="checkbox" checked={value.active} onChange={e=>setValue(v=>({...v,active:e.target.checked}))}/></td><td><button className="refresh-button" disabled={busy} onClick={()=>onSave(value)}>Guardar</button></td></tr>;
+}
 
 function SubscriptionSection({ session, token, onSessionChange }) {
   const [plans, setPlans] = React.useState([]);
@@ -1328,7 +1454,7 @@ function App() {
       <section className="content">
         <div className="welcome-row"><div><p className="eyebrow">CENTRO DE CONTROL</p><h1>{active}</h1><p className="muted">Hola, {user.name || 'bienvenido'}. Administra tu plataforma desde aquí.</p></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'API conectada':apiState==='checking'?'Comprobando API…':apiState==='missing'?'Falta configurar API':'API sin conexión'}</div></div>
         {!hasAccess && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
+        {active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
           <div className="hero"><div><span className="hero-tag">PLATAFORMA MULTIPLATAFORMA</span><h2>Todo tu entorno LIVE,<br/><em>en un solo panel.</em></h2><p>Dispositivos, transmisiones y clips organizados en un espacio de trabajo.</p></div><div className="hero-art"><div className="orb orb-one"/><div className="orb orb-two"/><Monitor size={72} strokeWidth={1.1}/></div></div>
           <div className="section-heading"><h3>Módulos principales</h3><span>LIVE BOT MANAGER</span></div>
           <div className="module-grid">
