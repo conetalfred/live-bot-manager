@@ -2,7 +2,7 @@ import React from 'react';
 import LiveClipper from './LiveClipper.jsx';
 import {
   Activity, LayoutDashboard, Smartphone, RadioTower, Scissors, Users, FolderOpen,
-  CreditCard, Settings, Menu, Bell, CircleHelp, Monitor, Eye, EyeOff,
+  CreditCard, Settings, Menu, Bell, CircleHelp, Monitor, Eye, EyeOff, Home,
   ArrowRight, ShieldCheck, Zap, LogOut, LockKeyhole, Mail, UserRound
 } from 'lucide-react';
 
@@ -58,7 +58,7 @@ function AuthScreen({ onAuthenticated }) {
 
   return <div className="auth-shell">
     <div className="auth-visual">
-      <div className="auth-brand"><div className="brand-mark"><Activity /></div><div><b>LIVE BOT</b><span>MANAGER</span></div></div>
+      <div className="auth-brand"><div className="brand-mark"><Activity /></div><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div>
       <div className="auth-copy">
         <div className="auth-kicker"><span className="live-pulse" /> CONTROL CENTER · NEXT GENERATION</div>
         <h1>Tu universo LIVE.<br/><em>Bajo tu control.</em></h1>
@@ -72,7 +72,7 @@ function AuthScreen({ onAuthenticated }) {
     <div className="auth-side">
       <div className="auth-side-top"><span className={apiStatus === 'online' ? 'api-indicator online' : 'api-indicator'} /> {apiStatus === 'online' ? 'SISTEMA CONECTADO' : apiStatus === 'checking' ? 'CONECTANDO…' : 'SERVIDOR NO DISPONIBLE'}</div>
       <div className="auth-card">
-        <div className="auth-mobile-brand"><div className="brand-mark"><Activity /></div><b>LIVE BOT MANAGER</b></div>
+        <div className="auth-mobile-brand"><div className="brand-mark"><Activity /></div><b>Alfred <em>iOS</em></b></div>
         <div className="auth-overline">{mode === 'login' ? 'BIENVENIDO DE NUEVO' : 'EMPIEZA AHORA'}</div>
         <h2>{mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
         <p className="auth-subtitle">{mode === 'login' ? 'Ingresa tus datos para continuar.' : 'Regístrate para acceder a tu espacio de trabajo.'}</p>
@@ -87,7 +87,7 @@ function AuthScreen({ onAuthenticated }) {
         <div className="auth-divider"><span>ACCESO SEGURO</span></div>
         <div className="auth-terms"><ShieldCheck size={14}/> Tus datos se transmiten de forma protegida.</div>
       </div>
-      <div className="auth-bottom">© 2026 LIVE BOT MANAGER <span>·</span> Todos los derechos reservados</div>
+      <div className="auth-bottom">© 2026 ALFRED iOS <span>·</span> Todos los derechos reservados</div>
     </div>
   </div>;
 }
@@ -1444,30 +1444,52 @@ function App() {
 
   return <div className="shell">
     <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
-      <div className="brand"><div className="brand-mark"><Activity /></div><div><b>LIVE BOT</b><span>MANAGER</span></div></div>
+      <div className="brand"><div className="brand-mark"><Activity /></div><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div>
       <div className="workspace"><span className="dot" /> ESPACIO DE TRABAJO</div>
       <nav>{(user.role === 'superadmin' ? [...navigation, ...adminNavigation] : navigation).map(([Icon,label])=><button key={label} className={active===label?'nav-item active':'nav-item'} onClick={()=>{setActive(label);setMenuOpen(false);}}><Icon size={18}/><span>{label}</span></button>)}</nav>
       <div className="sidebar-bottom"><div className="profile"><div className="avatar">{initials}</div><div><b>{user.name || 'Usuario'}</b><small>{user.role==='superadmin'?'Superadministrador':'Cuenta personal'}</small></div></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Abrir menú"><Menu/></button><div className="breadcrumb">LIVE BOT MANAGER <span>/</span> {active}</div><div className="top-actions"><button className="icon-button" aria-label="Ayuda"><CircleHelp/></button><button className="icon-button" aria-label="Notificaciones"><Bell/></button><button className="avatar small account-avatar" onClick={()=>{setActive('Mi suscripción');setMenuOpen(false);}} title="Mi cuenta">{initials}</button><button className="icon-button logout-button" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></header>
+      <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Abrir menú"><Menu/></button><div className="breadcrumb"><b>Alfred <em>iOS</em></b><span>/</span> {active}</div><div className="top-actions"><button className="icon-button" aria-label="Ayuda"><CircleHelp/></button><button className="icon-button" aria-label="Notificaciones"><Bell/></button><button className="avatar small account-avatar" onClick={()=>{setActive('Mi suscripción');setMenuOpen(false);}} title="Mi cuenta">{initials}</button><button className="icon-button logout-button" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></header>
       <section className="content">
         <div className="welcome-row"><div><p className="eyebrow">CENTRO DE CONTROL</p><h1>{active}</h1><p className="muted">Hola, {user.name || 'bienvenido'}. Administra tu plataforma desde aquí.</p></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'API conectada':apiState==='checking'?'Comprobando API…':apiState==='missing'?'Falta configurar API':'API sin conexión'}</div></div>
         {!hasAccess && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
         {active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
-          <div className="hero"><div><span className="hero-tag">PLATAFORMA MULTIPLATAFORMA</span><h2>Todo tu entorno LIVE,<br/><em>en un solo panel.</em></h2><p>Dispositivos, transmisiones y clips organizados en un espacio de trabajo.</p></div><div className="hero-art"><div className="orb orb-one"/><div className="orb orb-two"/><Monitor size={72} strokeWidth={1.1}/></div></div>
-          <div className="section-heading"><h3>Módulos principales</h3><span>LIVE BOT MANAGER</span></div>
-          <div className="module-grid">
-            <article className="module-card"><div className="module-icon blue"><Smartphone/></div><h4>Laboratorio Android</h4><p>Administra hasta 10 espacios Android virtuales ejecutados localmente en tu PC.</p><span className="state-pill">AGENTE LOCAL</span><button className="refresh-button" onClick={()=>setActive("Laboratorio Android")}>Abrir módulo</button></article>
-            <article className="module-card"><div className="module-icon blue"><FolderOpen/></div><h4>UNITY WORKSPACE</h4><p>Integra Mesh de Unity y edita archivos desde el navegador, con comprobación de tamaño exacto.</p><span className="state-pill">UABEA EN SERVIDOR</span><button className="refresh-button" onClick={()=>setActive('UNITY WORKSPACE')}>Abrir módulo</button></article>
-            <article className="module-card"><div className="module-icon violet"><RadioTower/></div><h4>Gestión de LIVE</h4><p>Monitorea comentarios, regalos, follows y actividad de transmisiones públicas.</p><span className="state-pill is-active">LECTURA LIVE DISPONIBLE</span><button className="refresh-button" onClick={()=>setActive('Gestión de LIVE')}>Abrir módulo</button></article>
-            <article className="module-card"><div className="module-icon cyan"><Scissors/></div><h4>LIVE Clipper</h4><p>Crea clips de transmisiones autorizadas de YouTube y TikTok, directamente desde tu navegador.</p><span className="state-pill is-active">CAPTURA LOCAL</span><button className="refresh-button" onClick={()=>setActive('LIVE Clipper')}>Abrir módulo</button></article>
+          <section className="alfred-hero">
+            <div className="alfred-hero-copy">
+              <span className="hero-tag"><i className="red-pulse"/> PRIVATE CONTROL CENTER</span>
+              <h2>Bienvenido a<br/><strong>Alfred <em>iOS</em></strong></h2>
+              <p>Tu centro de control para administrar tus herramientas, laboratorios y transmisiones.</p>
+              <button className="explore-button" onClick={()=>setActive('Laboratorio Android')}><Activity size={16}/> Explorar módulos <ArrowRight size={16}/></button>
+            </div>
+            <div className="alfred-hero-mark"><div className="hero-ring"><Activity size={54}/></div><span>HACK · DEVELOP · CONTROL</span></div>
+            <div className="hero-admin"><span className="crown-mark">♛</span><b>{user.role==='superadmin'?'Superadministrador':'Usuario'}</b><small><i/> {apiState==='online'?'Sistema conectado':'Comprobando sistema'}</small></div>
+          </section>
+          <div className="alfred-stats">
+            <article><span className="stat-icon red"><Activity/></span><small>MÓDULOS</small><b>04</b><em>Disponibles</em></article>
+            <article><span className="stat-icon silver"><ShieldCheck/></span><small>ACCESO</small><b>{hasAccess?'ACTIVO':'PENDIENTE'}</b><em>{user.role==='superadmin'?'Propietario':'Cuenta'}</em></article>
+            <article><span className="stat-icon green"><RadioTower/></span><small>API</small><b>{apiState==='online'?'ONLINE':apiState==='checking'?'...':'OFFLINE'}</b><em>Estado de conexión</em></article>
+            <article><span className="stat-icon gold"><CreditCard/></span><small>PLAN</small><b>{session.subscription?.plan_name || (user.role==='superadmin'?'OWNER':'—')}</b><em>{hasAccess?'Acceso habilitado':'Requiere suscripción'}</em></article>
+          </div>
+          <div className="section-heading alfred-section-heading"><div><span className="section-kicker">WORKSPACE</span><h3>Módulos principales</h3></div><span className="section-count">04 HERRAMIENTAS</span></div>
+          <div className="module-grid alfred-module-grid">
+            <article className="module-card alfred-module red-edge"><div className="module-icon red"><Smartphone/></div><div className="module-copy"><h4>Laboratorio Android</h4><p>Administra espacios Android virtuales ejecutados localmente en tu PC.</p><span className="state-pill">AGENTE LOCAL</span></div><button className="module-open" onClick={()=>setActive("Laboratorio Android")} aria-label="Abrir Laboratorio Android"><ArrowRight/></button></article>
+            <article className="module-card alfred-module silver-edge"><div className="module-icon silver"><FolderOpen/></div><div className="module-copy"><h4>UNITY WORKSPACE</h4><p>Integra Mesh de Unity y edita archivos desde el navegador.</p><span className="state-pill">UABEA EN SERVIDOR</span></div><button className="module-open" onClick={()=>setActive('UNITY WORKSPACE')} aria-label="Abrir Unity Workspace"><ArrowRight/></button></article>
+            <article className="module-card alfred-module violet-edge"><div className="module-icon violet"><RadioTower/></div><div className="module-copy"><h4>Gestión de LIVE</h4><p>Monitorea comentarios, regalos, follows y actividad de transmisiones públicas.</p><span className="state-pill is-active">LECTURA LIVE</span></div><button className="module-open" onClick={()=>setActive('Gestión de LIVE')} aria-label="Abrir Gestión de LIVE"><ArrowRight/></button></article>
+            <article className="module-card alfred-module red-edge"><div className="module-icon cyan"><Scissors/></div><div className="module-copy"><h4>LIVE Clipper</h4><p>Crea clips de transmisiones autorizadas desde tu navegador.</p><span className="state-pill is-active">CAPTURA LOCAL</span></div><button className="module-open" onClick={()=>setActive('LIVE Clipper')} aria-label="Abrir LIVE Clipper"><ArrowRight/></button></article>
           </div>
           <div className="bottom-grid"><div className="panel"><h3>Tu suscripción</h3><p className="muted">Planes de la plataforma</p><div className="plan-row"><span>Plan contratado</span><b>{session.subscription?.plan_name || (user.role==='superadmin'?'Acceso de propietario':'Sin plan activo')}</b></div><div className="plan-row"><span>Facturación</span><b>{session.subscription?.billing_period==='yearly'?'Anual':session.subscription?.billing_period==='monthly'?'Mensual':'—'}</b></div><div className="plan-row"><span>Moneda</span><b>USD · Dólares</b></div><div className="plan-row"><span>Vencimiento</span><b>{session.subscription?.ends_at?new Date(session.subscription.ends_at).toLocaleDateString():(user.role==='superadmin'?'Sin vencimiento':'—')}</b></div><div className="plan-row"><span>Prueba gratuita</span><b>No disponible</b></div><div className="plan-row"><span>Estado</span><b>{hasAccess?'Activa':'Pendiente'}</b></div></div><div className="panel"><h3>Tu cuenta</h3><p className="muted">Información de acceso</p><div className="plan-row"><span>Nombre</span><b>{user.name}</b></div><div className="plan-row"><span>Correo</span><b>{user.email}</b></div><div className="plan-row"><span>Tipo de cuenta</span><b>{user.role==='superadmin'?'Superadministrador':'Usuario'}</b></div></div></div>
         </>:<div className="empty-panel"><div className="module-icon blue"><Activity/></div><h2>{active}</h2><p>Estamos preparando este módulo para su funcionamiento. Las opciones aparecerán aquí cuando estén listas.</p><button onClick={()=>setActive('Panel principal')}>Volver al panel principal</button></div>}
-        <footer>LIVE BOT MANAGER <span>·</span> Versión 0.3.0 <span>·</span> <button onClick={logout}>Cerrar sesión</button></footer>
+        <footer>ALFRED iOS <span>·</span> LIVE BOT MANAGER <span>·</span> Versión 0.3.0 <span>·</span> <button onClick={logout}>Cerrar sesión</button></footer>
       </section>
     </main>
+    <nav className="mobile-dock" aria-label="Navegación principal">
+      <button className={active==='Panel principal'?'selected':''} onClick={()=>setActive('Panel principal')}><Home/><span>Inicio</span></button>
+      <button className={active==='Laboratorio Android'?'selected':''} onClick={()=>setActive('Laboratorio Android')}><Smartphone/><span>Android</span></button>
+      <button className={active==='Gestión de LIVE'?'selected':''} onClick={()=>setActive('Gestión de LIVE')}><RadioTower/><span>LIVE</span></button>
+      <button className={active==='Mi suscripción'?'selected':''} onClick={()=>setActive('Mi suscripción')}><CreditCard/><span>Cuenta</span></button>
+      <button className={menuOpen?'selected':''} onClick={()=>setMenuOpen(!menuOpen)}><Menu/><span>Más</span></button>
+    </nav>
   </div>;
 }
 export default App;
