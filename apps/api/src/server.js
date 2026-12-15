@@ -849,4 +849,5 @@ const start = async () => {
 };
 start();
 
+// Free Fire product uploads use signed, private object-storage URLs.
 // Trigger Railway API rebuild after the shared web bundle syntax fix.
