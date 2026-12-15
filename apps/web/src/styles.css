@@ -373,3 +373,63 @@ body{background:var(--alfred-black);color:#f4f4f7}
   .alfred-module{min-height:154px;padding:10px 9px 11px;gap:7px}
   .panel{padding:12px}
 }
+
+
+/* Experiencia móvil: controles táctiles, lectura clara y sin desbordes */
+@media (max-width: 620px) {
+  html, body, #root { width:100%; min-width:320px; overflow-x:hidden; }
+  .shell { width:100%; min-height:100dvh; overflow-x:clip; }
+  .main { width:100%; min-width:0; }
+  .sidebar { width:min(84vw,300px); padding:20px 14px calc(24px + env(safe-area-inset-bottom)); overflow-y:auto; }
+  .sidebar.open { box-shadow:18px 0 48px rgba(0,0,0,.6); }
+  .sidebar .nav-item { min-height:46px; padding:12px 13px; font-size:13px; }
+  .topbar { padding-left:10px; padding-right:10px; }
+  .mobile-menu,.top-actions button { min-width:40px; min-height:40px; display:grid; place-items:center; }
+  .top-actions { gap:4px; }
+  .top-actions .logout-button { display:none; }
+  .content { width:100%; max-width:100%; padding-left:12px; padding-right:12px; padding-bottom:calc(88px + env(safe-area-inset-bottom)); }
+  .welcome-row { min-width:0; flex-wrap:wrap; align-items:flex-start; }
+  .welcome-row>div:first-child { min-width:0; flex:1 1 190px; }
+  .welcome-row h1 { overflow-wrap:anywhere; }
+  .welcome-row .muted { max-width:100%; }
+  .api-status { max-width:100%; }
+  .panel,.module-card,.empty-panel { min-width:0; max-width:100%; }
+  .panel { padding:14px; border-radius:13px; }
+  .assign-form,.admin-plan,.admin-plan-grid { grid-template-columns:minmax(0,1fr); }
+  .assign-form label,.admin-plan label { min-width:0; }
+  .assign-form input,.assign-form select,.assign-form textarea,
+  .admin-plan input:not([type=checkbox]),.field-wrap input,
+  .subscription-actions button,.auth-submit { font-size:14px; }
+  input,select,textarea,button { touch-action:manipulation; }
+  .assign-form input,.assign-form select,.admin-plan input:not([type=checkbox]) { min-height:44px; }
+  .assign-form textarea { min-height:100px; }
+  .auth-submit,.refresh-button,.explore-button { min-height:44px; }
+  .admin-section-head { min-width:0; flex-wrap:wrap; }
+  .admin-section-head>div { min-width:0; flex:1 1 100%; }
+  .admin-section-head .refresh-button { width:100%; }
+  .admin-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-table-wrap { min-width:0; }
+  .admin-table-scroll { width:100%; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
+  .admin-table { min-width:620px; }
+  .admin-table th,.admin-table td { white-space:nowrap; }
+  .subscription-notice { align-items:flex-start; gap:10px; }
+  .subscription-notice p { line-height:1.5; }
+  .mobile-dock { height:calc(64px + env(safe-area-inset-bottom)); padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
+  .mobile-dock button { min-height:48px; font-size:9px; }
+  .mobile-dock button svg { width:19px; height:19px; }
+  .alfred-hero,.alfred-stats,.alfred-module-grid { min-width:0; }
+  .alfred-module { overflow-wrap:anywhere; }
+  .auth-shell { min-height:100dvh; grid-template-columns:1fr; }
+  .auth-visual { display:none; }
+  .auth-side { min-height:100dvh; padding:18px 14px calc(22px + env(safe-area-inset-bottom)); }
+  .auth-card { width:100%; max-width:440px; }
+  footer { font-size:8px; line-height:1.7; text-align:center; }
+}
+@media (max-width:370px) {
+  .content { padding-left:9px; padding-right:9px; }
+  .topbar { gap:6px; }
+  .breadcrumb { max-width:calc(100vw - 150px); }
+  .top-actions .account-avatar { width:30px; height:30px; min-width:30px; }
+  .alfred-stats b { font-size:15px; }
+  .mobile-dock button { font-size:8px; }
+}
