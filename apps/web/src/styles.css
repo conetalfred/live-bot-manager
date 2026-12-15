@@ -731,3 +731,22 @@ footer button{color:#d96a72}
  .alfred-module p{font-size:10px!important}
  .alfred-secondary-grid .alfred-module{min-height:160px!important}
 }
+
+/* Sprite original recortado de las láminas de iconos enviadas */
+.atlas-icon{display:block;flex:0 0 auto;width:100%;height:100%;background-image:url('/assets/alfred_ios/alfred_icon_atlas.webp');background-repeat:no-repeat;background-size:600% 300%;background-color:transparent}
+.atlas-0{background-position:0% 0%}.atlas-1{background-position:20% 0%}.atlas-2{background-position:40% 0%}.atlas-3{background-position:60% 0%}.atlas-4{background-position:80% 0%}.atlas-5{background-position:100% 0%}
+.atlas-6{background-position:0% 50%}.atlas-7{background-position:20% 50%}.atlas-8{background-position:40% 50%}.atlas-9{background-position:60% 50%}.atlas-10{background-position:80% 50%}.atlas-11{background-position:100% 50%}
+.atlas-12{background-position:0% 100%}.atlas-13{background-position:20% 100%}.atlas-14{background-position:40% 100%}.atlas-15{background-position:60% 100%}.atlas-16{background-position:80% 100%}.atlas-17{background-position:100% 100%}
+@media(max-width:620px){
+ .breadcrumb{display:flex!important;flex-direction:row!important;align-items:center!important;gap:10px!important}
+ .breadcrumb>div{display:flex;flex-direction:column;gap:2px}
+ .header-a{width:55px!important;height:55px!important;flex:0 0 55px!important}
+ .mobile-menu .atlas-icon{width:34px;height:34px}
+ .notification-button .atlas-icon{width:38px;height:38px}
+ .account-avatar .atlas-icon{width:100%;height:100%;border-radius:50%}
+ .hero-ring .atlas-icon{width:100%;height:100%;background-size:600% 300%}
+ .alfred-module .module-icon.asset-icon{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:hidden!important}
+ .alfred-module .module-icon.asset-icon .atlas-icon{width:100%;height:100%;background-size:600% 300%;border-radius:18px}
+ .mobile-dock button .atlas-icon{width:42px;height:42px;background-size:600% 300%}
+ .mobile-dock button{gap:2px!important}
+}
