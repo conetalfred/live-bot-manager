@@ -62,8 +62,8 @@ function AuthScreen({ onAuthenticated }) {
     <div className="auth-visual">
       <div className="auth-brand"><div className="brand-mark"><Activity /></div><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div>
       <div className="auth-copy">
-        <div className="auth-kicker"><span className="live-pulse" /> CONTROL CENTER · NEXT GENERATION</div>
-        <h1>Tu universo LIVE.<br/><em>Bajo tu control.</em></h1>
+        <div className="auth-kicker"><span className="live-pulse" /> ALFRED iOS · ACCESO A LA PLATAFORMA</div>
+        <h1>Administra tu plataforma.<br/><em>Todo en un solo lugar.</em></h1>
         <p>Administra tus herramientas, automatizaciones y transmisiones desde una plataforma creada para crecer contigo.</p>
         <div className="auth-feature"><span><Zap size={17}/></span><div><b>Un espacio. Todo conectado.</b><small>Organización inteligente de tus herramientas LIVE.</small></div></div>
         <div className="auth-feature"><span><ShieldCheck size={17}/></span><div><b>Acceso protegido</b><small>Tu cuenta y tus operaciones en un solo lugar.</small></div></div>
@@ -1492,12 +1492,12 @@ function App() {
         {active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? (hasAccess ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
           <section className="alfred-hero">
             <div className="alfred-hero-copy">
-              <span className="hero-tag"><i className="red-pulse"/> PRIVATE CONTROL CENTER</span>
+              <span className="hero-tag"><i className="red-pulse"/> ALFRED iOS · PANEL DE OPERACIONES</span>
               <h2>Bienvenido a<br/><strong>Alfred <em>iOS</em></strong></h2>
-              <p>Tu centro de control para administrar tus herramientas, laboratorios y transmisiones.</p>
+              <p>Accede a tus ventas y herramientas desde un espacio de trabajo organizado.</p>
               <button className="explore-button" onClick={()=>setActive('Laboratorio Android')}><Activity size={16}/> Explorar módulos <ArrowRight size={16}/></button>
             </div>
-            <div className="alfred-hero-mark"><div className="hero-ring"><Activity size={54}/></div><span>HACK · DEVELOP · CONTROL</span></div>
+            <div className="alfred-hero-mark"><div className="hero-ring"><Activity size={54}/></div><span>ALFRED iOS · PANEL DE GESTIÓN</span></div>
             <div className="hero-admin"><span className="crown-mark">♛</span><b>{user.role==='superadmin'?'Superadministrador':'Usuario'}</b><small><i/> {apiState==='online'?'Sistema conectado':'Comprobando sistema'}</small></div>
           </section>
           <div className="alfred-stats">
