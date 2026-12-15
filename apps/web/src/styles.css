@@ -653,3 +653,81 @@ footer button{color:#d96a72}
  .mobile-dock button.selected svg{filter:drop-shadow(0 0 8px #f13)}
  .topbar{background:#050506!important;border-color:#3e1a20!important}
 }
+
+/* Ajuste fiel al mockup móvil entregado por el usuario */
+@media(max-width:620px){
+ html,body,#root{background:#000!important}
+ .shell,.main{background:#000!important}
+ .main{padding-top:calc(54px + env(safe-area-inset-top))}
+ .topbar{position:fixed!important;top:0!important;left:0!important;right:0!important;height:calc(66px + env(safe-area-inset-top))!important;padding:env(safe-area-inset-top) 14px 0!important;background:rgba(0,0,0,.97)!important;border-bottom:1px solid #282828!important;z-index:40!important;display:flex!important;gap:13px!important}
+ .mobile-menu{width:36px!important;min-width:36px!important;height:42px!important;color:#fff!important}
+ .breadcrumb{display:flex!important;flex-direction:column!important;gap:1px!important;min-width:0!important;flex:1!important;line-height:1.1!important}
+ .breadcrumb b{font-size:20px!important;font-weight:750!important;color:#fff!important;letter-spacing:-.7px}
+ .breadcrumb b em{color:#f10d25!important;font-style:normal}
+ .breadcrumb span{font-size:8px!important;letter-spacing:2px!important;color:#c8c8c8!important}
+ .top-actions{gap:8px!important}
+ .top-actions .icon-button{width:34px!important;height:38px!important;color:#fff!important}
+ .notification-button{position:relative!important}
+ .notification-button i{position:absolute;right:-1px;top:0;width:17px;height:17px;border-radius:50%;background:#f20c24;color:white;font-size:10px;font-style:normal;display:grid;place-items:center}
+ .account-avatar{width:37px!important;height:37px!important;border:1px solid #777!important;border-radius:50%!important;color:#fff!important;background:linear-gradient(145deg,#343434,#080808)!important}
+ .content{padding:calc(17px + env(safe-area-inset-top)) 10px calc(100px + env(safe-area-inset-bottom))!important;background:#000!important}
+ .dashboard-welcome{display:none!important}
+ .alfred-hero{min-height:0!important;height:258px!important;padding:22px 18px!important;margin:0 0 29px!important;border:1px solid #b51b2c!important;border-radius:23px!important;background:linear-gradient(135deg,#080808 0%,#111 54%,#050505 100%)!important;box-shadow:0 0 14px rgba(255,0,25,.23),inset 0 0 24px rgba(255,0,25,.06)!important;overflow:hidden!important}
+ .alfred-hero:before{display:block!important;content:""!important;position:absolute!important;inset:0!important;background:repeating-linear-gradient(135deg,transparent 0 45px,rgba(255,255,255,.035) 46px 48px,transparent 49px 90px),linear-gradient(135deg,transparent 70%,rgba(255,0,30,.3) 70.5%,transparent 78%)!important;pointer-events:none}
+ .alfred-hero:after{content:""!important;display:block!important;position:absolute!important;right:-55px;bottom:-75px;width:330px;height:150px;border-top:8px solid #f10d25;transform:rotate(-42deg);filter:drop-shadow(0 0 7px #f00);pointer-events:none}
+ .alfred-hero-copy{position:relative!important;z-index:3!important;max-width:66%!important}
+ .alfred-hero .hero-tag{display:inline-flex!important;align-items:center!important;padding:7px 11px!important;border:1px solid #393939!important;border-radius:20px!important;background:#080808!important;color:#fff!important;font-size:10px!important;letter-spacing:0!important}
+ .red-pulse{width:10px!important;height:10px!important;background:#00e676!important;box-shadow:0 0 12px #00e676!important}
+ .alfred-hero h2{font-size:27px!important;line-height:1.05!important;margin:22px 0 8px!important;font-weight:700!important;color:#e9edf1!important}
+ .alfred-hero h2 strong{font-size:41px!important;letter-spacing:-1.6px!important}
+ .alfred-hero h2 em{font-style:normal!important;color:#ff1029!important}
+ .alfred-hero p{font-size:13px!important;line-height:1.45!important;color:#c5ced8!important;max-width:245px!important;margin:0 0 18px!important}
+ .explore-button{height:48px!important;min-height:48px!important;padding:0 22px!important;border:1px solid #ff1b31!important;border-radius:30px!important;background:#050505!important;color:#fff!important;font-size:14px!important;font-weight:650!important;box-shadow:0 0 12px rgba(255,0,28,.2)!important}
+ .alfred-hero-mark{position:absolute!important;right:4px!important;top:65px!important;width:43%!important;height:145px!important;display:flex!important;align-items:center!important;justify-content:center!important;opacity:1!important;z-index:2!important}
+ .hero-ring{width:100%!important;height:100%!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;display:grid!important;place-items:center!important}
+ .hero-ring b{font-size:125px!important;font-weight:900!important;line-height:1!important;font-style:italic!important;color:#f10d25!important;text-shadow:0 4px 0 #69000d,0 0 28px rgba(255,0,24,.4)!important}
+ .alfred-section-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;margin:0 4px 13px!important;padding-left:14px!important;min-height:37px!important;position:relative!important}
+ .alfred-section-heading:before{content:""!important;position:absolute!important;left:0!important;top:0!important;bottom:0!important;width:5px!important;border-radius:8px!important;background:#ff142c!important;box-shadow:0 0 13px #f13!important}
+ .alfred-section-heading h3{font-size:20px!important;font-weight:700!important;color:#f4f4f4!important;letter-spacing:-.5px!important}
+ .alfred-section-heading .section-kicker{display:none!important}
+ .alfred-section-heading .section-count{display:inline-flex!important;border:1px solid #494949!important;border-radius:22px!important;padding:8px 13px!important;color:#f0f0f0!important;font-size:10px!important;white-space:nowrap!important}
+ .alfred-primary-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .alfred-secondary-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ .alfred-module{position:relative!important;display:flex!important;flex-direction:row!important;align-items:center!important;min-width:0!important;min-height:127px!important;padding:12px 40px 12px 13px!important;gap:12px!important;border:1px solid #555!important;border-radius:23px!important;background:linear-gradient(145deg,#292a2d 0%,#111214 47%,#050505 100%)!important;box-shadow:inset 0 1px 1px rgba(255,255,255,.15),0 4px 12px rgba(0,0,0,.55)!important;overflow:hidden!important}
+ .alfred-module:after{content:""!important;display:block!important;position:absolute!important;right:-28px!important;bottom:-36px!important;width:125px!important;height:85px!important;border-top:2px solid #ff122b!important;transform:rotate(-39deg)!important;filter:drop-shadow(0 0 5px #f00)!important;pointer-events:none!important}
+ .alfred-module .module-icon{display:flex!important;align-items:center!important;justify-content:center!important;width:76px!important;height:76px!important;flex:0 0 76px!important;border-radius:50%!important;background:radial-gradient(circle,#282a2e 0%,#090a0c 72%)!important}
+ .alfred-module .module-icon svg{width:49px!important;height:49px!important;stroke-width:2.4!important}
+ .alfred-module .module-icon.red{color:#ff2338!important}
+ .alfred-module .module-icon.violet{color:#10c9f7!important}
+ .alfred-module .module-icon.cyan{color:#ff1a2f!important}
+ .alfred-module .module-icon.gold{color:#f8b52e!important}
+ .alfred-module .module-copy{min-width:0!important;position:relative!important;z-index:1!important}
+ .alfred-module h4{font-size:15px!important;font-weight:650!important;line-height:1.2!important;margin:0 0 6px!important;color:#fff!important;letter-spacing:-.3px!important}
+ .alfred-module p{font-size:11px!important;line-height:1.35!important;color:#c0c8d1!important;margin:0!important}
+ .alfred-module .state-pill{display:none!important}
+ .module-open{position:absolute!important;right:12px!important;top:50%!important;transform:translateY(-50%)!important;width:34px!important;height:34px!important;border:1px solid #ff1c32!important;border-radius:50%!important;background:#050505!important;color:#fff!important;z-index:3!important}
+ .module-open svg{width:21px!important;height:21px!important}
+ .alfred-secondary-grid .alfred-module{min-height:169px!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;padding:13px 12px!important;gap:9px!important}
+ .alfred-secondary-grid .alfred-module .module-icon{width:83px!important;height:83px!important;flex:0 0 83px!important}
+ .alfred-secondary-grid .alfred-module .module-icon svg{width:54px!important;height:54px!important}
+ .alfred-secondary-grid .alfred-module .module-copy{width:100%!important}
+ .alfred-secondary-grid .alfred-module h4{font-size:13px!important}
+ .alfred-secondary-grid .alfred-module p{font-size:10px!important;line-height:1.35!important}
+ .alfred-secondary-grid .module-open{top:auto!important;bottom:9px!important;right:9px!important;width:26px!important;height:26px!important;transform:none!important}
+ .bottom-grid{display:none!important}
+ .mobile-dock{position:fixed!important;left:8px!important;right:8px!important;bottom:env(safe-area-inset-bottom)!important;z-index:45!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;height:88px!important;padding:9px 5px!important;border:1px solid #444!important;border-radius:28px!important;background:rgba(5,5,6,.98)!important;box-shadow:0 0 20px rgba(255,0,24,.13)!important}
+ .mobile-dock button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-width:0!important;min-height:62px!important;color:#dce5ee!important;font-size:11px!important;background:transparent!important;border:0!important}
+ .mobile-dock button svg{width:29px!important;height:29px!important;stroke-width:1.9!important}
+ .mobile-dock button.selected{color:#ff263b!important;background:radial-gradient(ellipse at center,rgba(255,0,25,.24),transparent 78%)!important}
+ .mobile-dock button.selected svg{filter:drop-shadow(0 0 8px #f13)!important}
+ .bottom-grid{display:none!important}
+}
+@media(max-width:380px){
+ .alfred-hero{height:245px!important}
+ .alfred-hero-copy{max-width:70%!important}
+ .alfred-hero h2 strong{font-size:35px!important}
+ .alfred-module .module-icon{width:64px!important;height:64px!important;flex-basis:64px!important}
+ .alfred-module h4{font-size:13px!important}
+ .alfred-module p{font-size:10px!important}
+ .alfred-secondary-grid .alfred-module{min-height:160px!important}
+}
