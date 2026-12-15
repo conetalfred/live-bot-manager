@@ -753,3 +753,23 @@ footer button{color:#d96a72}
 
 /* Usa los WebP originales individuales en las tarjetas principales; evita el recorte del sprite de baja resolución. */
 .alfred-module .module-icon.asset-icon img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:auto;border-radius:18px;}
+
+/* Iconos recortados de la imagen de referencia (alta calidad, transparentes) */
+.atlas-icon.atlas-0{background-image:url('/assets/alfred_ios/icons/logo.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-1{background-image:url('/assets/alfred_ios/icons/menu.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-4{background-image:url('/assets/alfred_ios/icons/bell.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-5{background-image:url('/assets/alfred_ios/icons/avatar.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-9{background-image:url('/assets/alfred_ios/icons/android.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-11{background-image:url('/assets/alfred_ios/icons/clipper.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-12{background-image:url('/assets/alfred_ios/icons/crown.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-13{background-image:url('/assets/alfred_ios/icons/dock_home.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-14{background-image:url('/assets/alfred_ios/icons/dock_android.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-15{background-image:url('/assets/alfred_ios/icons/dock_live.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-16{background-image:url('/assets/alfred_ios/icons/dock_account.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.atlas-icon.atlas-17{background-image:url('/assets/alfred_ios/icons/dock_more.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.hero-ring .atlas-icon.atlas-0{background-image:url('/assets/alfred_ios/icons/hero_logo.webp')!important}
+.atlas-icon.atlas-4{background-origin:content-box}
+.alfred-module .module-icon.asset-icon .atlas-icon{background-size:contain!important;border-radius:0!important;padding:10%}
+.alfred-module .module-icon.asset-icon img{object-fit:contain!important;padding:10%;border-radius:0!important}
+.alfred-module .module-icon .live-tower-img{display:block;width:100%;height:100%;object-fit:contain;padding:10%}
+.mobile-dock button.selected .atlas-icon.atlas-13{filter:drop-shadow(0 0 6px #ff1f2e)}
