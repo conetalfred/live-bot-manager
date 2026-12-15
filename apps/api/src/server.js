@@ -5,6 +5,26 @@ import { checkDatabase, initializeDatabase, pool } from './db.js';
 import { hashPassword, verifyPassword, createToken, readToken } from './security.js';
 import { startLiveConnection, stopLiveConnection, getLiveRuntime } from './live.js';
 import { createUnityRouter } from './unity/mod-pipeline.js';
+import { randomUUID } from 'node:crypto';
+import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+const freeFireStorage = process.env.FREE_FIRE_S3_ENDPOINT && process.env.FREE_FIRE_S3_BUCKET && process.env.FREE_FIRE_S3_ACCESS_KEY_ID && process.env.FREE_FIRE_S3_SECRET_ACCESS_KEY
+  ? new S3Client({
+      endpoint: process.env.FREE_FIRE_S3_ENDPOINT,
+      region: process.env.FREE_FIRE_S3_REGION || 'auto',
+      forcePathStyle: false,
+      credentials: { accessKeyId: process.env.FREE_FIRE_S3_ACCESS_KEY_ID, secretAccessKey: process.env.FREE_FIRE_S3_SECRET_ACCESS_KEY }
+    })
+  : null;
+const freeFireBucket = process.env.FREE_FIRE_S3_BUCKET || '';
+async function freeFireReadUrl(key) {
+  if (!freeFireStorage || !key) return null;
+  return getSignedUrl(freeFireStorage, new GetObjectCommand({ Bucket: freeFireBucket, Key: key }), { expiresIn: 3600 });
+}
+function validFreeFireKey(key) {
+  return typeof key === 'string' && key.startsWith('free-fire/') && !key.includes('..') && key.length <= 500;
+}
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -714,10 +734,43 @@ app.post('/api/v1/admin/nex-poxy/sales', requireDatabase, authenticate, requireS
     next(error);
   } finally { client.release(); }
 });
+app.get('/api/v1/store/free-fire', requireDatabase, async (_req, res, next) => {
+  try {
+    const result = await pool.query("SELECT id,name,description,price,preview_keys,file_name,file_size FROM free_fire_products WHERE active = TRUE ORDER BY name");
+    const products = await Promise.all(result.rows.map(async product => ({
+      id: product.id, name: product.name, description: product.description, price: product.price,
+      file_name: product.file_name, file_size: product.file_size,
+      previews: await Promise.all((Array.isArray(product.preview_keys) ? product.preview_keys : []).map(freeFireReadUrl))
+    })));
+    res.json({ products });
+  } catch (error) { next(error); }
+});
+app.post('/api/v1/admin/free-fire-products/upload-url', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
+  try {
+    if (!freeFireStorage) return res.status(503).json({ error: 'storage_unavailable', message: 'El almacenamiento de la tienda no está configurado.' });
+    const kind = String(req.body?.kind || '');
+    const fileName = String(req.body?.fileName || '').trim().replace(/[\\/]/g, '_').slice(0, 240);
+    const contentType = String(req.body?.contentType || 'application/octet-stream').toLowerCase();
+    const size = Number(req.body?.size);
+    const maxSize = kind === 'file' ? 800 * 1024 * 1024 : kind === 'image' ? 15 * 1024 * 1024 : kind === 'video' ? 200 * 1024 * 1024 : 0;
+    const allowed = kind === 'file'
+      ? /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(contentType)
+      : kind === 'image' ? contentType.startsWith('image/') : kind === 'video' ? contentType.startsWith('video/') : false;
+    if (!fileName || !maxSize || !Number.isSafeInteger(size) || size < 1 || size > maxSize || !allowed) {
+      return res.status(400).json({ error: 'invalid_upload', message: 'Tipo o tamaño de archivo no válido. Archivo de venta: máximo 800 MB; imagen: 15 MB; video: 200 MB.' });
+    }
+    const key = 'free-fire/' + kind + '/' + randomUUID() + '-' + fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const url = await getSignedUrl(freeFireStorage, new PutObjectCommand({ Bucket: freeFireBucket, Key: key, ContentType: contentType }), { expiresIn: 900 });
+    res.json({ url, key, expiresIn: 900 });
+  } catch (error) { next(error); }
+});
 app.get('/api/v1/admin/free-fire-products', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {
-    const result = await pool.query('SELECT id,name,description,price,active,created_at,updated_at FROM free_fire_products ORDER BY name');
-    res.json({ products: result.rows });
+    const result = await pool.query('SELECT id,name,description,price,active,file_key,file_name,file_type,file_size,preview_keys,created_at,updated_at FROM free_fire_products ORDER BY name');
+    const products = await Promise.all(result.rows.map(async product => ({
+      ...product, preview_urls: await Promise.all((Array.isArray(product.preview_keys) ? product.preview_keys : []).map(freeFireReadUrl))
+    })));
+    res.json({ products });
   } catch (error) { next(error); }
 });
 app.post('/api/v1/admin/free-fire-products', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
@@ -725,12 +778,19 @@ app.post('/api/v1/admin/free-fire-products', requireDatabase, authenticate, requ
     const name = String(req.body?.name || '').trim();
     const description = String(req.body?.description || '').trim();
     const price = Number(req.body?.price);
-    if (name.length < 2 || name.length > 120 || description.length > 1000 || !Number.isFinite(price) || price < 0 || price > 100000) {
-      return res.status(400).json({ error: 'invalid_product', message: 'Revisa el nombre, descripción y precio del producto.' });
+    const fileKey = req.body?.file_key || null;
+    const fileName = String(req.body?.file_name || '').trim().slice(0,255) || null;
+    const fileType = String(req.body?.file_type || '').trim().slice(0,160) || null;
+    const fileSize = req.body?.file_size == null ? null : Number(req.body.file_size);
+    const previewKeys = Array.isArray(req.body?.preview_keys) ? req.body.preview_keys : [];
+    if (name.length < 2 || name.length > 120 || description.length > 1000 || !Number.isFinite(price) || price < 0 || price > 100000 ||
+        (fileKey && !validFreeFireKey(fileKey)) || previewKeys.length > 5 || previewKeys.some(key => !validFreeFireKey(key)) ||
+        (fileSize !== null && (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 800 * 1024 * 1024))) {
+      return res.status(400).json({ error: 'invalid_product', message: 'Revisa el nombre, descripción, precio y archivos del producto.' });
     }
     const result = await pool.query(
-      'INSERT INTO free_fire_products (name,description,price) VALUES ($1,$2,$3) RETURNING id,name,description,price,active,created_at',
-      [name, description || null, price]
+      'INSERT INTO free_fire_products (name,description,price,file_key,file_name,file_type,file_size,preview_keys) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,name,description,price,active,file_name,file_type,file_size,preview_keys,created_at',
+      [name, description || null, price, fileKey, fileName, fileType, fileSize, JSON.stringify(previewKeys)]
     );
     res.status(201).json({ product: result.rows[0] });
   } catch (error) { next(error); }
@@ -742,13 +802,20 @@ app.patch('/api/v1/admin/free-fire-products/:id', requireDatabase, authenticate,
     const description = String(req.body?.description || '').trim();
     const price = Number(req.body?.price);
     const active = req.body?.active;
+    const fileKey = req.body?.file_key || null;
+    const fileName = String(req.body?.file_name || '').trim().slice(0,255) || null;
+    const fileType = String(req.body?.file_type || '').trim().slice(0,160) || null;
+    const fileSize = req.body?.file_size == null ? null : Number(req.body.file_size);
+    const previewKeys = Array.isArray(req.body?.preview_keys) ? req.body.preview_keys : [];
     if (!Number.isSafeInteger(id) || id < 1 || name.length < 2 || name.length > 120 || description.length > 1000 ||
-        !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean') {
-      return res.status(400).json({ error: 'invalid_product', message: 'Revisa los datos del producto.' });
+        !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean' ||
+        (fileKey && !validFreeFireKey(fileKey)) || previewKeys.length > 5 || previewKeys.some(key => !validFreeFireKey(key)) ||
+        (fileSize !== null && (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 800 * 1024 * 1024))) {
+      return res.status(400).json({ error: 'invalid_product', message: 'Revisa los datos y archivos del producto.' });
     }
     const result = await pool.query(
-      'UPDATE free_fire_products SET name=$1,description=$2,price=$3,active=$4,updated_at=NOW() WHERE id=$5 RETURNING id,name,description,price,active,updated_at',
-      [name, description || null, price, active, id]
+      'UPDATE free_fire_products SET name=$1,description=$2,price=$3,active=$4,file_key=$5,file_name=$6,file_type=$7,file_size=$8,preview_keys=$9,updated_at=NOW() WHERE id=$10 RETURNING id,name,description,price,active,file_name,file_type,file_size,preview_keys,updated_at',
+      [name, description || null, price, active, fileKey, fileName, fileType, fileSize, JSON.stringify(previewKeys), id]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'product_not_found', message: 'No se encontró ese producto.' });
     res.json({ product: result.rows[0] });
