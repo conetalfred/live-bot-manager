@@ -606,3 +606,7 @@ footer button{color:#d96a72}
   .module-open{top:50%;right:9px;transform:translateY(-50%)}
   .content{padding-left:12px;padding-right:12px}
 }
+
+/* Iconos originales del paquete ALFRED iOS */
+.alfred-module .module-icon.asset-icon{padding:0;overflow:hidden;background:transparent!important;border:0;box-shadow:none}
+.alfred-module .module-icon.asset-icon img{display:block;width:100%;height:100%;object-fit:contain;border-radius:8px}
