@@ -820,3 +820,61 @@ footer button{color:#d96a72}
  .alfred-secondary-grid .alfred-module .module-open svg{width:14px!important;height:14px!important}
  .alfred-module:after{top:auto!important;left:auto!important;right:0!important;bottom:0!important;width:42%!important;height:60%!important;border-top:0!important;border-left:0!important;border-right:2px solid #ff1a30!important;border-bottom:2px solid #ff1a30!important;border-bottom-right-radius:18px!important;transform:none!important;filter:drop-shadow(0 0 4px #f00)!important;-webkit-mask-image:linear-gradient(135deg,transparent 45%,#000 100%)!important;mask-image:linear-gradient(135deg,transparent 45%,#000 100%)!important;background:radial-gradient(circle at 100% 100%,rgba(255,0,30,.28),transparent 65%)!important}
 }
+
+/* ===== Tienda (usuarios): Venta de Archivos y Nex Poxy ===== */
+.store{display:grid;gap:14px}
+.store-head{display:flex;gap:12px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}
+.store-head h2{margin:6px 0 4px;font-size:24px}.store-head p{margin:0;color:#a9a9b3;font-size:13px}
+.store-search{flex:1 1 200px;max-width:320px;height:40px;border-radius:14px;border:1px solid #3a1118;background:#0b0b0d;color:#fff;padding:0 14px;font-size:14px}
+.store-count{margin:0;color:#a9a9b3;font-size:12px}
+.store-empty{padding:30px;text-align:center;color:#a9a9b3;border:1px dashed #3a1118;border-radius:18px}
+.store-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.store-card{cursor:pointer;border-radius:18px;overflow:hidden;border:1px solid #2a2a30;background:linear-gradient(180deg,#17171b,#0b0b0d);box-shadow:inset -2px -2px 0 -1px rgba(255,26,48,.35);display:flex;flex-direction:column;transition:transform .15s,border-color .15s}
+.store-card:hover{transform:translateY(-2px);border-color:#e8142c}
+.store-thumb{position:relative;aspect-ratio:16/10;background:#050505}
+.store-media{width:100%;height:100%;object-fit:cover;display:block;background:#050505}
+.store-media.empty{display:grid;place-items:center;color:#777;font-size:12px}
+.store-badge{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.7);border:1px solid #e8142c;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px}
+.store-body{padding:12px;display:grid;gap:6px;flex:1;align-content:start}
+.store-body h3{margin:0;font-size:15px}
+.store-body p{margin:0;font-size:12px;color:#a9a9b3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.store-foot{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.store-foot b{color:#ff3b4e;font-size:16px}.store-foot span{font-size:11px;color:#a9a9b3}
+.store-modal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:12px}
+.store-sheet{position:relative;width:min(560px,100%);max-height:92vh;overflow:auto;background:#0d0d10;border:1px solid #e8142c;border-radius:22px;padding:14px;display:grid;gap:10px}
+.store-sheet h3{margin:0;font-size:20px}.store-sheet p{margin:0;color:#c3c3cb;font-size:13px;line-height:1.5}
+.store-close{position:absolute;right:10px;top:8px;z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid #e8142c;background:#1b0408;color:#fff;font-size:22px;line-height:1}
+.store-stage{aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:#000}
+.store-strip{display:flex;gap:8px;overflow-x:auto}
+.store-strip button{flex:0 0 64px;height:44px;border-radius:10px;overflow:hidden;border:2px solid transparent;padding:0;background:#000}
+.store-strip button.on{border-color:#e8142c}
+.store-price{font-size:24px;font-weight:800;color:#ff3b4e}
+.store-buy{display:block;text-align:center;border:0;border-radius:16px;padding:14px;font-weight:800;font-size:15px;color:#fff;background:linear-gradient(180deg,#ff2a3f,#c40f24);box-shadow:0 0 16px rgba(255,26,48,.35);text-decoration:none;width:100%}
+.store-buy:disabled{opacity:.55}.store-hint{margin:0;font-size:12px;color:#a9a9b3;text-align:center}
+.nex-layout{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:900px){.nex-layout{grid-template-columns:1.1fr 1fr;align-items:start}}
+.nex-combo{border-radius:20px;border:1px solid #2a2a30;background:radial-gradient(circle at 50% 30%,#2a0a10,#070708 70%);padding:10px;display:grid;place-items:center;min-height:220px}
+.nex-combo>img{width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:14px}
+.nex-fallback{display:grid;gap:6px;place-items:center;text-align:center}.nex-fallback img{width:110px}.nex-fallback b{font-size:20px}.nex-fallback span{color:#a9a9b3}
+.nex-order{border-radius:20px;border:1px solid #2a2a30;background:linear-gradient(180deg,#17171b,#0b0b0d);padding:16px;display:grid;gap:12px;box-shadow:inset -2px -2px 0 -1px rgba(255,26,48,.35)}
+.nex-order h3{margin:0;font-size:17px}
+.nex-days{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.nex-day{border-radius:16px;border:1.5px solid #34343b;background:#0b0b0d;color:#fff;padding:12px 4px;display:grid;gap:2px;place-items:center;cursor:pointer}
+.nex-day strong{font-size:28px;line-height:1}.nex-day span{font-size:12px;color:#a9a9b3}.nex-day em{font-style:normal;font-size:12px;color:#ff3b4e;margin-top:4px}
+.nex-day.on{border-color:#ff1a30;background:radial-gradient(circle at 50% 0,#4a0b15,#12060a 80%);box-shadow:0 0 14px rgba(255,26,48,.4)}
+.nex-summary{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px;border-radius:14px;background:#0b0b0d;border:1px solid #2a2a30}
+.nex-summary span{grid-column:1/3;font-size:11px;color:#a9a9b3}.nex-summary b{font-size:15px}.nex-summary em{font-style:normal;color:#ff3b4e;font-weight:800}
+.nex-includes{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:#d6d6dc}
+.nex-includes li:before{content:'✓ ';color:#ff3b4e;font-weight:800}
+.duration-chips{display:flex;gap:8px;margin-bottom:6px}
+.chip{border:1px solid #3a1118;background:#0b0b0d;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px}.chip.active{border-color:#ff1a30;background:#3a0a12}
+/* ===== Unity Workspace: pestañas de herramientas ===== */
+.unity-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+@media(max-width:760px){.unity-tabs{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}.unity-tab{flex:0 0 132px;scroll-snap-align:start}}
+.unity-tab{position:relative;text-align:left;border-radius:16px;border:1.5px solid #2a2a30;background:linear-gradient(180deg,#17171b,#0b0b0d);color:#fff;padding:10px 10px 10px 12px;display:grid;gap:2px;cursor:pointer}
+.unity-tab i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:#2a2a30;margin-bottom:4px}
+.unity-tab b{font-size:14px}.unity-tab small{font-size:11px;color:#a9a9b3;line-height:1.25}
+.unity-tab.on{border-color:#ff1a30;background:radial-gradient(circle at 0 0,#4a0b15,#12060a 75%);box-shadow:0 0 14px rgba(255,26,48,.35)}
+.unity-tab.on i{background:#e8142c}
+.admin-section.unity-mode>.unity-tabs+div[style*="flex"]{display:none}
+.unity-mode .admin-section-head h2{font-size:20px}

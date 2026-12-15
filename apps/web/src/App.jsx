@@ -8,6 +8,7 @@ import { ChevronRight,
 
 const configuredApi = (import.meta.env.VITE_API_URL || 'https://live-bot-managerapi-production-328864f4.up.railway.app').trim().split(/[?#]/, 1)[0];
 const API = configuredApi.replace(/^https:\/\/live-bot-managerapi-production\.up\.railway\.app(?=\/|$)/i, 'https://live-bot-managerapi-production-328864f4.up.railway.app').replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
+import { FreeFireStore, NexPoxyStore } from './Store.jsx';
 const navigation = [
   [LayoutDashboard, 'Panel principal'],
   [CreditCard, 'VENTAS FREE FIRE'],
@@ -312,6 +313,7 @@ function SalesSection({ section, token }) {
       <form className="panel assign-form" onSubmit={createSale}><h3>Registrar venta o renovación</h3>
         <label>Cliente<select required value={saleForm.customer_id} onChange={e=>setSaleForm(v=>({...v,customer_id:e.target.value}))}><option value="">Selecciona un cliente</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}{c.contact?' · '+c.contact:''}</option>)}</select></label>
         <label>KEY individual<input required maxLength="500" value={saleForm.access_key} onChange={e=>setSaleForm(v=>({...v,access_key:e.target.value}))} placeholder="Introduce la KEY manualmente"/></label>
+        <div className="duration-chips">{[7,15,30].map(d=><button type="button" key={d} className={Number(saleForm.duration_days)===d?'chip active':'chip'} onClick={()=>setSaleForm(v=>({...v,duration_days:d}))}>{d} días</button>)}</div>
         <label>Duración en días<input required type="number" min="1" max="3660" value={saleForm.duration_days} onChange={e=>setSaleForm(v=>({...v,duration_days:e.target.value}))}/></label>
         <label>Notas<textarea maxLength="1000" value={saleForm.notes} onChange={e=>setSaleForm(v=>({...v,notes:e.target.value}))}/></label>
         <button className="auth-submit" disabled={busy || !customers.length}>Registrar venta / renovación</button>
@@ -1161,7 +1163,8 @@ function UnityWorkspace({ token }) {
     }
   }
 
-  if (mode === 'equalize') return <div className="admin-section">
+  const unityTabs = <div className="unity-tabs" role="tablist">{[['import','Integrar','Une las dumps modificadas'],['extract','Extraer','Saca las dumps del bundle'],['compare','Detectar','Encuentra lo que cambió'],['equalize','Igualar','Mismo tamaño exacto'],['text','Editor','Edita archivos de texto']].map(([m,t,d],i)=><button type="button" role="tab" aria-selected={mode===m} key={m} className={mode===m?'unity-tab on':'unity-tab'} onClick={()=>setMode(m)}><i>{i+1}</i><b>{t}</b><small>{d}</small></button>)}</div>;
+  if (mode === 'equalize') return <div className="admin-section unity-mode">{unityTabs}
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a integración de archivos</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
@@ -1195,7 +1198,7 @@ function UnityWorkspace({ token }) {
     
   </div>;
 
-  if (mode === 'extract') return <div className="admin-section">
+  if (mode === 'extract') return <div className="admin-section unity-mode">{unityTabs}
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a integración de archivos</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button>
@@ -1266,7 +1269,7 @@ function UnityWorkspace({ token }) {
     </div>
   </div>;
 
-  if (mode === 'compare') return <div className="admin-section">
+  if (mode === 'compare') return <div className="admin-section unity-mode">{unityTabs}
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a integración</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
@@ -1305,7 +1308,7 @@ function UnityWorkspace({ token }) {
     </div>
   </div>;
 
-  if (mode === 'import') return <div className="admin-section">
+  if (mode === 'import') return <div className="admin-section unity-mode">{unityTabs}
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('equalize')}>Igualador de archivos</button>
@@ -1366,9 +1369,9 @@ function UnityWorkspace({ token }) {
     </div>
   </div>;
 
-  if (mode === 'text') return <UnityTextEditor onBack={() => setMode('import')}/>;
+  if (mode === 'text') return <div className="unity-mode">{unityTabs}<UnityTextEditor onBack={() => setMode('import')}/></div>;
 
-  return <div className="admin-section">
+  return <div className="admin-section unity-mode">{unityTabs}
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}><button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps de cualquier recurso</button><button className="refresh-button" type="button" onClick={()=>setMode('equalize')}>Igualador de archivos</button><button className="refresh-button" type="button" onClick={()=>setMode('import')}>Importar dumps</button><button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button></div>
     <div className="admin-section-head">
       <div><span className="hero-tag">UNITY ASSET WORKSPACE · UABEA</span><h2>Integración automática de Mesh</h2><p>Sube el AssetBundle original y los dos dumps modificados. El servidor realiza la importación sin depender de tu PC.</p></div>
@@ -1487,9 +1490,9 @@ function App() {
     <main className="main">
       <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Abrir menú"><span className="atlas-icon atlas-1"/></button><div className="breadcrumb"><span className="header-a atlas-icon atlas-0"/><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div><div className="top-actions"><button className="icon-button notification-button" aria-label="Notificaciones"><span className="atlas-icon atlas-4"/><i>3</i></button><button className="avatar small account-avatar" onClick={()=>{setActive('Mi suscripción');setMenuOpen(false);}} title="Mi cuenta"><span className="atlas-icon atlas-5"/></button><button className="icon-button logout-button" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></header>
       <section className="content">
-        <div className="welcome-row dashboard-welcome"><div><p className="eyebrow">CENTRO DE CONTROL</p><h1>{active}</h1></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'Sistema conectado':apiState==='checking'?'Comprobando sistema…':'Sistema sin conexión'}</div></div>
-        {!hasAccess && active!=='Panel principal' && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? (hasAccess ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
+        <div className="welcome-row dashboard-welcome"><div><p className="eyebrow">{user.role==='superadmin'?'CENTRO DE CONTROL':'MI ESPACIO'}</p><h1>{user.role!=='superadmin' && active==='VENTAS FREE FIRE' ? 'Venta de Archivos' : user.role!=='superadmin' && active==='VENTAS NEX POXY' ? 'Ventas Nex Poxy' : active}</h1></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'Sistema conectado':apiState==='checking'?'Comprobando sistema…':'Sistema sin conexión'}</div></div>
+        {!hasAccess && active!=='Panel principal' && active!=='VENTAS FREE FIRE' && active!=='VENTAS NEX POXY' && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
+        {active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore/>) : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? (hasAccess ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
           <section className="alfred-hero" id="dashboard-hero">
             <div className="alfred-hero-copy">
               <span className="hero-tag"><i className="red-pulse"/> SISTEMA CONECTADO</span>
