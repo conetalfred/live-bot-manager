@@ -462,3 +462,147 @@ body{background:var(--alfred-black);color:#f4f4f7}
     min-height: 42px;
   }
 }
+
+
+/* Identidad visual profesional: interfaz sobria, sin efectos decorativos excesivos */
+:root{
+  color-scheme:dark;
+  --alfred-red:#d94b55;
+  --alfred-red2:#b83b45;
+  --alfred-black:#101114;
+  --alfred-panel:#181a1f;
+  --alfred-line:#2b2e35;
+}
+html{background:#101114}
+body{background:#101114;color:#eceef1;font-family:Inter,'DM Sans',Arial,sans-serif}
+.shell{background:#101114}
+.sidebar{position:sticky;top:0;height:100vh;width:208px;min-width:208px;padding:18px 12px;background:#15171b;border-right:1px solid #292c32}
+.brand{padding:0 7px 24px;letter-spacing:0}
+.brand-mark{width:34px;height:34px;border-radius:9px;background:#c9434e;border:0;box-shadow:none}
+.brand b{font-family:Inter,'DM Sans',sans-serif;font-size:15px;letter-spacing:-.03em}
+.brand span{font-size:8px;letter-spacing:.12em;color:#8d929b}
+.workspace{padding:0 9px 12px;color:#858b95;font-size:9px;letter-spacing:.1em}
+.dot{box-shadow:none}
+nav{gap:3px}
+.nav-item{min-height:38px;padding:9px 10px;border-radius:7px;color:#aeb3bc;font-size:11px;gap:10px}
+.nav-item svg{width:16px;height:16px}
+.nav-item:hover{background:#202329;color:#f3f4f6}
+.nav-item.active{background:#292126;color:#fff;box-shadow:inset 2px 0 #d94b55}
+.sidebar-bottom{border-color:#292c32}
+.avatar{background:#30343c;color:#f1f2f4}
+.main{min-width:0}
+.topbar{height:58px;padding:0 26px;background:#121418;border-bottom:1px solid #292c32}
+.breadcrumb{color:#aeb3bc}
+.breadcrumb b{font-family:Inter,'DM Sans',sans-serif;font-size:12px}
+.breadcrumb em,.brand b em{color:#e05a64}
+.content{max-width:1400px;padding:25px 28px}
+.welcome-row{margin-bottom:19px}
+.welcome-row h1{font:600 24px/1.2 Inter,'DM Sans',sans-serif;letter-spacing:-.035em}
+.welcome-row .eyebrow{color:#d96a72;font-size:9px;letter-spacing:.12em}
+.welcome-row .muted{font-size:11px;color:#9298a2}
+.status{background:#1a1d22;border:1px solid #30343b;color:#c0c4cb;border-radius:7px;padding:7px 10px;font-size:10px}
+.alfred-hero{min-height:172px;padding:23px 25px;border:1px solid #30343b;border-radius:11px;background:#191b20;box-shadow:none}
+.alfred-hero:before,.alfred-hero:after{display:none}
+.alfred-hero .hero-tag{font-size:8px;letter-spacing:.13em;color:#d96a72}
+.red-pulse{background:#d94b55;box-shadow:none}
+.alfred-hero h2{font:500 25px/1.2 Inter,'DM Sans',sans-serif;letter-spacing:-.04em;margin:10px 0 7px}
+.alfred-hero h2 strong{font-size:31px;font-weight:650}
+.alfred-hero h2 em{color:#e05a64}
+.alfred-hero p{max-width:480px;color:#a6abb3;font-size:11px;line-height:1.6}
+.explore-button{padding:9px 12px;border:1px solid #b83b45;border-radius:7px;background:#b83b45;box-shadow:none;font-size:10px}
+.explore-button:hover{background:#ca4651}
+.alfred-hero-mark{color:#c75a63}
+.hero-ring{width:100px;height:100px;border:1px solid #454048;background:#202127;box-shadow:none}
+.hero-ring svg{filter:none;width:40px;height:40px}
+.alfred-hero-mark span{font-size:7px;letter-spacing:.12em;color:#969ba4}
+.hero-admin{color:#d2d4d9;font-size:9px}
+.hero-admin small{color:#9298a2}
+.hero-admin small i{box-shadow:none}
+.crown-mark{color:#c5a76a}
+.alfred-stats{gap:9px;margin:12px 0 21px}
+.alfred-stats article{padding:12px 13px;border:1px solid #2d3037;border-radius:9px;background:#181a1f;box-shadow:none}
+.alfred-stats small{font-size:8px;letter-spacing:.1em;color:#9298a2}
+.alfred-stats b{font:600 18px Inter,'DM Sans',sans-serif;color:#f0f1f3}
+.alfred-stats em{font-size:9px;color:#9298a2}
+.stat-icon{width:27px;height:27px;border-radius:7px}
+.stat-icon.red{background:#302126;color:#e16a73}
+.stat-icon.silver{background:#292c32;color:#c4c8ce}
+.stat-icon.green{background:#1d3029;color:#76bd9b}
+.stat-icon.gold{background:#302b21;color:#c6a96e}
+.alfred-section-heading{margin:0 0 11px}
+.section-kicker{font-size:8px;letter-spacing:.13em;color:#d96a72}
+.alfred-section-heading h3{font:600 16px Inter,'DM Sans',sans-serif;color:#eceef1}
+.section-count{color:#858b95!important;font-size:8px!important}
+.alfred-module-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.alfred-module{min-height:125px;padding:14px 37px 14px 13px;gap:11px;border:1px solid #30333a!important;border-radius:9px;background:#191b20;box-shadow:none;transition:border-color .15s,background .15s}
+.alfred-module:hover{background:#1d2026;border-color:#55505a!important}
+.alfred-module:before{display:none}
+.alfred-module.red-edge,.alfred-module.silver-edge,.alfred-module.violet-edge{--edge:transparent}
+.alfred-module .module-icon{width:36px;height:36px;flex-basis:36px;border-radius:8px}
+.alfred-module .module-icon.red{background:#302126;color:#e16a73}
+.alfred-module .module-icon.silver{background:#292c32;color:#c4c8ce}
+.alfred-module .module-icon.gold{background:#302b21;color:#c6a96e}
+.alfred-module .module-copy{min-width:0}
+.alfred-module h4{font:600 11px Inter,'DM Sans',sans-serif;letter-spacing:.01em;color:#f0f1f3}
+.alfred-module p{font-size:9px;line-height:1.55;color:#a0a5ae;margin-bottom:7px}
+.alfred-module .state-pill{font-size:7px;letter-spacing:.04em;padding:3px 6px;background:#24262c;border:1px solid #383b43;color:#b9bec6}
+.alfred-module .state-pill.is-active{background:#1e2b25;border-color:#344b3e;color:#91c4a7}
+.module-open{right:9px;width:25px;height:25px;border:1px solid #41444b;border-radius:6px;background:#23252b;color:#d9dbe0}
+.module-open:hover{background:#b83b45;border-color:#b83b45;color:white}
+.bottom-grid{gap:10px;margin-top:14px}
+.panel,.module-card,.empty-panel{background:#181a1f;border-color:#2d3037;border-radius:9px;box-shadow:none}
+.panel h3{font:600 14px Inter,'DM Sans',sans-serif}
+.plan-row{border-color:#2d3037;color:#aeb3bc}
+.plan-row b{color:#e4e6e9}
+.admin-section{gap:12px}
+.admin-section-head h2{font:600 22px Inter,'DM Sans',sans-serif}
+.admin-section-head p{color:#999fa8;font-size:11px}
+.refresh-button,.subscription-actions button{background:#22252b;border:1px solid #3a3e46;color:#d9dce1;border-radius:6px}
+.refresh-button:hover,.subscription-actions button:hover{background:#2b2f36}
+.auth-submit{background:#b83b45;box-shadow:none;border-radius:7px}
+.auth-submit:hover{background:#ca4651;filter:none}
+.auth-visual{background:#17191e}
+.auth-glow{display:none}
+.auth-copy h1 em{color:#e16a73}
+.auth-kicker,.auth-overline{color:#d96a72}
+.auth-side{background:#121418}
+.auth-feature>span{background:#24262c;border-color:#3a3d45;color:#d96a72}
+.field-wrap{background:#191b20;border-color:#353941;border-radius:7px}
+.field-wrap:focus-within{border-color:#c04b55;box-shadow:0 0 0 2px rgba(192,75,85,.1)}
+.auth-switch button{color:#e16a73}
+.auth-error{background:#2d1d20;border-color:#694047;color:#f0b7bd}
+.admin-feedback{background:#202a24;border-color:#385244;color:#acd0b8}
+.admin-stats article{background:#191b20;border-color:#30343b}
+.admin-plan input:not([type=checkbox]),.assign-form input,.assign-form select,.android-device select,.android-create-fields select{background:#121418;border-color:#363a42;color:#eceef1}
+.admin-table th{color:#9298a2;border-color:#30343b}
+.admin-table td{color:#d0d3d8;border-color:#292c32}
+.android-phone-icon{background:#302126;color:#e16a73}
+.mobile-dock{background:rgba(18,20,24,.98);border-color:#30343b;box-shadow:0 -4px 16px rgba(0,0,0,.18)}
+.mobile-dock button{color:#9298a2}
+.mobile-dock button.selected{color:#e16a73}
+.mobile-dock button.selected svg{filter:none}
+footer{color:#737984}
+footer button{color:#d96a72}
+@media(min-width:621px){
+  .sidebar{width:208px;min-width:208px}
+  .alfred-module-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:850px){
+  .alfred-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px){
+  .sidebar{position:fixed;top:0;height:100dvh;width:min(84vw,300px);min-width:0;background:#15171b;box-shadow:12px 0 32px rgba(0,0,0,.28)}
+  .topbar{background:rgba(18,20,24,.98);border-color:#30343b;box-shadow:0 3px 12px rgba(0,0,0,.16)}
+  .alfred-hero{padding:17px 15px 48px;min-height:0}
+  .alfred-hero h2{font-size:21px}
+  .alfred-hero h2 strong{font-size:25px}
+  .alfred-hero-mark{opacity:.5}
+  .alfred-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .alfred-module-grid{grid-template-columns:1fr;gap:8px}
+  .alfred-module{min-height:104px;display:flex;flex-direction:row;align-items:center;padding:12px 38px 12px 12px}
+  .alfred-module .module-icon{width:34px;height:34px;flex-basis:34px}
+  .alfred-module h4{font-size:10px}
+  .alfred-module p{font-size:9px}
+  .module-open{top:50%;right:9px;transform:translateY(-50%)}
+  .content{padding-left:12px;padding-right:12px}
+}
