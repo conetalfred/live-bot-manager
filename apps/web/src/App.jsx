@@ -210,6 +210,8 @@ function SalesSection({ section, token }) {
   const [customerForm, setCustomerForm] = React.useState({ name: '', contact: '', notes: '' });
   const [saleForm, setSaleForm] = React.useState({ customer_id: '', access_key: '', duration_days: 30, notes: '' });
   const [productForm, setProductForm] = React.useState({ name: '', description: '', price: 0 });
+  const [productFile, setProductFile] = React.useState(null);
+  const [productPreviews, setProductPreviews] = React.useState([]);
   const [error, setError] = React.useState('');
   const [message, setMessage] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -262,7 +264,7 @@ function SalesSection({ section, token }) {
   async function saveProduct(product) {
     setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch(API + '/api/v1/admin/free-fire-products/' + product.id, { method: 'PATCH', headers, body: JSON.stringify({ name: product.name, description: product.description || '', price: Number(product.price), active: product.active }) });
+      const response = await fetch(API + '/api/v1/admin/free-fire-products/' + product.id, { method: 'PATCH', headers, body: JSON.stringify({ name: product.name, description: product.description || '', price: Number(product.price), active: product.active, file_key: product.file_key || null, file_name: product.file_name || null, file_type: product.file_type || null, file_size: product.file_size || null, preview_keys: product.preview_keys || [] }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'No se pudo actualizar el producto.');
       setMessage('Producto actualizado.');
@@ -270,15 +272,29 @@ function SalesSection({ section, token }) {
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
+  async function uploadFreeFireAsset(file, kind) {
+    const response = await fetch(API + '/api/v1/admin/free-fire-products/upload-url', { method: 'POST', headers, body: JSON.stringify({ kind, fileName: file.name, contentType: file.type || 'application/octet-stream', size: file.size }) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.message || 'No se pudo preparar la carga del archivo.');
+    const uploaded = await fetch(body.url, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+    if (!uploaded.ok) throw new Error('No se pudo subir ' + file.name + '. Inténtalo nuevamente.');
+    return body.key;
+  }
   async function addProduct(e) {
     e.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch(API + '/api/v1/admin/free-fire-products', { method: 'POST', headers, body: JSON.stringify({ ...productForm, price: Number(productForm.price) }) });
+      let fileKey = null;
+      if (productFile) fileKey = await uploadFreeFireAsset(productFile, 'file');
+      const previewKeys = [];
+      for (const media of productPreviews) previewKeys.push({ key: await uploadFreeFireAsset(media, media.type.startsWith('video/') ? 'video' : 'image'), kind: media.type.startsWith('video/') ? 'video' : 'image' });
+      const payload = { ...productForm, price: Number(productForm.price), file_key: fileKey, file_name: productFile?.name || null, file_type: productFile?.type || null, file_size: productFile?.size || null, preview_keys: previewKeys };
+      const response = await fetch(API + '/api/v1/admin/free-fire-products', { method: 'POST', headers, body: JSON.stringify(payload) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'No se pudo crear el producto.');
-      setProductForm({ name: '', description: '', price: 0 });
-      setMessage('Producto agregado al catálogo.');
-      await load();
+      setProductForm({ name: '', description: '', price: 0 }); setProductFile(null); setProductPreviews([]);
+      const fileInput = document.getElementById('free-fire-product-file'); const mediaInput = document.getElementById('free-fire-product-media');
+      if (fileInput) fileInput.value = ''; if (mediaInput) mediaInput.value = '';
+      setMessage('Producto y archivos subidos correctamente.'); await load();
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -307,13 +323,17 @@ function SalesSection({ section, token }) {
   </div>;
 
   return <div className="admin-section">
-    <div className="admin-section-head"><div><span className="hero-tag">CATÁLOGO DE ARCHIVOS</span><h2>VENTAS FREE FIRE</h2><p>Administra los productos, descripciones y precios de los archivos que ofrecerás.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
+    <div className="admin-section-head"><div><span className="hero-tag">TU TIENDA DIGITAL · SOLO EL PROPIETARIO PUBLICA</span><h2>VENTAS FREE FIRE</h2><p>Sube los archivos que vendes y añade imágenes o videos para mostrar el producto a los compradores.</p></div><div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}><button className="refresh-button" type="button" onClick={()=>window.open('/tienda','_blank','noopener')}>Ver tienda pública</button><button className="refresh-button" type="button" onClick={load}>Actualizar</button></div></div>
     {error && <div className="auth-error">{error}</div>}{message && <div className="admin-feedback">{message}</div>}
     <form className="panel assign-form" onSubmit={addProduct}><h3>Agregar producto</h3>
       <label>Nombre<input required minLength="2" maxLength="120" value={productForm.name} onChange={e=>setProductForm(v=>({...v,name:e.target.value}))} placeholder="Nombre del archivo"/></label>
       <label>Descripción<textarea maxLength="1000" value={productForm.description} onChange={e=>setProductForm(v=>({...v,description:e.target.value}))}/></label>
       <label>Precio<input type="number" min="0" max="100000" step="0.01" required value={productForm.price} onChange={e=>setProductForm(v=>({...v,price:e.target.value}))}/></label>
-      <button className="auth-submit" disabled={busy}>Agregar al catálogo</button>
+      <label>Archivo que recibirá el comprador (máximo 800 MB)<input id="free-fire-product-file" type="file" onChange={e=>setProductFile(e.target.files?.[0] || null)}/></label>
+      {productFile && <p className="muted">Archivo: {productFile.name} · {(productFile.size/1024/1024).toFixed(2)} MB</p>}
+      <label>Imágenes o videos de muestra (hasta 5)<input id="free-fire-product-media" type="file" accept="image/*,video/*" multiple onChange={e=>setProductPreviews(Array.from(e.target.files || []).slice(0,5))}/></label>
+      {productPreviews.length>0 && <p className="muted">{productPreviews.length} archivo(s) de muestra seleccionados. Imágenes: 15 MB máx.; videos: 200 MB máx. cada uno.</p>}
+      <button className="auth-submit" disabled={busy}>{busy ? 'Subiendo archivos…' : 'Publicar producto en mi tienda'}</button>
     </form>
     <div className="panel admin-table-wrap"><h3>Catálogo Free Fire</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Producto</th><th>Descripción</th><th>Precio</th><th>Visible</th><th></th></tr></thead><tbody>{products.map(p=><ProductAdminRow key={p.id} product={p} busy={busy} onSave={saveProduct}/>)}</tbody></table></div></div>
     <p className="muted">Esta primera parte administra el catálogo. La carga del archivo descargable y el cobro al cliente se integrarán como siguiente paso, cuando definamos el método de entrega y pago.</p>
@@ -1394,6 +1414,20 @@ function UnityWorkspace({ token }) {
     </div>
   </div>;
 }
+function FreeFireStorefront() {
+  const [products, setProducts] = React.useState([]); const [loading, setLoading] = React.useState(true); const [error, setError] = React.useState('');
+  React.useEffect(() => { fetch(API + '/api/v1/store/free-fire').then(async response => { const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || 'No se pudo cargar la tienda.'); setProducts(body.products || []); }).catch(e => setError(e.message)).finally(() => setLoading(false)); }, []);
+  return <main style={{minHeight:'100vh',background:'#090d16',color:'#f8fafc',padding:'28px 18px',fontFamily:'Inter,system-ui,sans-serif'}}><div style={{maxWidth:'1120px',margin:'0 auto'}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'12px',flexWrap:'wrap',marginBottom:'28px'}}><div><div style={{color:'#f87171',fontSize:'12px',fontWeight:800,letterSpacing:'2px'}}>TIENDA OFICIAL</div><h1 style={{margin:'6px 0',fontSize:'clamp(28px,5vw,42px)'}}>FREE FIRE</h1><p style={{color:'#94a3b8',margin:0}}>Archivos digitales publicados por el propietario.</p></div><a href="/" style={{color:'#cbd5e1',textDecoration:'none',border:'1px solid #334155',borderRadius:'10px',padding:'10px 14px'}}>Acceso a mi cuenta</a></div>
+    {loading && <p>Cargando productos…</p>}{error && <p style={{background:'#451a1a',padding:'12px',borderRadius:'10px'}}>{error}</p>}
+    {!loading && !error && products.length===0 && <div style={{border:'1px solid #263244',borderRadius:'16px',padding:'28px',color:'#94a3b8'}}>Todavía no hay productos publicados.</div>}
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,280px),1fr))',gap:'18px'}}>{products.map(product=><article key={product.id} style={{background:'#111827',border:'1px solid #263244',borderRadius:'16px',overflow:'hidden'}}>
+      {product.previews?.length>0 ? <div style={{display:'grid',gridTemplateColumns:product.previews.length>1?'repeat(2,minmax(0,1fr))':'1fr',gap:'3px',background:'#05070c'}}>{product.previews.map((media,i)=>media.kind==='video' ? <video key={i} src={media.url} controls playsInline style={{width:'100%',height:'190px',objectFit:'cover'}}/> : <img key={i} src={media.url} alt={product.name} style={{width:'100%',height:'190px',objectFit:'cover'}}/>)}</div> : <div style={{height:'150px',display:'grid',placeItems:'center',background:'#0b1220',color:'#64748b',fontSize:'13px'}}>Sin imágenes de muestra</div>}
+      <div style={{padding:'18px'}}><h2 style={{fontSize:'20px',margin:'0 0 8px'}}>{product.name}</h2><p style={{color:'#94a3b8',minHeight:'42px',lineHeight:1.5,margin:'0 0 14px'}}>{product.description || 'Archivo digital para Free Fire.'}</p><div style={{fontSize:'22px',fontWeight:800,color:'#fca5a5'}}>US$ {Number(product.price).toFixed(2)}</div><p style={{fontSize:'12px',color:'#64748b',margin:'10px 0 0'}}>Archivo digital · Entrega después de confirmar el pago</p></div>
+    </article>)}</div><footer style={{borderTop:'1px solid #263244',marginTop:'36px',paddingTop:'18px',color:'#64748b',fontSize:'12px'}}>VENTAS FREE FIRE · Tienda digital</footer>
+  </div></main>;
+}
+
 function App() {
   const [session, setSession] = React.useState(null);
   const [checkingSession, setCheckingSession] = React.useState(true);
@@ -1435,6 +1469,7 @@ function App() {
 
   function logout() { localStorage.removeItem('lbm_token'); setSession(null); setActive('Panel principal'); }
 
+  if (window.location.pathname.replace(/\/$/, '') === '/tienda') return <FreeFireStorefront/>;
   if (checkingSession) return <div className="auth-shell"><div className="auth-side"><div className="auth-card"><div className="auth-overline">LIVE BOT MANAGER</div><h2>Comprobando tu sesión</h2><p className="auth-subtitle">Estamos verificando tu acceso seguro.</p></div></div></div>;
   if (!session) return <AuthScreen onAuthenticated={setSession}/>;
 
