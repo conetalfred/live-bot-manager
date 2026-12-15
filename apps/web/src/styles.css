@@ -773,3 +773,42 @@ footer button{color:#d96a72}
 .alfred-module .module-icon.asset-icon img{object-fit:contain!important;padding:10%;border-radius:0!important}
 .alfred-module .module-icon .live-tower-img{display:block;width:100%;height:100%;object-fit:contain;padding:10%}
 .mobile-dock button.selected .atlas-icon.atlas-13{filter:drop-shadow(0 0 6px #ff1f2e)}
+
+/* Ajuste de tamaños para que se vea igual a la referencia y todo quepa sin hacer scroll */
+@media(max-width:620px){
+ .main{padding-top:calc(60px + env(safe-area-inset-top))!important}
+ .topbar{height:calc(60px + env(safe-area-inset-top))!important}
+ .breadcrumb{min-width:0!important;flex:1 1 auto!important}
+ .top-actions{display:flex!important;flex:0 0 auto!important;align-items:center!important}
+ .notification-button{display:inline-flex!important}
+ .content{padding-top:calc(10px + env(safe-area-inset-top))!important;padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}
+ .alfred-hero{height:182px!important;padding:14px 16px!important;margin:0 0 14px!important;border-radius:20px!important}
+ .alfred-hero h2{font-size:21px!important;margin:12px 0 5px!important}
+ .alfred-hero h2 strong{font-size:31px!important;letter-spacing:-1px!important}
+ .alfred-hero p{font-size:11.5px!important;margin:0 0 10px!important;max-width:175px!important;line-height:1.35!important}
+ .alfred-hero .hero-tag{padding:4px 9px!important;font-size:9px!important}
+ .alfred-hero .explore-button{height:34px!important;min-height:0!important;padding:0 16px!important;font-size:12px!important}
+ .alfred-hero-mark{top:34px!important;right:6px!important;width:42%!important;height:125px!important}
+ .hero-ring{display:block!important}
+ .hero-ring .atlas-icon{display:block!important;width:100%!important;height:100%!important}
+ .alfred-section-heading{margin:0 2px 8px!important;min-height:28px!important}
+ .alfred-section-heading[style]{margin-top:14px!important}
+ .alfred-section-heading h3{font-size:17px!important}
+ .alfred-section-heading .section-count{padding:5px 11px!important;font-size:9px!important}
+ .alfred-module-grid{gap:8px!important}
+ .alfred-module{min-height:64px!important;padding:6px 40px 6px 8px!important;gap:10px!important;border-radius:18px!important}
+ .alfred-module .module-icon{width:54px!important;height:54px!important;flex:0 0 54px!important}
+ .alfred-module h4{font-size:14px!important;margin:0 0 3px!important}
+ .alfred-module p{font-size:10.5px!important;line-height:1.3!important}
+ .alfred-module .module-open{width:28px!important;height:28px!important;right:8px!important}
+ .alfred-secondary-grid{gap:8px!important}
+ .alfred-secondary-grid .alfred-module{min-height:76px!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;padding:8px 28px 8px 8px!important;gap:8px!important}
+ .alfred-secondary-grid .alfred-module .module-icon{width:50px!important;height:50px!important;flex:0 0 50px!important}
+ .alfred-secondary-grid .alfred-module .module-copy{width:auto!important}
+ .alfred-secondary-grid .alfred-module h4{font-size:12px!important}
+ .alfred-secondary-grid .alfred-module p{font-size:9px!important}
+ .alfred-secondary-grid .module-open{width:22px!important;height:22px!important;bottom:6px!important;right:6px!important}
+ .mobile-dock{height:62px!important;padding:5px 4px!important;border-radius:22px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important}
+ .mobile-dock button{min-height:48px!important;font-size:10px!important;gap:1px!important}
+ .mobile-dock button .atlas-icon{width:28px!important;height:28px!important}
+}
