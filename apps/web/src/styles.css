@@ -433,3 +433,26 @@ body{background:var(--alfred-black);color:#f4f4f7}
   .alfred-stats b { font-size:15px; }
   .mobile-dock button { font-size:8px; }
 }
+
+/* Mantener visible la barra superior y el botón de menú al desplazarse en móvil */
+@media (max-width: 620px) {
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(8, 7, 10, .97);
+    border-bottom: 1px solid #51202b;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, .24);
+    padding-top: env(safe-area-inset-top);
+    height: calc(54px + env(safe-area-inset-top));
+    flex-shrink: 0;
+    backdrop-filter: blur(16px);
+  }
+  .mobile-menu {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 42px;
+    min-width: 42px;
+    min-height: 42px;
+  }
+}
