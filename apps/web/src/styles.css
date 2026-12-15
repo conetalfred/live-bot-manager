@@ -812,3 +812,11 @@ footer button{color:#d96a72}
  .mobile-dock button{min-height:48px!important;font-size:10px!important;gap:1px!important}
  .mobile-dock button .atlas-icon{width:28px!important;height:28px!important}
 }
+
+/* Flecha y detalle rojo de las tarjetas igual que la referencia */
+@media(max-width:620px){
+ .alfred-module .module-open{border:1.5px solid #e8142c!important;background:radial-gradient(circle at 50% 40%,#5c0b16,#1b0408 85%)!important;color:#fff!important;box-shadow:0 0 6px rgba(255,20,44,.35)!important;display:grid!important;place-items:center!important;padding:0!important}
+ .alfred-module .module-open svg{width:17px!important;height:17px!important;stroke-width:2.6!important}
+ .alfred-secondary-grid .alfred-module .module-open svg{width:14px!important;height:14px!important}
+ .alfred-module:after{top:auto!important;left:auto!important;right:0!important;bottom:0!important;width:42%!important;height:60%!important;border-top:0!important;border-left:0!important;border-right:2px solid #ff1a30!important;border-bottom:2px solid #ff1a30!important;border-bottom-right-radius:18px!important;transform:none!important;filter:drop-shadow(0 0 4px #f00)!important;-webkit-mask-image:linear-gradient(135deg,transparent 45%,#000 100%)!important;mask-image:linear-gradient(135deg,transparent 45%,#000 100%)!important;background:radial-gradient(circle at 100% 100%,rgba(255,0,30,.28),transparent 65%)!important}
+}
