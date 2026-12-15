@@ -739,8 +739,10 @@ app.get('/api/v1/store/free-fire', requireDatabase, async (_req, res, next) => {
     const result = await pool.query("SELECT id,name,description,price,preview_keys,file_name,file_size FROM free_fire_products WHERE active = TRUE ORDER BY name");
     const products = await Promise.all(result.rows.map(async product => ({
       id: product.id, name: product.name, description: product.description, price: product.price,
-      file_name: product.file_name, file_size: product.file_size,
-      previews: await Promise.all((Array.isArray(product.preview_keys) ? product.preview_keys : []).map(freeFireReadUrl))
+      previews: await Promise.all((Array.isArray(product.preview_keys) ? product.preview_keys : []).map(async item => ({
+        kind: typeof item === 'string' ? 'image' : (item.kind || 'image'),
+        url: await freeFireReadUrl(typeof item === 'string' ? item : item.key)
+      })))
     })));
     res.json({ products });
   } catch (error) { next(error); }
@@ -768,7 +770,10 @@ app.get('/api/v1/admin/free-fire-products', requireDatabase, authenticate, requi
   try {
     const result = await pool.query('SELECT id,name,description,price,active,file_key,file_name,file_type,file_size,preview_keys,created_at,updated_at FROM free_fire_products ORDER BY name');
     const products = await Promise.all(result.rows.map(async product => ({
-      ...product, preview_urls: await Promise.all((Array.isArray(product.preview_keys) ? product.preview_keys : []).map(freeFireReadUrl))
+      ...product, preview_media: await Promise.all((Array.isArray(product.preview_keys) ? product.preview_keys : []).map(async item => ({
+        kind: typeof item === 'string' ? 'image' : (item.kind || 'image'),
+        url: await freeFireReadUrl(typeof item === 'string' ? item : item.key)
+      })))
     })));
     res.json({ products });
   } catch (error) { next(error); }
@@ -784,7 +789,7 @@ app.post('/api/v1/admin/free-fire-products', requireDatabase, authenticate, requ
     const fileSize = req.body?.file_size == null ? null : Number(req.body.file_size);
     const previewKeys = Array.isArray(req.body?.preview_keys) ? req.body.preview_keys : [];
     if (name.length < 2 || name.length > 120 || description.length > 1000 || !Number.isFinite(price) || price < 0 || price > 100000 ||
-        (fileKey && !validFreeFireKey(fileKey)) || previewKeys.length > 5 || previewKeys.some(key => !validFreeFireKey(key)) ||
+        (fileKey && !validFreeFireKey(fileKey)) || previewKeys.length > 5 || previewKeys.some(item => !item || !validFreeFireKey(typeof item === 'string' ? item : item.key) || !['image','video'].includes(typeof item === 'string' ? 'image' : item.kind)) ||
         (fileSize !== null && (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 800 * 1024 * 1024))) {
       return res.status(400).json({ error: 'invalid_product', message: 'Revisa el nombre, descripción, precio y archivos del producto.' });
     }
