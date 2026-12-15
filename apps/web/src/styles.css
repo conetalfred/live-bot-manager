@@ -434,13 +434,19 @@ body{background:var(--alfred-black);color:#f4f4f7}
   .mobile-dock button { font-size:8px; }
 }
 
-/* Mantener visible la barra superior y el botón de menú al desplazarse en móvil */
+/* Barra superior fija: el menú de tres rayas no desaparece al desplazarse */
 @media (max-width: 620px) {
+  .main {
+    padding-top: calc(54px + env(safe-area-inset-top));
+  }
   .topbar {
-    position: sticky;
+    position: fixed;
     top: 0;
-    z-index: 50;
-    background: rgba(8, 7, 10, .97);
+    left: 0;
+    right: 0;
+    width: 100%;
+    z-index: 20;
+    background: rgba(8, 7, 10, .98);
     border-bottom: 1px solid #51202b;
     box-shadow: 0 5px 18px rgba(0, 0, 0, .24);
     padding-top: env(safe-area-inset-top);
