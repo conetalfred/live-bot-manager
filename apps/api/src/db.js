@@ -156,9 +156,19 @@ export async function initializeDatabase() {
       description VARCHAR(1000),
       price NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (price >= 0),
       active BOOLEAN NOT NULL DEFAULT TRUE,
+      file_key TEXT,
+      file_name VARCHAR(255),
+      file_type VARCHAR(160),
+      file_size BIGINT,
+      preview_keys JSONB NOT NULL DEFAULT '[]'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE free_fire_products ADD COLUMN IF NOT EXISTS file_key TEXT;
+    ALTER TABLE free_fire_products ADD COLUMN IF NOT EXISTS file_name VARCHAR(255);
+    ALTER TABLE free_fire_products ADD COLUMN IF NOT EXISTS file_type VARCHAR(160);
+    ALTER TABLE free_fire_products ADD COLUMN IF NOT EXISTS file_size BIGINT;
+    ALTER TABLE free_fire_products ADD COLUMN IF NOT EXISTS preview_keys JSONB NOT NULL DEFAULT '[]'::jsonb;
     DELETE FROM free_fire_products older
     USING free_fire_products newer
     WHERE older.name = newer.name AND older.id > newer.id;
