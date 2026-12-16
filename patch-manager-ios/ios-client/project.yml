@@ -1,0 +1,19 @@
+name: PatchClient
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  PatchClient:
+    type: application
+    platform: iOS
+    sources:
+      - path: App.swift
+      - path: ../shared/PatchAPI.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.livebot.patchclient
+        PRODUCT_NAME: Patch Client
+        INFOPLIST_KEY_CFBundleDisplayName: Patch Client
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
