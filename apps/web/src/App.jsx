@@ -987,7 +987,7 @@ function UnityWorkspace({ token }) {
       const disposition = response.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="?([^";]+)"?/i);
       const filename = match ? match[1] : dumpBundle.name;
-      setUabePending({ file: blob, filename });
+      setUabePending({ file: blob, filename: dumpBundle.name });
       extractedFor.current = null;
       setDumpBundle(new File([blob], dumpBundle.name, { type: 'application/octet-stream' }));
       setDumpMessage((label || 'Listo.') + ' Cambios aplicados al archivo. Pulsa «Guardar archivo» para descargarlo.');
@@ -1430,17 +1430,12 @@ function UnityWorkspace({ token }) {
             <div className="ua-search"><label htmlFor="ua-q">Search:</label><input id="ua-q" value={dumpSearch} onChange={e=>setDumpSearch(e.target.value)} placeholder="Buscar archivo…"/><button type="button" aria-label="Buscar" onClick={()=>document.querySelector('.ua-search input')?.focus()}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></div>
             {uabeShowTypes && <div className="uabe-chips">{['', ...[...new Set(dumpIndex.map(i=>i.type))].sort()].map(t=><button type="button" key={t||'all'} className={uabeType===t?'on':''} onClick={()=>setUabeType(t)}>{t||'Todos'}</button>)}</div>}
             {(dumpError || uabeNotice || dumpMessage) && <div className={'ua-note' + (dumpError ? ' err' : '')}>{dumpError || uabeNotice || dumpMessage}</div>}
-            {selectedDump && <div className="ua-sel">
+            {selectedDump && (preview || uabePending || !dumpEntry || dumpPick) && <div className="ua-sel">
               {preview && <img src={preview.url} alt={'Vista previa de ' + preview.file.name}/>}
               <b>{selectedDump.name || (selectedDump.type + ' #' + selectedDump.pathId)}</b>
               {imageMatches.length > 1 && <select aria-label="Imagen con este nombre" value={imagePick} onChange={e=>setImagePick(Number(e.target.value))}>{imageMatches.map((image,i)=><option key={image.path} value={i}>{image.filename} ({i+1})</option>)}</select>}
-              {preview && <button type="button" onClick={()=>saveToDevice(preview.file)}>Exportar imagen</button>}
               {!preview && zipDumps.length > 0 && (!dumpEntry || dumpPick) && <select aria-label="Elegir dump" value={dumpPick} onChange={e=>setDumpPick(e.target.value)}><option value="">Elegir dump…</option>{(dumpMatches.length ? dumpMatches : zipDumps).map(entry=><option key={entry.path} value={entry.path}>{entry.filename}</option>)}</select>}
-              {dumpEntry ? <>
-                <button type="button" disabled={dumpBusy||editingDumpBusy} onClick={openSelectedForEdit}>Ver / editar dump</button>
-                <button type="button" disabled={dumpBusy} onClick={chooseDumpToImport}>Importar dump</button>
-                <button type="button" onClick={exportSelectedDump}>Exportar dump</button>
-              </> : !preview && <span>{dumpBusy ? 'Procesando…' : zipDumps.length ? 'Elige la dump de este objeto en la lista.' : 'El ZIP no trae dumps.'}</span>}
+              {!dumpEntry && !preview && <span>{dumpBusy ? 'Procesando…' : zipDumps.length ? 'Elige la dump de este objeto en la lista.' : 'El ZIP no trae dumps.'}</span>}
               {uabePending && <button type="button" className="save" disabled={dumpBusy} onClick={savePendingFile}>Guardar archivo</button>}
             </div>}
             {(()=>{const sorters={name:(a,b)=>String(a.name).localeCompare(String(b.name)),size:(a,b)=>Number(b.size)-Number(a.size),path:(a,b)=>String(a.pathId).localeCompare(String(b.pathId),undefined,{numeric:true})};
