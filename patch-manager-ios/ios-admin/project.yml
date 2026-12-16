@@ -1,0 +1,19 @@
+name: PatchAdmin
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  PatchAdmin:
+    type: application
+    platform: iOS
+    sources:
+      - path: App.swift
+      - path: ../shared/PatchAPI.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.livebot.patchadmin
+        PRODUCT_NAME: Patch Admin
+        INFOPLIST_KEY_CFBundleDisplayName: Patch Admin
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
