@@ -1117,3 +1117,19 @@ footer button{color:#d96a72}
  .full .ua-btn{padding:6px 4px;gap:3px}
  .full .ua-note{min-height:0}
 }
+
+.ua-sel{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;min-width:0}
+.ua-sel img{width:44px;height:44px;object-fit:contain;border:1px solid #ff1a30;border-radius:8px;background:repeating-conic-gradient(#333 0 25%,#111 0 50%) 0/12px 12px}
+.ua-sel b{flex:1;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ua-sel button,.ua-sel select{padding:7px 10px;border-radius:9px;border:1px solid #6b0b16;background:#111114;color:#fff;font-size:12px}
+.ua-sel button.save{background:linear-gradient(#ff2a3f,#a30f1f);border-color:#ff1a30;font-weight:700}
+.ua-sel button:disabled{opacity:.4}
+@media (orientation:landscape) and (min-width:640px){
+ .full .ua-note{display:block}
+ .full .uabe-editor{display:flex!important;flex-direction:column}
+ .full .uabe-editor textarea{flex:1 0 110px;min-height:110px!important;font-size:16px!important}
+ .full .uabe-editor p{display:none}
+}
+@media (orientation:landscape) and (min-width:640px) and (max-width:960px){
+ .full .ua-btn{font-size:11px;padding:5px 2px;gap:2px}.full .ua-btn .uic{transform:scale(.72);margin:-4px}
+}
