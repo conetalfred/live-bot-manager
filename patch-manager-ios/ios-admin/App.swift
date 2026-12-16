@@ -6,7 +6,7 @@ struct PatchAdminApp: App {
 }
 
 struct AdminView: View {
-    @AppStorage("patch.admin.token") private var token = ""
+    @State private var token = ""
     @State private var patches: [PatchRecord] = []
     @State private var name = ""
     @State private var detail = ""
