@@ -22,6 +22,7 @@ export function FreeFireStore({ api }) {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
   const [query, setQuery] = React.useState('');
+  const [sort, setSort] = React.useState('new');
   const [open, setOpen] = React.useState(null);
   const [shot, setShot] = React.useState(0);
   React.useEffect(() => {
@@ -31,26 +32,31 @@ export function FreeFireStore({ api }) {
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [api]);
-  const list = products.filter(p => (p.name + ' ' + (p.description || '')).toLowerCase().includes(query.trim().toLowerCase()));
+  const sorters = { new: (a, b) => Number(b.id) - Number(a.id), price: (a, b) => Number(a.price) - Number(b.price), az: (a, b) => String(a.name).localeCompare(String(b.name)) };
+  const list = products.filter(p => (p.name + ' ' + (p.description || '')).toLowerCase().includes(query.trim().toLowerCase())).sort(sorters[sort]);
   const pick = p => { setOpen(p); setShot(0); };
+  const Cover = ({ p }) => p.previews?.[0] ? <Media item={p.previews[0]}/> : <div className="store-cover"><img src="/assets/alfred_ios/icons/logo.webp" alt=""/><b>{(p.name || '?').trim().charAt(0).toUpperCase()}</b></div>;
   return <div className="store">
-    <div className="store-head"><div><span className="hero-tag">CATÁLOGO · FREE FIRE</span><h2>Venta de Archivos</h2><p>Todos los archivos disponibles. Toca uno para ver las imágenes, el video y el precio.</p></div>
-      <input className="store-search" type="search" placeholder="Buscar archivo…" value={query} onChange={e => setQuery(e.target.value)}/></div>
+    <div className="store-head"><div><span className="hero-tag">CATÁLOGO · FREE FIRE</span><h2>Venta de Archivos</h2><p>Toca un archivo para ver las imágenes, el video y el precio.</p></div></div>
+    <div className="store-bar">
+      <div className="store-searchbox"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" placeholder="Buscar archivo…" value={query} onChange={e => setQuery(e.target.value)}/></div>
+      <div className="store-chips">{[['new', 'Nuevos'], ['price', 'Precio'], ['az', 'A–Z']].map(([k, t]) => <button type="button" key={k} className={sort === k ? 'chip active' : 'chip'} onClick={() => setSort(k)}>{t}</button>)}<span className="store-count">{list.length} {list.length === 1 ? 'archivo' : 'archivos'}</span></div>
+    </div>
     {loading && <div className="store-empty">Cargando archivos…</div>}
     {error && <div className="auth-error">{error}</div>}
     {!loading && !error && !list.length && <div className="store-empty">{products.length ? 'No hay archivos que coincidan con tu búsqueda.' : 'Todavía no hay archivos publicados.'}</div>}
-    {!!list.length && <><p className="store-count">{list.length} {list.length === 1 ? 'archivo' : 'archivos'}</p>
-      <div className="store-grid">{list.map(p => <article className="store-card" key={p.id} onClick={() => pick(p)} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && pick(p)}>
-        <div className="store-thumb"><Media item={p.previews?.[0]}/>{p.previews?.length > 1 && <span className="store-badge">+{p.previews.length - 1}</span>}</div>
-        <div className="store-body"><h3>{p.name}</h3>{p.description && <p>{p.description}</p>}<div className="store-foot"><b>{money(p.price)}</b><span>Ver detalle</span></div></div>
-      </article>)}</div></>}
+    {!!list.length && <div className="store-grid">{list.map((p, i) => <article className={'store-card' + (i === 0 && !query ? ' featured' : '')} key={p.id} onClick={() => pick(p)} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && pick(p)}>
+      <div className="store-thumb"><Cover p={p}/><span className="store-tag">{money(p.price)}</span>{i === 0 && !query && <span className="store-star">★ Destacado</span>}{p.previews?.length > 1 && <span className="store-badge">+{p.previews.length - 1}</span>}</div>
+      <div className="store-body"><h3>{p.name}</h3><span className="store-mini">Comprar</span></div>
+    </article>)}</div>}
     {open && <div className="store-modal" onClick={() => setOpen(null)}><div className="store-sheet" onClick={e => e.stopPropagation()}>
+      <span className="store-grab"/>
       <button className="store-close" type="button" onClick={() => setOpen(null)} aria-label="Cerrar">×</button>
-      <div className="store-stage"><Media item={open.previews?.[shot]} controls/></div>
+      <div className="store-stage">{open.previews?.[shot] ? <Media item={open.previews[shot]} controls/> : <Cover p={open}/>}</div>
       {open.previews?.length > 1 && <div className="store-strip">{open.previews.map((m, i) => <button type="button" key={i} className={i === shot ? 'on' : ''} onClick={() => setShot(i)}><Media item={m}/></button>)}</div>}
-      <h3>{open.name}</h3><div className="store-price">{money(open.price)}</div>
+      <h3>{open.name}</h3>
       {open.description && <p>{open.description}</p>}
-      <BuyButton text={'Hola, quiero comprar el archivo: ' + open.name}/>
+      <div className="store-buyrow"><div className="store-price">{money(open.price)}</div><div className="store-buywrap"><BuyButton text={'Hola, quiero comprar el archivo: ' + open.name}/></div></div>
     </div></div>}
   </div>;
 }
