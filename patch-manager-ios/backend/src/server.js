@@ -1,0 +1,149 @@
+import crypto from 'node:crypto';
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import multer from 'multer';
+import pg from 'pg';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { z } from 'zod';
+
+const { Pool } = pg;
+const app = express();
+const port = Number(process.env.PORT || 3000);
+const bucket = process.env.S3_BUCKET || 'patch-files';
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false } });
+const s3 = new S3Client({
+  region: process.env.S3_REGION || process.env.AWS_REGION || 'iad',
+  endpoint: process.env.S3_ENDPOINT,
+  forcePathStyle: true,
+  credentials: process.env.S3_ACCESS_KEY_ID ? { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY } : undefined
+});
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024, files: 1 } });
+const metadataSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  description: z.string().max(1000).optional().default(''),
+  category: z.enum(['Free Fire', 'Free Fire Max']).default('Free Fire'),
+  route: z.string().trim().min(1).max(1024)
+});
+
+app.disable('x-powered-by');
+app.use(helmet());
+app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') || true }));
+app.use(express.json({ limit: '1mb' }));
+
+function requireAdmin(req, res, next) {
+  const expected = process.env.PATCH_ADMIN_TOKEN;
+  const supplied = (req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+  if (!expected) return res.status(503).json({ error: 'admin_not_configured' });
+  const a = Buffer.from(supplied); const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'unauthorized' });
+  next();
+}
+
+async function ensureSchema() {
+  const fs = await import('node:fs/promises');
+  const sql = await fs.readFile(new URL('../sql/schema.sql', import.meta.url), 'utf8');
+  await pool.query(sql);
+}
+
+app.get('/health', async (_req, res) => {
+  try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'patch-api' }); }
+  catch { res.status(503).json({ ok: false, service: 'patch-api' }); }
+});
+
+app.get('/v1/patches', async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, description, category, route, original_filename, content_type, size_bytes, sha256, version, created_at, updated_at
+       FROM patches WHERE enabled = TRUE AND ($1::text IS NULL OR category = $1) ORDER BY created_at DESC`,
+      [req.query.category || null]
+    );
+    res.set('Cache-Control', 'no-store').json({ patches: rows });
+  } catch (e) { next(e); }
+});
+
+app.get('/v1/patches/:id/download', async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('SELECT storage_key, original_filename FROM patches WHERE id=$1 AND enabled=TRUE', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'patch_not_found' });
+    const safeName = rows[0].original_filename.replace(/["\\\\\\r\\n]/g, '_');
+    const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: rows[0].storage_key, ResponseContentDisposition: `attachment; filename="${safeName}"` }), { expiresIn: 300 });
+    res.json({ url, expiresIn: 300 });
+  } catch (e) { next(e); }
+});
+
+app.post('/v1/admin/patches', requireAdmin, upload.single('file'), async (req, res, next) => {
+  let uploadedKey;
+  try {
+    if (!req.file) return res.status(400).json({ error: 'file_required' });
+    const meta = metadataSchema.parse(req.body);
+    const id = crypto.randomUUID();
+    const sha256 = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+    uploadedKey = `patches/${id}/v1/${crypto.randomUUID()}`;
+    await s3.send(new PutObjectCommand({ Bucket: bucket, Key: uploadedKey, Body: req.file.buffer, ContentType: req.file.mimetype || 'application/octet-stream' }));
+    const { rows } = await pool.query(
+      `INSERT INTO patches (id,name,description,category,route,storage_key,original_filename,content_type,size_bytes,sha256)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       RETURNING id,name,description,category,route,original_filename,size_bytes,sha256,version,enabled,created_at,updated_at`,
+      [id, meta.name, meta.description, meta.category, meta.route, uploadedKey, req.file.originalname, req.file.mimetype || 'application/octet-stream', req.file.size, sha256]
+    );
+    await pool.query('INSERT INTO patch_versions (patch_id,version,storage_key,original_filename,size_bytes,sha256) VALUES ($1,1,$2,$3,$4,$5)', [id, uploadedKey, req.file.originalname, req.file.size, sha256]);
+    res.status(201).json({ patch: rows[0] });
+  } catch (e) {
+    if (uploadedKey) await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: uploadedKey })).catch(() => {});
+    next(e);
+  }
+});
+
+app.patch('/v1/admin/patches/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const allowed = z.object({ name: z.string().trim().min(1).max(100).optional(), description: z.string().max(1000).optional(), category: z.enum(['Free Fire','Free Fire Max']).optional(), route: z.string().trim().min(1).max(1024).optional(), enabled: z.boolean().optional() }).strict().parse(req.body);
+    const keys = Object.keys(allowed);
+    if (!keys.length) return res.status(400).json({ error: 'no_changes' });
+    const sets = keys.map((key, i) => `${key}=$${i+2}`);
+    const values = keys.map(k => allowed[k]);
+    const { rows } = await pool.query(`UPDATE patches SET ${sets.join(',')}, updated_at=NOW() WHERE id=$1 RETURNING *`, [req.params.id, ...values]);
+    if (!rows[0]) return res.status(404).json({ error: 'patch_not_found' });
+    res.json({ patch: rows[0] });
+  } catch (e) { next(e); }
+});
+
+app.put('/v1/admin/patches/:id/file', requireAdmin, upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'file_required' });
+    const client = await pool.connect();
+    let newKey;
+    try {
+      await client.query('BEGIN');
+      const current = await client.query('SELECT * FROM patches WHERE id=$1 FOR UPDATE', [req.params.id]);
+      if (!current.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'patch_not_found' }); }
+      const patch = current.rows[0]; const version = patch.version + 1;
+      const sha256 = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+      newKey = `patches/${patch.id}/v${version}/${crypto.randomUUID()}`;
+      await s3.send(new PutObjectCommand({ Bucket: bucket, Key: newKey, Body: req.file.buffer, ContentType: req.file.mimetype || 'application/octet-stream' }));
+      await client.query('INSERT INTO patch_versions (patch_id,version,storage_key,original_filename,size_bytes,sha256) VALUES ($1,$2,$3,$4,$5,$6)', [patch.id, version, newKey, req.file.originalname, req.file.size, sha256]);
+      const updated = await client.query('UPDATE patches SET storage_key=$2,original_filename=$3,content_type=$4,size_bytes=$5,sha256=$6,version=$7,updated_at=NOW() WHERE id=$1 RETURNING *', [patch.id,newKey,req.file.originalname,req.file.mimetype || 'application/octet-stream',req.file.size,sha256,version]);
+      await client.query('COMMIT');
+      res.json({ patch: updated.rows[0] });
+    } catch (e) { await client.query('ROLLBACK'); if (newKey) await s3.send(new DeleteObjectCommand({Bucket:bucket,Key:newKey})).catch(()=>{}); throw e; }
+    finally { client.release(); }
+  } catch (e) { next(e); }
+});
+
+app.delete('/v1/admin/patches/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('UPDATE patches SET enabled=FALSE,updated_at=NOW() WHERE id=$1 RETURNING id', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'patch_not_found' });
+    res.status(204).end();
+  } catch (e) { next(e); }
+});
+
+app.use((err, _req, res, _next) => {
+  if (err instanceof z.ZodError) return res.status(400).json({ error: 'invalid_input', details: err.issues });
+  if (err instanceof multer.MulterError) return res.status(413).json({ error: 'upload_too_large' });
+  console.error(err);
+  res.status(500).json({ error: 'internal_error' });
+});
+
+ensureSchema().then(() => app.listen(port, '0.0.0.0', () => console.log(`patch-api listening on ${port}`))).catch(err => { console.error('Database initialization failed', err); process.exit(1); });
