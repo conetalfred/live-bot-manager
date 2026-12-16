@@ -1133,3 +1133,5 @@ footer button{color:#d96a72}
 @media (orientation:landscape) and (min-width:640px) and (max-width:960px){
  .full .ua-btn{font-size:11px;padding:5px 2px;gap:2px}.full .ua-btn .uic{transform:scale(.72);margin:-4px}
 }
+.ua-sel select{max-width:220px;min-width:0}
+.full .ua-sel{flex-wrap:nowrap;overflow-x:auto}.full .ua-sel>*{flex:0 0 auto}.full .ua-sel b{flex:1 0 90px;max-width:200px}

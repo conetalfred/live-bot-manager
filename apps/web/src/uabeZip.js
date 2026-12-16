@@ -37,3 +37,36 @@ export async function readZipImage(blob, entry) {
   const ext = entry.filename.split('.').pop().toLowerCase();
   return new File([data], entry.filename, { type: ext === 'jpg' ? 'image/jpeg' : 'image/' + ext });
 }
+
+// Lee de cada dump su tipo y su m_Name para relacionarla con su objeto sin depender del nombre del archivo.
+export async function describeDumps(blob, entries) {
+  const out = [];
+  for (const entry of entries) {
+    if (!entry.dump) { out.push(entry); continue; }
+    const text = await (await readZipImage(blob, entry)).text();
+    out.push({ ...entry, type: text.match(/^\uFEFF?\d+ (\S+) Base/)?.[1] || '', name: text.match(/^ [01] string m_Name = "(.*)"\r?$/m)?.[1] || '' });
+  }
+  return out;
+}
+
+export function findDumps(dumps, item) {
+  const id = String(item.pathId);
+  const cab = String(item.sourceFile || '').match(/[a-f0-9]{32}/i)?.[0]?.toLowerCase();
+  const narrow = list => (list.length > 1 && cab && list.some(d => d.path.toLowerCase().includes(cab)) ? list.filter(d => d.path.toLowerCase().includes(cab)) : list);
+  const escaped = id.replace(/[^-\d]/g, '');
+  const byId = narrow(dumps.filter(d => new RegExp('(^|[^0-9])' + (escaped.startsWith('-') ? '' : '-?') + escaped + '([^0-9]|$)').test(d.filename)));
+  if (byId.length === 1) return byId;
+  const sameType = dumps.filter(d => d.type === item.type);
+  const byName = narrow(sameType.filter(d => item.name && d.name === item.name));
+  if (byName.length) return byName;
+  if (sameType.length === 1) return sameType;
+  return [];
+}
+
+export function uploadName(entry, item) {
+  const id = String(item.pathId);
+  const current = entry.filename.match(/-(-?\d+)(?:\(\d+\))?\.txt$/i)?.[1];
+  if (current === id) return entry.filename;
+  const safe = String(item.name || item.type || 'objeto').replace(/[\\/:*?"<>|\r\n]/g, '_');
+  return safe + '-' + id + '.txt';
+}

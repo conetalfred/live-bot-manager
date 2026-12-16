@@ -10,7 +10,7 @@ const configuredApi = (import.meta.env.VITE_API_URL || 'https://live-bot-manager
 const API = configuredApi.replace(/^https:\/\/live-bot-managerapi-production\.up\.railway\.app(?=\/|$)/i, 'https://live-bot-managerapi-production-328864f4.up.railway.app').replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
 import { FreeFireStore, NexPoxyStore } from './Store.jsx';
 import { UabeExplorer, UIcon, UabeMenuBar } from './UabeParts.jsx';
-import { listZipImages, readZipImage } from './uabeZip.js';
+import { listZipImages, readZipImage, describeDumps, findDumps, uploadName } from './uabeZip.js';
 const navigation = [
   [LayoutDashboard, 'Panel principal'],
   [CreditCard, 'VENTAS FREE FIRE'],
@@ -885,7 +885,7 @@ function UnityWorkspace({ token }) {
   React.useEffect(() => {
     let off = false;
     setZipImages([]);
-    if (dumpDownload?.blob) listZipImages(dumpDownload.blob).then(list => { if (!off) setZipImages(list); }).catch(() => {});
+    if (dumpDownload?.blob) listZipImages(dumpDownload.blob).then(list => describeDumps(dumpDownload.blob, list)).then(list => { if (!off) setZipImages(list); }).catch(() => {});
     return () => { off = true; };
   }, [dumpDownload?.blob]);
 
@@ -899,16 +899,8 @@ function UnityWorkspace({ token }) {
   React.useEffect(() => { setImagePick(0); setDumpPick(''); }, [selectedDump?.key]);
 
   const zipDumps = React.useMemo(() => zipImages.filter(entry => entry.dump), [zipImages]);
-  const dumpEntry = React.useMemo(() => {
-    if (!selectedDump) return null;
-    if (dumpPick) return zipDumps.find(entry => entry.path === dumpPick) || null;
-    const id = String(selectedDump.pathId).replace(/[^-\d]/g, '');
-    const ending = new RegExp('-' + id + '(\\(\\d+\\))?\\.(txt|json)$', 'i');
-    let found = zipDumps.filter(entry => ending.test(entry.filename));
-    const cab = String(selectedDump.sourceFile || '').match(/[a-f0-9]{32}/i)?.[0]?.toLowerCase();
-    if (found.length > 1 && cab) found = found.filter(entry => entry.path.toLowerCase().includes(cab));
-    return found.length === 1 ? found[0] : null;
-  }, [zipDumps, selectedDump, dumpPick]);
+  const dumpMatches = React.useMemo(() => selectedDump ? findDumps(zipDumps, selectedDump) : [], [zipDumps, selectedDump]);
+  const dumpEntry = (dumpPick && zipDumps.find(entry => entry.path === dumpPick)) || (dumpMatches.length === 1 ? dumpMatches[0] : null);
 
   React.useEffect(() => {
     let off = false, url = '';
@@ -1008,7 +1000,8 @@ function UnityWorkspace({ token }) {
 
   async function fetchSelectedDumpFile() {
     if (!dumpEntry || !dumpDownload?.blob) throw new Error('No se encontró la dump de este objeto.');
-    return readZipImage(dumpDownload.blob, dumpEntry);
+    const file = await readZipImage(dumpDownload.blob, dumpEntry);
+    return new File([file], uploadName(dumpEntry, selectedDump), { type: 'text/plain' });
   }
 
   async function openSelectedForEdit() {
@@ -1034,7 +1027,7 @@ function UnityWorkspace({ token }) {
     const match = file.name.match(/-(-?\d+)(?:\(\d+\))?\.txt$/i);
     const wantedCab = String(selectedDump.sourceFile || '').match(/[a-f0-9]{32}/i)?.[0]?.toLowerCase();
     const fileCab = file.name.match(/cab-([a-f0-9]{32})/i)?.[1]?.toLowerCase();
-    if (file.name !== dumpEntry?.filename && (!match || match[1] !== pathId || (wantedCab && fileCab && wantedCab !== fileCab))) {
+    if (file.name !== uploadName(dumpEntry, selectedDump) && (!match || match[1] !== pathId || (wantedCab && fileCab && wantedCab !== fileCab))) {
       setDumpError('Esa dump no corresponde al objeto seleccionado de este archivo (Path ID ' + pathId + '). Elige la dump exportada de este mismo objeto.');
       return;
     }
@@ -1442,12 +1435,12 @@ function UnityWorkspace({ token }) {
               <b>{selectedDump.name || (selectedDump.type + ' #' + selectedDump.pathId)}</b>
               {imageMatches.length > 1 && <select aria-label="Imagen con este nombre" value={imagePick} onChange={e=>setImagePick(Number(e.target.value))}>{imageMatches.map((image,i)=><option key={image.path} value={i}>{image.filename} ({i+1})</option>)}</select>}
               {preview && <button type="button" onClick={()=>saveToDevice(preview.file)}>Exportar imagen</button>}
-              {!preview && zipDumps.length > 0 && (!dumpEntry || dumpPick) && <select aria-label="Elegir dump" value={dumpPick} onChange={e=>setDumpPick(e.target.value)}><option value="">Elegir dump…</option>{zipDumps.map(entry=><option key={entry.path} value={entry.path}>{entry.filename}</option>)}</select>}
+              {!preview && zipDumps.length > 0 && (!dumpEntry || dumpPick) && <select aria-label="Elegir dump" value={dumpPick} onChange={e=>setDumpPick(e.target.value)}><option value="">Elegir dump…</option>{(dumpMatches.length ? dumpMatches : zipDumps).map(entry=><option key={entry.path} value={entry.path}>{entry.filename}</option>)}</select>}
               {dumpEntry ? <>
                 <button type="button" disabled={dumpBusy||editingDumpBusy} onClick={openSelectedForEdit}>Ver / editar dump</button>
                 <button type="button" disabled={dumpBusy} onClick={chooseDumpToImport}>Importar dump</button>
                 <button type="button" onClick={exportSelectedDump}>Exportar dump</button>
-              </> : !preview && <span>{dumpBusy ? 'Procesando…' : zipDumps.length ? 'No se identificó la dump automáticamente.' : 'El ZIP no trae dumps.'}</span>}
+              </> : !preview && <span>{dumpBusy ? 'Procesando…' : zipDumps.length ? 'Elige la dump de este objeto en la lista.' : 'El ZIP no trae dumps.'}</span>}
               {uabePending && <button type="button" className="save" disabled={dumpBusy} onClick={savePendingFile}>Guardar archivo</button>}
             </div>}
             {(()=>{const sorters={name:(a,b)=>String(a.name).localeCompare(String(b.name)),size:(a,b)=>Number(b.size)-Number(a.size),path:(a,b)=>String(a.pathId).localeCompare(String(b.pathId),undefined,{numeric:true})};
