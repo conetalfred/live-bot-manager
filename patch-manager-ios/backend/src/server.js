@@ -34,7 +34,7 @@ app.use(express.json({ limit: '1mb' }));
 
 function requireAdmin(req, res, next) {
   const expected = process.env.PATCH_ADMIN_TOKEN;
-  const supplied = (req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+  const supplied = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!expected) return res.status(503).json({ error: 'admin_not_configured' });
   const a = Buffer.from(supplied); const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'unauthorized' });
