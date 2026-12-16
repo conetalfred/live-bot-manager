@@ -9,7 +9,7 @@ import { ChevronRight,
 const configuredApi = (import.meta.env.VITE_API_URL || 'https://live-bot-managerapi-production-328864f4.up.railway.app').trim().split(/[?#]/, 1)[0];
 const API = configuredApi.replace(/^https:\/\/live-bot-managerapi-production\.up\.railway\.app(?=\/|$)/i, 'https://live-bot-managerapi-production-328864f4.up.railway.app').replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
 import { FreeFireStore, NexPoxyStore } from './Store.jsx';
-import { UabeSidebar } from './UabeParts.jsx';
+import { UabeSidebar, UabeExplorer, UIcon } from './UabeParts.jsx';
 const navigation = [
   [LayoutDashboard, 'Panel principal'],
   [CreditCard, 'VENTAS FREE FIRE'],
@@ -768,6 +768,7 @@ function UnityWorkspace({ token }) {
   const [dumpSaveBusy, setDumpSaveBusy] = React.useState(false);
   const [dumpIndex, setDumpIndex] = React.useState([]);
   const [uabeType, setUabeType] = React.useState('');
+  const [uabeFile, setUabeFile] = React.useState('');
   const [dumpFiles, setDumpFiles] = React.useState([]);
   const [dumpDownloadToken, setDumpDownloadToken] = React.useState('');
   const [dumpSearch, setDumpSearch] = React.useState('');
@@ -1230,22 +1231,31 @@ function UnityWorkspace({ token }) {
           <button className="refresh-button" type="button" onClick={()=>downloadSingleDump(item,index)}>Descargar</button>
         </div>)}
       </div>}
-      {dumpIndex.length > 0 && <div style={{display:'grid',gap:'12px',marginTop:'8px'}}>
-        <div className="admin-section-head" style={{marginBottom:0,display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:'14px',flexWrap:'wrap'}}>
-          <div><span className="hero-tag">UABEA · ASSETS INFO</span><h3 style={{margin:'4px 0'}}>Contenido del AssetBundle</h3><p className="muted">Objetos del Bundle: {dumpIndex.length}. Busca Male, Female o el nombre de cualquier objeto.</p></div>
-        </div>
-        <input value={dumpSearch} onChange={e=>setDumpSearch(e.target.value)} placeholder="Buscar por nombre, Path ID o contenedor…" style={{width:'100%',boxSizing:'border-box'}}/>
-        <div className="uabe-layout"><UabeSidebar items={dumpIndex} value={uabeType} onChange={setUabeType} fileName={dumpBundle?.name}/>
-          <div className="uabe-table" style={{overflowX:'auto',border:'1px solid var(--border, #d8dce5)',borderRadius:'10px'}}>
-            <table className="admin-table" style={{minWidth:'900px',width:'100%'}}><thead><tr><th>Name</th><th>Container</th><th>Type</th><th>File ID</th><th>Path ID</th><th>Size</th><th>Modified</th></tr></thead><tbody>
-              {dumpIndex.filter(item=>(item.name+' '+item.filename+' '+item.container+' '+item.pathId).toLowerCase().includes(dumpSearch.toLowerCase())&&(!uabeType||item.type===uabeType)).map((item,index)=><tr key={item.key || item.filename} onClick={()=>setSelectedDump(item)} style={{cursor:'pointer',background:selectedDump?.key===item.key?'rgba(232,20,44,.22)':undefined}}>
-                <td style={{fontWeight:600}}>{item.name}</td><td>{item.container || '—'}</td><td>{item.type}</td><td>{item.fileId ?? '—'}</td><td>{item.pathId ?? '—'}</td><td>{Number(item.size).toLocaleString()} B</td><td>{item.modified || '—'}</td>
-              </tr>)}
-            </tbody></table>
+      {dumpIndex.length > 0 && <div className="uabe-win">
+        <UabeExplorer bundleName={dumpBundle?.name} files={[...new Set(dumpIndex.map(i=>i.sourceFile).filter(Boolean))]} value={uabeFile} onChange={setUabeFile}/>
+        <section className="uabe-main">
+          <div className="uabe-tab"><span>{uabeFile || selectedDump?.sourceFile || 'Assets'}</span><i>×</i></div>
+          <div className="uabe-toolbar" role="toolbar" aria-label="UABEA asset actions">
+<button className="refresh-button" type="button" disabled title="Ver la escena 3D requiere el visor de UABEA de escritorio; no se simula."><UIcon k="scene"/>View Scene</button>
+              <button className="refresh-button" type="button" disabled={!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpDownloadToken} onClick={()=>{const index=selectedDump?.dumpFileIndex;if(Number.isInteger(index)&&index>=0)downloadSingleDump(dumpFiles[index],index);}}><UIcon k="export"/>Export</button>
+              <button className="refresh-button" type="button" disabled={!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpDownloadToken || !dumpBundle} onClick={async()=>{const index=selectedDump?.dumpFileIndex;if(!Number.isInteger(index)||index<0||!dumpDownloadToken)return;try{const response=await fetch(API+'/api/v1/unity/extract-dumps/'+encodeURIComponent(dumpDownloadToken)+'/'+index,{headers:{Authorization:'Bearer '+token}});if(!response.ok)throw new Error('No se pudo cargar el dump seleccionado para importarlo.');const file=new File([await response.blob()],dumpFiles[index].filename,{type:'text/plain'});setImportBundle(dumpBundle);setImportDumps([file]);setEditingDump(null);setMode('import');setImportError('');setImportMessage('Dump seleccionada cargada. Pulsa Integrar para aplicarla al AssetBundle original.');}catch(error){setDumpError(error.message||'No se pudo preparar la importación.');}}}><UIcon k="import"/>Import</button>
+              <button className="refresh-button" type="button" disabled={!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpDownloadToken || editingDumpBusy} onClick={async()=>{const index=selectedDump?.dumpFileIndex;if(!Number.isInteger(index)||index<0||!dumpDownloadToken)return;try{const response=await fetch(API+'/api/v1/unity/extract-dumps/'+encodeURIComponent(dumpDownloadToken)+'/'+index,{headers:{Authorization:'Bearer '+token}});if(!response.ok)throw new Error('No se pudo abrir el dump del objeto seleccionado.');const file=new File([await response.blob()],dumpFiles[index].filename,{type:'text/plain'});setImportBundle(dumpBundle);const editIndex=importDumps.length;setImportDumps(current=>[...current,file]);await openDumpEditor(file,editIndex);}catch(error){setDumpError(error.message||'No se pudo abrir Edit Data.');}}}><UIcon k="edit"/>Edit Data</button>
+              <button className="refresh-button" type="button" disabled title="La carga de plugins DLL se implementará más adelante, como acordamos."><UIcon k="plugins"/>Plugins</button>
+<button className="refresh-button" type="button" disabled title="Agregar objetos nuevos requiere soporte de modificación en UABEA; no se simula."><UIcon k="add"/>Add</button>
+              <button className="refresh-button" type="button" disabled title="La eliminación real del objeto requiere soporte de modificación en UABEA; no se simula una eliminación."><UIcon k="remove"/>Remove</button>
+              <button className="refresh-button" type="button" onClick={saveDumpZip} disabled={!dumpDownload?.blob || dumpSaveBusy}><UIcon k="zip"/>{dumpSaveBusy ? 'Saving…' : 'Save ZIP'}</button>
           </div>
-          <div className="panel" style={{display:'grid',gap:'10px',margin:0,minWidth:0}}>
-            <h3 style={{margin:0}}>Detalle del objeto</h3>
-            {selectedDump ? <><div className="plan-row"><span>Name</span><b style={{overflowWrap:'anywhere'}}>{selectedDump.name}</b></div><div className="plan-row"><span>Container</span><b style={{overflowWrap:'anywhere'}}>{selectedDump.container || '—'}</b></div><div className="plan-row"><span>Type</span><b>{selectedDump.type}</b></div><div className="plan-row"><span>File ID</span><b>{selectedDump.fileId ?? '—'}</b></div><div className="plan-row"><span>Path ID</span><b>{selectedDump.pathId ?? '—'}</b></div><div className="plan-row"><span>Size</span><b>{Number(selectedDump.size).toLocaleString()} bytes</b></div><div className="plan-row"><span>Modified</span><b>{selectedDump.modified || '—'}</b></div><div className="muted" style={{fontSize:'12px',overflowWrap:'anywhere'}}>{selectedDump.filename}</div></> : <p className="muted">Selecciona un objeto de la lista.</p>}
+          <div className="uabe-search"><label>Search:</label><input value={dumpSearch} onChange={e=>setDumpSearch(e.target.value)} placeholder="Nombre, tipo o Path ID…"/></div>
+          <div className="uabe-chips">{['', ...[...new Set(dumpIndex.map(i=>i.type))].sort()].map(t=><button type="button" key={t||'all'} className={uabeType===t?'on':''} onClick={()=>setUabeType(t)}>{t||'Todos'}</button>)}</div>
+          {(()=>{const rows=dumpIndex.filter(item=>(item.name+' '+item.type+' '+item.filename+' '+item.pathId).toLowerCase().includes(dumpSearch.toLowerCase())&&(!uabeType||item.type===uabeType)&&(!uabeFile||item.sourceFile===uabeFile));return <>
+            <div className="uabe-table"><table className="admin-table"><thead><tr><th>Name</th><th>Type</th><th>File Name</th><th>Path ID</th><th>Size</th><th>Modified</th></tr></thead><tbody>
+              {rows.map((item,index)=><tr key={item.key || item.filename} className={(selectedDump?.key===item.key?'sel ':'')+(index%2?'odd':'even')} onClick={()=>setSelectedDump(item)}>
+                <td><i className={'tico '+(item.type==='Shader'?'Shader':item.type==='Material'?'Material':'other')}/>{item.name}</td><td>{item.type}</td><td>{item.sourceFile || item.container || '—'}</td><td>{item.pathId ?? '—'}</td><td>{Number(item.size).toLocaleString()}</td><td>{item.modified || ''}</td>
+              </tr>)}
+            </tbody></table></div>
+            <div className="uabe-status"><div className="uabe-bar"/><span>Done · {rows.length} de {dumpIndex.length} objetos</span></div>
+          </>})()}
+          {selectedDump && <div className="uabe-detail"><span>Name<b>{selectedDump.name}</b></span><span>Type<b>{selectedDump.type}</b></span><span>Path ID<b>{selectedDump.pathId ?? '—'}</b></span><span>File ID<b>{selectedDump.fileId ?? '—'}</b></span><span>Size<b>{Number(selectedDump.size).toLocaleString()} B</b></span></div>}
             {editingDump && <div style={{display:'grid',gap:'9px',marginTop:'8px',minWidth:0}}>
               <div><b>Editar dump en esta ventana</b><p className="muted" style={{fontSize:'12px',overflowWrap:'anywhere'}}>{editingDump.file.name}</p></div>
               <textarea aria-label={'Contenido de '+editingDump.file.name} spellCheck="false" value={editingDumpText} onChange={e=>{setEditingDumpText(e.target.value);setEditingDumpMessage('');setEditingDumpError('');}} style={{width:'100%',minHeight:'360px',resize:'vertical',boxSizing:'border-box',padding:'12px',borderRadius:'10px',border:'1px solid var(--border, #334155)',background:'var(--input-bg, #0f172a)',color:'inherit',fontFamily:'Consolas, Monaco, monospace',fontSize:'12px',lineHeight:1.5}}/>
@@ -1254,18 +1264,8 @@ function UnityWorkspace({ token }) {
               {editingDumpError && <div className="auth-error">{editingDumpError}</div>}
               <p className="muted" style={{fontSize:'12px'}}>Los cambios se guardan en la lista de dumps para integrarlos después. Se conserva el nombre, Path ID, BOM y saltos de línea.</p>
             </div>}
-            <p className="muted" style={{fontSize:'12px'}}>La lista se genera leyendo los objetos del archivo Assets con UABEA y muestra sus metadatos reales.</p>
-            <div style={{display:'flex',gap:'8px',flexWrap:'wrap',paddingTop:'10px',borderTop:'1px solid var(--border, #d8dce5)'}} className="uabe-actions" role="toolbar" aria-label="UABEA asset actions">
-              <button className="refresh-button" type="button" disabled={!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpDownloadToken} onClick={()=>{const index=selectedDump?.dumpFileIndex;if(Number.isInteger(index)&&index>=0)downloadSingleDump(dumpFiles[index],index);}}>Export Dump</button>
-              <button className="refresh-button" type="button" disabled={!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpDownloadToken || !dumpBundle} onClick={async()=>{const index=selectedDump?.dumpFileIndex;if(!Number.isInteger(index)||index<0||!dumpDownloadToken)return;try{const response=await fetch(API+'/api/v1/unity/extract-dumps/'+encodeURIComponent(dumpDownloadToken)+'/'+index,{headers:{Authorization:'Bearer '+token}});if(!response.ok)throw new Error('No se pudo cargar el dump seleccionado para importarlo.');const file=new File([await response.blob()],dumpFiles[index].filename,{type:'text/plain'});setImportBundle(dumpBundle);setImportDumps([file]);setEditingDump(null);setMode('import');setImportError('');setImportMessage('Dump seleccionada cargada. Pulsa Integrar para aplicarla al AssetBundle original.');}catch(error){setDumpError(error.message||'No se pudo preparar la importación.');}}}>Import Dump</button>
-              <button className="refresh-button" type="button" disabled={!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpDownloadToken || editingDumpBusy} onClick={async()=>{const index=selectedDump?.dumpFileIndex;if(!Number.isInteger(index)||index<0||!dumpDownloadToken)return;try{const response=await fetch(API+'/api/v1/unity/extract-dumps/'+encodeURIComponent(dumpDownloadToken)+'/'+index,{headers:{Authorization:'Bearer '+token}});if(!response.ok)throw new Error('No se pudo abrir el dump del objeto seleccionado.');const file=new File([await response.blob()],dumpFiles[index].filename,{type:'text/plain'});setImportBundle(dumpBundle);const editIndex=importDumps.length;setImportDumps(current=>[...current,file]);await openDumpEditor(file,editIndex);}catch(error){setDumpError(error.message||'No se pudo abrir Edit Data.');}}}>View Data</button>
-              <button className="refresh-button" type="button" disabled title="La carga de plugins DLL se implementará más adelante, como acordamos.">Plugins</button>
-              <button className="refresh-button" type="button" disabled title="La eliminación real del objeto requiere soporte de modificación en UABEA; no se simula una eliminación.">Remove</button>
-              <button className="refresh-button" type="button" onClick={saveDumpZip} disabled={!dumpDownload?.blob || dumpSaveBusy}>{dumpSaveBusy ? 'Saving…' : 'Save ZIP'}</button>
-            </div>
             <p className="muted" style={{fontSize:'11px'}}>{!selectedDump ? 'Selecciona un objeto de la tabla para habilitar las acciones compatibles.' : selectedDump.dumpFileIndex < 0 ? 'Este objeto no tiene un dump TXT asociado (por ejemplo sprites o texturas), por eso Export, Import y Edit Data no están disponibles. Elige otro objeto de la tabla.' : !dumpDownloadToken ? 'No hay una extracción activa. Vuelve a extraer el archivo para usar Export, Import y Edit Data.' : 'Export, Import y Edit Data están disponibles para el objeto seleccionado. Plugins y Remove todavía no están implementados.'}</p>
-          </div>
-        </div>
+        </section>
       </div>}
       {dumpError && <div className="auth-error">{dumpError}</div>}
     </div>

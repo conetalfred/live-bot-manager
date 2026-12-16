@@ -928,3 +928,47 @@ footer button{color:#d96a72}
  .uabe-table td:nth-child(2),.uabe-table th:nth-child(2),.uabe-table td:nth-child(4),.uabe-table th:nth-child(4),.uabe-table td:nth-child(7),.uabe-table th:nth-child(7){display:none}
  .uabe-table{max-height:420px}
 }
+
+/* ===== Ventana estilo UABEAvalonia (Workspace Explorer + tabla) ===== */
+.uabe-win{display:grid;grid-template-columns:240px minmax(0,1fr);gap:0;border:1px solid #3a3a40;border-radius:10px;overflow:hidden;background:#1f1f22;margin-top:8px}
+.uabe-explorer{background:#232326;border-right:1px solid #3a3a40;min-height:420px;display:flex;flex-direction:column}
+.uabe-exp-head{padding:10px 12px;font-size:13px;font-weight:700;color:#e8e8ec;border-bottom:1px solid #3a3a40}
+.uabe-tree{display:grid;gap:2px;padding:8px;align-content:start;overflow:auto}
+.uabe-tree button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:6px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.uabe-root{color:#ffb347;font-weight:700}.uabe-leaf{color:#e08cf0;margin-left:14px;width:calc(100% - 14px)!important}
+.uabe-tree button.on{background:#0f5e86}
+.uabe-main{min-width:0;display:flex;flex-direction:column;background:#1f1f22}
+.uabe-tab{align-self:flex-start;display:flex;gap:12px;align-items:center;background:#0a74da;color:#fff;font-weight:700;font-size:13px;padding:8px 14px;border-radius:6px 6px 0 0;margin:8px 0 0 8px;max-width:calc(100% - 16px)}
+.uabe-tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.uabe-tab i{font-style:normal;font-size:16px}
+.uabe-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;background:#2b2b2f;border-bottom:1px solid #3a3a40;margin:0 8px}
+.uabe-toolbar .refresh-button{display:inline-flex!important;align-items:center;gap:6px;background:transparent!important;border:0!important;box-shadow:none!important;color:#f0f0f3!important;font-size:13px!important;padding:6px 10px!important;border-radius:6px!important;width:auto!important}
+.uabe-toolbar .refresh-button:hover:not(:disabled){background:#3a3a40!important}
+.uabe-toolbar .refresh-button:disabled{opacity:.45}
+.uicon{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:5px;font-size:13px;line-height:1;background:linear-gradient(135deg,#3ddc84,#1aa35a);color:#06210f;font-weight:800}
+.uicon.edit{background:linear-gradient(135deg,#3ddc84,#1aa35a)}.uicon.plugins{background:linear-gradient(135deg,#5ec8a8,#2b8f78)}.uicon.remove{background:linear-gradient(135deg,#5ee08f,#1f9a55)}
+.uabe-search{display:flex;align-items:center;gap:10px;margin:0 8px;padding:6px 8px;background:#18181b;border:1px solid #3a3a40;border-top:0}
+.uabe-search label{font-size:13px;font-weight:700;color:#e8e8ec}.uabe-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font-size:14px}
+.uabe-chips{display:flex;gap:6px;overflow-x:auto;padding:8px;margin:0 8px}
+.uabe-chips button{flex:0 0 auto;border:1px solid #3a3a40;background:#232326;color:#d6d6dc;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+.uabe-chips button.on{background:#0a74da;border-color:#0a74da;color:#fff}
+.uabe-table{margin:0 8px;max-height:520px;overflow:auto;border:1px solid #3a3a40;background:#232326}
+.uabe-table .admin-table{width:100%;min-width:640px;border-collapse:collapse;font-size:13px}
+.uabe-table thead th{position:sticky;top:0;z-index:1;background:#34343a;color:#fff;text-align:left;padding:8px 10px;font-weight:700;white-space:nowrap}
+.uabe-table td{padding:7px 10px;color:#f0f0f3;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis;border:0}
+.uabe-table tr{cursor:pointer}.uabe-table tr.even{background:#17323c}.uabe-table tr.odd{background:#26262a}
+.uabe-table tr:hover{filter:brightness(1.25)}.uabe-table tr.sel{background:#0d79b8!important}
+.tico{display:inline-block;width:16px;height:16px;border-radius:3px;margin-right:8px;vertical-align:-3px;background:#6b7280}
+.tico.Shader{background:linear-gradient(135deg,#ffd35a,#ff5a4d 55%,#8a5cff)}.tico.Material{border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd8ff,#1b7fe0)}
+.uabe-status{display:flex;align-items:center;gap:10px;margin:8px;font-size:13px;color:#e8e8ec}
+.uabe-bar{width:46%;max-width:420px;height:12px;border-radius:3px;background:#1d7be0}
+.uabe-detail{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 8px 8px;padding:8px 10px;background:#18181b;border:1px solid #3a3a40;border-radius:6px;font-size:12px;color:#a9a9b3}
+.uabe-detail b{display:block;color:#fff;font-size:13px;overflow-wrap:anywhere}
+.uabe-main>.panel,.uabe-main>div[style]{margin:0 8px 8px}
+.uabe-main>p.muted{margin:0 8px 10px!important}
+@media(max-width:900px){
+ .uabe-win{grid-template-columns:1fr}
+ .uabe-explorer{min-height:0;border-right:0;border-bottom:1px solid #3a3a40}.uabe-tree{max-height:130px}
+ .uabe-table .admin-table{min-width:0}
+ .uabe-table td:nth-child(3),.uabe-table th:nth-child(3),.uabe-table td:nth-child(6),.uabe-table th:nth-child(6){display:none}
+ .uabe-toolbar .refresh-button{padding:6px 8px!important;font-size:12px!important}
+}
