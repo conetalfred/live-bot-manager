@@ -10,6 +10,7 @@ struct PatchClientApp: App {
 struct ClientView: View {
     @State private var patches: [PatchRecord] = []
     @State private var activeByRoute: [String: String] = [:]
+    @AppStorage("patch.active.routes") private var activeRoutesJSON = "{}"
     @State private var downloaded: Set<String> = []
     @State private var busyID: String?
     @State private var error: String?
@@ -46,6 +47,8 @@ struct ClientView: View {
                 if busyID != nil { ProgressView().tint(red).padding(20).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)) }
             }
             .preferredColorScheme(.dark)
+            .onAppear { if let data = activeRoutesJSON.data(using: .utf8), let saved = try? JSONDecoder().decode([String: String].self, from: data) { activeByRoute = saved } }
+            .onChange(of: activeByRoute) { value in if let data = try? JSONEncoder().encode(value) { activeRoutesJSON = String(data: data, encoding: .utf8) ?? "{}" } }
             .task { await refresh() }
             .alert("Patch Manager", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
