@@ -85,7 +85,7 @@ struct AdminView: View {
                 if case .success(let url) = result { selectedFile = url }
                 if case .failure(let e) = result { error = e.localizedDescription }
             }
-            .task { await refresh() }
+            .task { if !token.isEmpty { await refresh() } }
             .alert("Patch Manager", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
