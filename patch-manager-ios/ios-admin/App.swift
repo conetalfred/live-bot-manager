@@ -105,7 +105,7 @@ struct AdminView: View {
         TextField(title, text: text).textFieldStyle(.roundedBorder)
     }
     @MainActor private func refresh() async {
-        do { patches = try await PatchAPI.shared.catalog() } catch { self.error = error.localizedDescription }
+        do { patches = try await PatchAPI.shared.adminCatalog(token: token) } catch { self.error = error.localizedDescription }
     }
     private func upload() {
         guard let file = selectedFile else { return }
