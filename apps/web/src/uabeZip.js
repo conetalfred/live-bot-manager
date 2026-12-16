@@ -16,7 +16,11 @@ export async function listZipImages(blob) {
     const path = new TextDecoder().decode(new Uint8Array(dir.buffer, p + 46, nameLength));
     if (path.includes('/Primary-Assets/') && /\.(png|jpe?g|webp|tga|bmp)$/i.test(path)) {
       const filename = path.split('/').pop();
-      images.push({ path, filename, stem: filename.replace(/\.[^.]+$/, '').toLowerCase(), method: dir.getUint16(p + 10, true), size: dir.getUint32(p + 20, true), offset: dir.getUint32(p + 42, true) });
+      images.push({ dump: false, path, filename, stem: filename.replace(/\.[^.]+$/, '').toLowerCase(), method: dir.getUint16(p + 10, true), size: dir.getUint32(p + 20, true), offset: dir.getUint32(p + 42, true) });
+    }
+    if (path.includes('/Dumps-TXT/') && /\.(txt|json)$/i.test(path)) {
+      const filename = path.split('/').pop();
+      images.push({ dump: true, path, filename, stem: '', method: dir.getUint16(p + 10, true), size: dir.getUint32(p + 20, true), offset: dir.getUint32(p + 42, true) });
     }
     p += 46 + nameLength + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
   }
@@ -29,6 +33,7 @@ export async function readZipImage(blob, entry) {
   let data = blob.slice(start, start + entry.size);
   if (entry.method === 8) data = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
   else if (entry.method !== 0) throw new Error('Compresión de ZIP no compatible.');
+  if (entry.dump) return new File([data], entry.filename, { type: 'text/plain' });
   const ext = entry.filename.split('.').pop().toLowerCase();
   return new File([data], entry.filename, { type: ext === 'jpg' ? 'image/jpeg' : 'image/' + ext });
 }

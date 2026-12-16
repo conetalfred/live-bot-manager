@@ -780,6 +780,7 @@ function UnityWorkspace({ token }) {
   const [uabePending, setUabePending] = React.useState(null);
   const [zipImages, setZipImages] = React.useState([]);
   const [imagePick, setImagePick] = React.useState(0);
+  const [dumpPick, setDumpPick] = React.useState('');
   const [preview, setPreview] = React.useState(null);
   const [dumpFiles, setDumpFiles] = React.useState([]);
   const [dumpDownloadToken, setDumpDownloadToken] = React.useState('');
@@ -891,11 +892,23 @@ function UnityWorkspace({ token }) {
   const imageMatches = React.useMemo(() => {
     if (!selectedDump?.name || !/texture|sprite/i.test(String(selectedDump.type))) return [];
     const wanted = String(selectedDump.name).toLowerCase();
-    const exact = zipImages.filter(image => image.stem === wanted);
-    return exact.length ? exact : zipImages.filter(image => image.stem.startsWith(wanted + '_') && /^\d+$/.test(image.stem.slice(wanted.length + 1)));
+    const exact = zipImages.filter(image => !image.dump && image.stem === wanted);
+    return exact.length ? exact : zipImages.filter(image => !image.dump && image.stem.startsWith(wanted + '_') && /^\d+$/.test(image.stem.slice(wanted.length + 1)));
   }, [zipImages, selectedDump]);
 
-  React.useEffect(() => { setImagePick(0); }, [selectedDump?.key]);
+  React.useEffect(() => { setImagePick(0); setDumpPick(''); }, [selectedDump?.key]);
+
+  const zipDumps = React.useMemo(() => zipImages.filter(entry => entry.dump), [zipImages]);
+  const dumpEntry = React.useMemo(() => {
+    if (!selectedDump) return null;
+    if (dumpPick) return zipDumps.find(entry => entry.path === dumpPick) || null;
+    const id = String(selectedDump.pathId).replace(/[^-\d]/g, '');
+    const ending = new RegExp('-' + id + '(\\(\\d+\\))?\\.(txt|json)$', 'i');
+    let found = zipDumps.filter(entry => ending.test(entry.filename));
+    const cab = String(selectedDump.sourceFile || '').match(/[a-f0-9]{32}/i)?.[0]?.toLowerCase();
+    if (found.length > 1 && cab) found = found.filter(entry => entry.path.toLowerCase().includes(cab));
+    return found.length === 1 ? found[0] : null;
+  }, [zipDumps, selectedDump, dumpPick]);
 
   React.useEffect(() => {
     let off = false, url = '';
@@ -949,9 +962,9 @@ function UnityWorkspace({ token }) {
     setDumpError(''); setDumpMessage('');
   }
 
-  function exportSelectedDump() {
-    const index = selectedDump?.dumpFileIndex;
-    if (Number.isInteger(index) && index >= 0) downloadSingleDump(dumpFiles[index], index);
+  async function exportSelectedDump() {
+    try { saveToDevice(await fetchSelectedDumpFile()); }
+    catch (err) { setDumpError(err.message || 'No se pudo exportar la dump.'); }
   }
 
   function openWorkFile(file) {
@@ -994,11 +1007,8 @@ function UnityWorkspace({ token }) {
   }
 
   async function fetchSelectedDumpFile() {
-    const index = selectedDump?.dumpFileIndex;
-    if (!Number.isInteger(index) || index < 0 || !dumpDownloadToken) throw new Error('Este objeto no tiene dump TXT.');
-    const response = await fetch(API + '/api/v1/unity/extract-dumps/' + encodeURIComponent(dumpDownloadToken) + '/' + index, { headers: { Authorization: 'Bearer ' + token } });
-    if (!response.ok) throw new Error('No se pudo abrir la dump del objeto seleccionado.');
-    return new File([await response.blob()], dumpFiles[index].filename, { type: 'text/plain' });
+    if (!dumpEntry || !dumpDownload?.blob) throw new Error('No se encontró la dump de este objeto.');
+    return readZipImage(dumpDownload.blob, dumpEntry);
   }
 
   async function openSelectedForEdit() {
@@ -1011,7 +1021,7 @@ function UnityWorkspace({ token }) {
   }
 
   function chooseDumpToImport() {
-    if (!selectedDump || selectedDump.dumpFileIndex < 0) { setDumpError('Selecciona un objeto que tenga dump TXT.'); return; }
+    if (!dumpEntry) { setDumpError('Selecciona un objeto que tenga dump TXT.'); return; }
     importInputRef.current?.click();
   }
 
@@ -1024,7 +1034,7 @@ function UnityWorkspace({ token }) {
     const match = file.name.match(/-(-?\d+)(?:\(\d+\))?\.txt$/i);
     const wantedCab = String(selectedDump.sourceFile || '').match(/[a-f0-9]{32}/i)?.[0]?.toLowerCase();
     const fileCab = file.name.match(/cab-([a-f0-9]{32})/i)?.[1]?.toLowerCase();
-    if (!match || match[1] !== pathId || (wantedCab && fileCab && wantedCab !== fileCab)) {
+    if (file.name !== dumpEntry?.filename && (!match || match[1] !== pathId || (wantedCab && fileCab && wantedCab !== fileCab))) {
       setDumpError('Esa dump no corresponde al objeto seleccionado de este archivo (Path ID ' + pathId + '). Elige la dump exportada de este mismo objeto.');
       return;
     }
@@ -1417,9 +1427,9 @@ function UnityWorkspace({ token }) {
           <section className="ua-main">
             <div className="ua-tools" role="toolbar" aria-label="UABEA asset actions">
               <button className="ua-btn" type="button" onClick={()=>notifyUabe('View Scene necesita el visor 3D de UABEA de escritorio; aquí todavía no está disponible.')}><UIcon k="scene"/>View Scene</button>
-              <button className="ua-btn" type="button" disabled={!preview && (!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpDownloadToken)} onClick={()=>preview?saveToDevice(preview.file):exportSelectedDump()}><UIcon k="export"/>Export</button>
-              <button className="ua-btn" type="button" disabled={!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpBundle || dumpBusy} onClick={chooseDumpToImport}><UIcon k="import"/>Import</button><input ref={importInputRef} type="file" accept=".txt,text/plain" hidden onChange={onImportDumpChosen}/>
-              <button className="ua-btn" type="button" disabled={!selectedDump || selectedDump.dumpFileIndex < 0 || !dumpDownloadToken || editingDumpBusy || dumpBusy} onClick={openSelectedForEdit}><UIcon k="edit"/>Edit Data</button>
+              <button className="ua-btn" type="button" disabled={!preview && !dumpEntry} onClick={()=>preview?saveToDevice(preview.file):exportSelectedDump()}><UIcon k="export"/>Export</button>
+              <button className="ua-btn" type="button" disabled={!dumpEntry || !dumpBundle || dumpBusy} onClick={chooseDumpToImport}><UIcon k="import"/>Import</button><input ref={importInputRef} type="file" accept=".txt,text/plain" hidden onChange={onImportDumpChosen}/>
+              <button className="ua-btn" type="button" disabled={!dumpEntry || editingDumpBusy || dumpBusy} onClick={openSelectedForEdit}><UIcon k="edit"/>Edit Data</button>
               <button className="ua-btn" type="button" onClick={()=>notifyUabe('Los plugins de UABEA (DLL) todavía no se pueden cargar en el servidor.')}><UIcon k="plugins"/>Plugins</button>
               <button className="ua-btn" type="button" onClick={()=>notifyUabe('Add todavía no está disponible: el motor del servidor no puede agregar objetos al bundle.')}><UIcon k="add"/>Add</button>
               <button className="ua-btn" type="button" onClick={()=>notifyUabe('Remove todavía no está disponible: el motor del servidor no puede eliminar objetos del bundle.')}><UIcon k="remove"/>Remove</button>
@@ -1432,11 +1442,12 @@ function UnityWorkspace({ token }) {
               <b>{selectedDump.name || (selectedDump.type + ' #' + selectedDump.pathId)}</b>
               {imageMatches.length > 1 && <select aria-label="Imagen con este nombre" value={imagePick} onChange={e=>setImagePick(Number(e.target.value))}>{imageMatches.map((image,i)=><option key={image.path} value={i}>{image.filename} ({i+1})</option>)}</select>}
               {preview && <button type="button" onClick={()=>saveToDevice(preview.file)}>Exportar imagen</button>}
-              {selectedDump.dumpFileIndex >= 0 && dumpDownloadToken ? <>
+              {!preview && zipDumps.length > 0 && (!dumpEntry || dumpPick) && <select aria-label="Elegir dump" value={dumpPick} onChange={e=>setDumpPick(e.target.value)}><option value="">Elegir dump…</option>{zipDumps.map(entry=><option key={entry.path} value={entry.path}>{entry.filename}</option>)}</select>}
+              {dumpEntry ? <>
                 <button type="button" disabled={dumpBusy||editingDumpBusy} onClick={openSelectedForEdit}>Ver / editar dump</button>
                 <button type="button" disabled={dumpBusy} onClick={chooseDumpToImport}>Importar dump</button>
                 <button type="button" onClick={exportSelectedDump}>Exportar dump</button>
-              </> : !preview && <span>{dumpBusy ? 'Procesando…' : !dumpDownloadToken ? 'El servidor no envió la sesión de dumps.' : 'No se encontró la dump de este objeto (' + dumpFiles.length + ' dumps recibidas).'}</span>}
+              </> : !preview && <span>{dumpBusy ? 'Procesando…' : zipDumps.length ? 'No se identificó la dump automáticamente.' : 'El ZIP no trae dumps.'}</span>}
               {uabePending && <button type="button" className="save" disabled={dumpBusy} onClick={savePendingFile}>Guardar archivo</button>}
             </div>}
             {(()=>{const sorters={name:(a,b)=>String(a.name).localeCompare(String(b.name)),size:(a,b)=>Number(b.size)-Number(a.size),path:(a,b)=>String(a.pathId).localeCompare(String(b.pathId),undefined,{numeric:true})};
