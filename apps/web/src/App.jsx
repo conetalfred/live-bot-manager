@@ -773,6 +773,8 @@ function UnityWorkspace({ token }) {
   const [uabeSort, setUabeSort] = React.useState('orig');
   const [uabeShowTypes, setUabeShowTypes] = React.useState(false);
   const [uabeMin, setUabeMin] = React.useState(false);
+  const [uabeFull, setUabeFull] = React.useState(true);
+  const [uabeTab, setUabeTab] = React.useState('files');
   const [uabeNotice, setUabeNotice] = React.useState('');
   const [dumpFiles, setDumpFiles] = React.useState([]);
   const [dumpDownloadToken, setDumpDownloadToken] = React.useState('');
@@ -1338,20 +1340,22 @@ function UnityWorkspace({ token }) {
     <div className="panel" style={{display:'grid',gap:'16px'}}>
       {!dumpIndex.length && <div className="uabe-open"><label className="refresh-button uabe-open-btn">Abrir archivo<input type="file" hidden accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{openWorkFile(e.target.files?.[0]);e.target.value='';}}/></label><span>{dumpBundle ? dumpBundle.name + ' · ' + (dumpBundle.size/1024/1024).toFixed(2) + ' MB' : 'Selecciona un AssetBundle (.bundle, .assets, .unity3d…) para abrirlo aquí.'}</span>{dumpBusy && <em>Procesando…</em>}</div>}
       {!dumpIndex.length && dumpMessage && <div className="admin-feedback">{dumpMessage}</div>}
-      {dumpIndex.length > 0 && <div className={'ua-win' + (uabeMin ? ' min' : '')} onClick={()=>uabeMenu&&setUabeMenu('')}>
+      {dumpIndex.length > 0 && <div className={'ua-win' + (uabeMin ? ' min' : '') + (uabeFull ? ' full' : '')} onClick={()=>uabeMenu&&setUabeMenu('')}>
         <input ref={openInputRef} type="file" hidden accept=".bundle,.assets,.unity3d,.dat,*/*" onChange={e=>{openWorkFile(e.target.files?.[0]);e.target.value='';}}/>
         <header className="ua-top">
+          <div className="ua-app"><img src="/assets/alfred_ios/icons/logo.webp" alt=""/><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div>
           <div className="ua-brand"><img src="/assets/alfred_ios/icons/logo.webp" alt=""/><div><b>UABE<em>Avalonia</em></b><span>Unity Asset Explorer</span></div></div>
           <UabeMenuBar open={uabeMenu} setOpen={setUabeMenu} menus={{
             file:[{label:'Abrir archivo…',onClick:()=>openInputRef.current?.click()},{label:'Guardar ZIP completo',onClick:saveDumpZip,disabled:!dumpDownload?.blob||dumpSaveBusy},{label:'Cerrar archivo',onClick:closeWorkFile}],
             view:[{label:'Orden original',checked:uabeSort==='orig',onClick:()=>setUabeSort('orig')},{label:'Ordenar por nombre',checked:uabeSort==='name',onClick:()=>setUabeSort('name')},{label:'Ordenar por tamaño',checked:uabeSort==='size',onClick:()=>setUabeSort('size')},{label:'Ordenar por Path ID',checked:uabeSort==='path',onClick:()=>setUabeSort('path')},{label:'Filtros por tipo',checked:uabeShowTypes,onClick:()=>setUabeShowTypes(v=>!v)}],
             tools:[{label:'Detectar dumps modificadas',onClick:()=>setMode('compare')},{label:'Igualar tamaño',onClick:()=>setMode('equalize')},{label:'Editor de texto',onClick:()=>setMode('text')}]
           }}/>
-          <div className="ua-ctl"><button type="button" aria-label="Minimizar" onClick={e=>{e.stopPropagation();setUabeMin(v=>!v);}}><span className="ua-minus"/></button><button type="button" className="ua-x" aria-label="Cerrar archivo" onClick={e=>{e.stopPropagation();closeWorkFile();}}>×</button></div>
+          <div className="ua-title">UABE<em>Avalonia</em></div>
+          <div className="ua-ctl"><button type="button" aria-label="Minimizar" onClick={e=>{e.stopPropagation();setUabeFull(false);setUabeMin(v=>!v);}}><span className="ua-minus"/></button><button type="button" className="ua-max" aria-label={uabeFull?'Salir de pantalla completa':'Pantalla completa'} onClick={e=>{e.stopPropagation();setUabeMin(false);setUabeFull(v=>!v);}}><span/></button><button type="button" className="ua-x" aria-label="Cerrar archivo" onClick={e=>{e.stopPropagation();closeWorkFile();}}>×</button></div>
         </header>
         {!uabeMin && <>
         <div className="ua-body">
-          <UabeExplorer bundleName={dumpBundle?.name} files={[...new Set(dumpIndex.map(i=>i.sourceFile).filter(Boolean))]} value={uabeFile} onChange={setUabeFile}/>
+          <UabeExplorer bundleName={dumpBundle?.name} files={[...new Set(dumpIndex.map(i=>i.sourceFile).filter(Boolean))]} value={uabeFile} onChange={setUabeFile} tab={uabeTab} types={[...new Set(dumpIndex.map(i=>i.type))].sort().map(t=>[t,dumpIndex.filter(i=>i.type===t).length])} type={uabeType} onType={setUabeType}/>
           <section className="ua-main">
             <div className="ua-tools" role="toolbar" aria-label="UABEA asset actions">
               <button className="ua-btn" type="button" onClick={()=>notifyUabe('View Scene necesita el visor 3D de UABEA de escritorio; aquí todavía no está disponible.')}><UIcon k="scene"/>View Scene</button>
@@ -1362,7 +1366,7 @@ function UnityWorkspace({ token }) {
               <button className="ua-btn" type="button" onClick={()=>notifyUabe('Add todavía no está disponible: el motor del servidor no puede agregar objetos al bundle.')}><UIcon k="add"/>Add</button>
               <button className="ua-btn" type="button" onClick={()=>notifyUabe('Remove todavía no está disponible: el motor del servidor no puede eliminar objetos del bundle.')}><UIcon k="remove"/>Remove</button>
             </div>
-            <div className="ua-search"><input value={dumpSearch} onChange={e=>setDumpSearch(e.target.value)} placeholder="Buscar archivo…"/><button type="button" aria-label="Buscar" onClick={()=>document.querySelector('.ua-search input')?.focus()}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></div>
+            <div className="ua-search"><label htmlFor="ua-q">Search:</label><input id="ua-q" value={dumpSearch} onChange={e=>setDumpSearch(e.target.value)} placeholder="Buscar archivo…"/><button type="button" aria-label="Buscar" onClick={()=>document.querySelector('.ua-search input')?.focus()}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></div>
             {uabeShowTypes && <div className="uabe-chips">{['', ...[...new Set(dumpIndex.map(i=>i.type))].sort()].map(t=><button type="button" key={t||'all'} className={uabeType===t?'on':''} onClick={()=>setUabeType(t)}>{t||'Todos'}</button>)}</div>}
             {(dumpError || uabeNotice || dumpMessage) && <div className={'ua-note' + (dumpError ? ' err' : '')}>{dumpError || uabeNotice || dumpMessage}</div>}
             {(()=>{const sorters={name:(a,b)=>String(a.name).localeCompare(String(b.name)),size:(a,b)=>Number(b.size)-Number(a.size),path:(a,b)=>String(a.pathId).localeCompare(String(b.pathId),undefined,{numeric:true})};
@@ -1386,7 +1390,8 @@ function UnityWorkspace({ token }) {
             <p className="muted" style={{fontSize:'11px'}}>{!selectedDump ? 'Selecciona un objeto de la tabla para habilitar las acciones compatibles.' : selectedDump.dumpFileIndex < 0 ? 'Este objeto no tiene un dump TXT asociado (por ejemplo sprites o texturas), por eso Export, Import y Edit Data no están disponibles. Elige otro objeto de la tabla.' : !dumpDownloadToken ? 'No hay una extracción activa. Vuelve a extraer el archivo para usar Export, Import y Edit Data.' : 'Export, Import y Edit Data están disponibles para el objeto seleccionado. Plugins y Remove todavía no están implementados.'}</p>
           </section>
         </div>
-        <footer className="ua-status"><span className="ua-total"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff2a3f" strokeWidth="2.2"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg>Total Items: {dumpIndex.length}</span><span className="ua-ready"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>{dumpBusy ? 'Procesando…' : 'Ready'}</span></footer>
+        <div className="ua-tabs">{[['files','Workspace Explorer'],['tree','Hierarchy']].map(([k,l])=><button type="button" key={k} className={uabeTab===k?'on':''} aria-pressed={uabeTab===k} onClick={()=>setUabeTab(k)}>{l}</button>)}</div>
+        <footer className="ua-status"><span className="ua-total"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff2a3f" strokeWidth="2.2"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg>Total Items: {dumpIndex.length}</span><span className="ua-ready"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>{dumpBusy ? 'Procesando…' : 'Done'}</span></footer>
         </>}
       </div>}
       {!dumpIndex.length && dumpError && <div className="auth-error">{dumpError}</div>}

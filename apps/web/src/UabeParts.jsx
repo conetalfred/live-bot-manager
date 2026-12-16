@@ -17,13 +17,16 @@ export function UIcon({ k }) {
   return <i className={'uic ' + k} aria-hidden="true">{map[k] || null}</i>;
 }
 
-export function UabeExplorer({ bundleName, files, value, onChange }) {
+export function UabeExplorer({ bundleName, files, value, onChange, tab, types, type, onType }) {
   const [open, setOpen] = React.useState(true);
   return <aside className="ua-exp">
     <button type="button" className="ua-exp-head" onClick={() => setOpen(o => !o)} aria-expanded={open}>
       <Folder size={22} className="ua-red"/><b>Workspace Explorer</b>{open ? <ChevronUp size={20} className="ua-red"/> : <ChevronDown size={20} className="ua-red"/>}
     </button>
-    {open && <div className="ua-tree">
+    {open && tab === 'tree' && <div className="ua-tree">
+      {types.map(([t, n]) => <button type="button" key={t} className={'ua-row' + (type === t ? ' on' : '')} onClick={() => onType(type === t ? '' : t)}><span>{t} ({n})</span></button>)}
+    </div>}
+    {open && tab !== 'tree' && <div className="ua-tree">
       <button type="button" className={'ua-row ua-root' + (!value ? ' on-soft' : '')} title={bundleName} onClick={() => onChange('')}><ChevronDown size={16}/><FolderOpen size={20} className="ua-yel"/><span>{bundleName || 'AssetBundle'}</span></button>
       {files.map(f => <button type="button" key={f} className={'ua-row ua-leaf' + (value === f ? ' on' : '')} title={f} onClick={() => onChange(value === f ? '' : f)}><ChevronRight size={16}/><Folder size={20} className="ua-yel"/><span>{f}</span></button>)}
     </div>}
