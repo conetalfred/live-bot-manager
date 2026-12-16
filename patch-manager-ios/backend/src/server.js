@@ -73,6 +73,16 @@ app.get('/v1/patches/:id/download', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+app.get('/v1/admin/patches', requireAdmin, async (_req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, description, category, route, original_filename, content_type, size_bytes, sha256, version, enabled, created_at, updated_at
+       FROM patches ORDER BY created_at DESC`
+    );
+    res.set('Cache-Control', 'no-store').json({ patches: rows });
+  } catch (e) { next(e); }
+});
+
 app.post('/v1/admin/patches', requireAdmin, upload.single('file'), async (req, res, next) => {
   let uploadedKey;
   try {
