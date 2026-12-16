@@ -1061,7 +1061,7 @@ function UnityWorkspace({ token }) {
       if (dumpDownload?.url) URL.revokeObjectURL(dumpDownload.url);
       const url=URL.createObjectURL(blob);
       setDumpDownload({ url, filename, size: blob.size, blob });
-      setDumpMessage('ZIP preparado ('+(blob.size/1024/1024).toFixed(2)+' MB): '+primaryAssetCount+' recursos convertidos, '+dumpCount+' dumps TXT y '+bundleFileCount+' archivos internos. Pulsa “Descargar ZIP” para guardarlo.');
+      setDumpMessage('ZIP preparado ('+(blob.size/1024/1024).toFixed(2)+' MB): '+primaryAssetCount+' recursos convertidos, '+dumpCount+' dumps TXT y '+bundleFileCount+' archivos internos. Si quieres todo en un ZIP, usa File › Guardar ZIP completo.');
     } catch(err) { setDumpError(err.message || 'No se pudo completar la extracción.'); }
     finally { setDumpBusy(false); }
   }
@@ -1324,7 +1324,7 @@ function UnityWorkspace({ token }) {
     
   </div>;
 
-  if (mode === 'extract') return <div className="admin-section unity-mode unity-explorer">{!dumpIndex.length && unityTabs}
+  if (mode === 'extract') return <div className={'admin-section unity-mode unity-explorer' + (dumpIndex.length ? ' has-file' : '')}>{!dumpIndex.length && unityTabs}
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a integración de archivos</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('text')}>Abrir editor de texto</button>
@@ -1370,11 +1370,11 @@ function UnityWorkspace({ token }) {
               if(sorters[uabeSort]) rows.sort(sorters[uabeSort]);
               return <div className="ua-table"><table><thead><tr><th>Name</th><th>Type</th><th>File Name</th><th>Path ID</th><th>Size</th><th className="ua-lg">Modif</th></tr></thead><tbody>
                 {rows.map((item,index)=><tr key={item.key || item.filename} className={(selectedDump?.key===item.key?'sel ':'')+(index%2?'odd':'even')} onClick={()=>setSelectedDump(item)}>
-                  <td className="c-name"><i className={'tico '+(item.type==='Shader'?'Shader':item.type==='Material'?'Material':'other')}/>{item.name}</td><td>{item.type}</td><td className="c-file">{item.sourceFile || item.container || '—'}</td><td className="c-path">{item.pathId ?? '—'}</td><td>{Number(item.size).toLocaleString('en-US').replace(/,/g,'')}</td><td className="ua-lg">{item.modified || ''}</td>
+                  <td className="c-name"><i className={'tico '+(item.type==='Shader'?'Shader':item.type==='Material'?'Material':'other')}/>{item.name || (item.type + ' #' + item.pathId)}</td><td>{item.type}</td><td className="c-file">{item.sourceFile || item.container || '—'}</td><td className="c-path">{item.pathId ?? '—'}</td><td>{Number(item.size).toLocaleString('en-US').replace(/,/g,'')}</td><td className="ua-lg">{item.modified || ''}</td>
                 </tr>)}
                 {!rows.length && <tr><td colSpan="6" className="ua-empty">No hay objetos que coincidan.</td></tr>}
               </tbody></table></div>;})()}
-            {selectedDump && <div className="uabe-detail"><span>Name<b>{selectedDump.name}</b></span><span>Type<b>{selectedDump.type}</b></span><span>Path ID<b>{selectedDump.pathId ?? '—'}</b></span><span>File ID<b>{selectedDump.fileId ?? '—'}</b></span><span>Size<b>{Number(selectedDump.size).toLocaleString()} B</b></span></div>}
+            {selectedDump && <div className="uabe-detail"><span>Name<b>{selectedDump.name || (selectedDump.type + ' #' + selectedDump.pathId)}</b></span><span>Type<b>{selectedDump.type}</b></span><span>Path ID<b>{selectedDump.pathId ?? '—'}</b></span><span>File ID<b>{selectedDump.fileId ?? '—'}</b></span><span>Size<b>{Number(selectedDump.size).toLocaleString()} B</b></span></div>}
                       {editingDump && <div className="uabe-editor" style={{display:'grid',gap:'9px',marginTop:'8px',minWidth:0}}>
               <div><b>Editar dump en esta ventana</b><p className="muted" style={{fontSize:'12px',overflowWrap:'anywhere'}}>{editingDump.file.name}</p></div>
               <textarea aria-label={'Contenido de '+editingDump.file.name} spellCheck="false" value={editingDumpText} onChange={e=>{setEditingDumpText(e.target.value);setEditingDumpMessage('');setEditingDumpError('');}} style={{width:'100%',minHeight:'360px',resize:'vertical',boxSizing:'border-box',padding:'12px',borderRadius:'10px',border:'1px solid var(--border, #334155)',background:'var(--input-bg, #0f172a)',color:'inherit',fontFamily:'Consolas, Monaco, monospace',fontSize:'12px',lineHeight:1.5}}/>

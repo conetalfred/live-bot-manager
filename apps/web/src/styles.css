@@ -876,7 +876,7 @@ footer button{color:#d96a72}
 .unity-tab b{font-size:14px}.unity-tab small{font-size:11px;color:#a9a9b3;line-height:1.25}
 .unity-tab.on{border-color:#ff1a30;background:radial-gradient(circle at 0 0,#4a0b15,#12060a 75%);box-shadow:0 0 14px rgba(255,26,48,.35)}
 .unity-tab.on i{background:#e8142c}
-.admin-section.unity-mode>.unity-tabs+div[style*="flex"]{display:none}
+.admin-section.unity-mode>.unity-tabs+div[style*="flex"]{display:none!important}
 .unity-mode .admin-section-head h2{font-size:20px}
 
 /* ===== Tienda de archivos: diseño renovado ===== */
@@ -978,7 +978,8 @@ footer button{color:#d96a72}
 .uabe-editor{margin:0 8px 8px!important}
 
 /* ===== UABEAvalonia · versión roja (vertical y horizontal) ===== */
-.unity-explorer>div[style*="flex-wrap"]{display:none}
+.unity-explorer>div[style*="flex-wrap"]{display:none!important}
+.unity-explorer.has-file>.admin-section-head{display:none!important}
 .ua-win{display:grid;gap:12px;padding:12px;border:2px solid #ff1a30;border-radius:24px;background:radial-gradient(120% 70% at 0 0,#2b0508,#050505 55%);box-shadow:0 0 22px rgba(255,26,48,.45),inset 0 0 30px rgba(255,26,48,.12);margin-top:8px;color:#fff}
 .ua-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .ua-brand{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0}
@@ -1053,4 +1054,13 @@ footer button{color:#d96a72}
  .ua-lg{display:table-cell}
  .ua-table .c-name{max-width:240px}.ua-table .c-file{max-width:170px}.ua-table .c-path{max-width:200px}
  .ua-table{max-height:380px}
+}
+.ua-row svg{flex:0 0 auto}
+.ua-leaf{width:calc(100% - 18px)}
+@media(max-width:759px){
+ .ua-table table{table-layout:fixed;width:100%;font-size:13px}
+ .ua-table th,.ua-table td{padding:10px 6px}
+ .ua-table th:nth-child(1){width:34%}.ua-table th:nth-child(2){width:21%}.ua-table th:nth-child(3){width:15%}.ua-table th:nth-child(4){width:18%}.ua-table th:nth-child(5){width:12%}
+ .ua-table .c-name,.ua-table .c-file,.ua-table .c-path{max-width:none}
+ .ua-win .tico{width:18px;height:18px;margin-right:6px;vertical-align:-4px}
 }
