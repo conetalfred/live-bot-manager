@@ -1,0 +1,94 @@
+import Foundation
+
+struct PatchRecord: Codable, Identifiable, Hashable {
+    let id: String
+    var name: String
+    var description: String
+    var category: String
+    var route: String
+    var original_filename: String
+    var content_type: String?
+    var size_bytes: Int?
+    var sha256: String?
+    var version: Int
+    var created_at: String?
+    var updated_at: String?
+}
+
+struct PatchCatalog: Decodable { let patches: [PatchRecord] }
+struct PatchDownload: Decodable { let url: URL; let expiresIn: Int }
+
+enum PatchAPIError: LocalizedError {
+    case badResponse
+    case server(String)
+    var errorDescription: String? {
+        switch self { case .badResponse: return "Respuesta no válida del servidor."; case .server(let value): return value }
+    }
+}
+
+final class PatchAPI {
+    static let shared = PatchAPI()
+    // Dominio público del servicio patch-api en Railway.
+    let baseURL = URL(string: "https://patch-api-production-e4edd1b6.up.railway.app")!
+    private init() {}
+
+    func catalog() async throws -> [PatchRecord] {
+        let (data, response) = try await URLSession.shared.data(from: baseURL.appending(path: "/v1/patches"))
+        try validate(response, data: data)
+        return try JSONDecoder().decode(PatchCatalog.self, from: data).patches
+    }
+
+    func downloadURL(id: String) async throws -> URL {
+        let (data, response) = try await URLSession.shared.data(from: baseURL.appending(path: "/v1/patches/\(id)/download"))
+        try validate(response, data: data)
+        return try JSONDecoder().decode(PatchDownload.self, from: data).url
+    }
+
+    func setEnabled(id: String, enabled: Bool, token: String) async throws {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["enabled": enabled])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+    }
+
+    func delete(id: String, token: String) async throws {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) else { throw PatchAPIError.badResponse }
+    }
+
+    func upload(name: String, description: String, category: String, route: String, fileURL: URL, token: String) async throws {
+        let data = try Data(contentsOf: fileURL)
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var body = Data()
+        func field(_ key: String, _ value: String) {
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"\(key)\"\r\n\r\n\(value)\r\n".data(using: .utf8)!)
+        }
+        field("name", name); field("description", description); field("category", category); field("route", route)
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileURL.lastPathComponent)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
+        body.append(data); body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        let (responseData, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: responseData)
+    }
+
+    private func validate(_ response: URLResponse, data: Data) throws {
+        guard let http = response as? HTTPURLResponse else { throw PatchAPIError.badResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String ?? "HTTP \(http.statusCode)"
+            throw PatchAPIError.server(message)
+        }
+    }
+}
