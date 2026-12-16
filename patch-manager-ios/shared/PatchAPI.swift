@@ -38,6 +38,14 @@ final class PatchAPI {
         return try JSONDecoder().decode(PatchCatalog.self, from: data).patches
     }
 
+    func adminCatalog(token: String) async throws -> [PatchRecord] {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches"))
+        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+        return try JSONDecoder().decode(PatchCatalog.self, from: data).patches
+    }
+
     func downloadURL(id: String) async throws -> URL {
         let (data, response) = try await URLSession.shared.data(from: baseURL.appending(path: "/v1/patches/\(id)/download"))
         try validate(response, data: data)
