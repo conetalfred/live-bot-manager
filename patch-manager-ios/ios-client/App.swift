@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import UniformTypeIdentifiers
 
 @main
 struct PatchClientApp: App {
@@ -38,8 +39,7 @@ struct ClientView: View {
                             patchCard(patch)
                         }
                         if patches.isEmpty {
-                            ContentUnavailableView("No hay Patches", systemImage: "square.stack.3d.up", description: Text("Desliza hacia abajo o actualiza para consultar el catálogo."))
-                                .foregroundStyle(.white)
+                            VStack(spacing: 8) { Image(systemName: "square.stack.3d.up").font(.largeTitle); Text("No hay Patches").font(.headline); Text("Actualiza para consultar el catálogo.").font(.caption).foregroundStyle(.secondary) }.foregroundStyle(.white).frame(maxWidth: .infinity).padding(24)
                         }
                     }.padding()
                 }
@@ -54,7 +54,8 @@ struct ClientView: View {
     }
 
     private func patchCard(_ patch: PatchRecord) -> some View {
-        let isActive = activeByRoute[patch.route] == patch.id
+        let routeKey = normalizedRoute(patch.route)
+        let isActive = activeByRoute[routeKey] == patch.id
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(red)
@@ -85,14 +86,14 @@ struct ClientView: View {
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(red.opacity(0.55), lineWidth: 1))
     }
 
-    @MainActor private func refresh() async {
+    private func normalizedRoute(_ route: String) -> String { "/" + route.split(separator: "/").joined(separator: "/") }\n\n    @MainActor private func refresh() async {
         do { patches = try await PatchAPI.shared.catalog() }
         catch { self.error = error.localizedDescription }
     }
 
     private func activate(_ patch: PatchRecord) async {
         if activeByRoute[patch.route] == patch.id {
-            activeByRoute.removeValue(forKey: patch.route)
+            activeByRoute.removeValue(forKey: normalizedRoute(patch.route))
             return
         }
         busyID = patch.id
@@ -105,7 +106,7 @@ struct ClientView: View {
             try data.write(to: destination, options: .atomic)
             downloaded.insert(patch.id)
             // Exclusividad: solo un Patch activo por ruta. Rutas diferentes permanecen activas.
-            activeByRoute[patch.route] = patch.id
+            activeByRoute[normalizedRoute(patch.route)] = patch.id
         } catch { self.error = error.localizedDescription }
     }
 }
