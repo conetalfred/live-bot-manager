@@ -45,6 +45,7 @@ final class PatchAPI {
 
     func catalog(key: String) async throws -> [PatchRecord] {
         var request = URLRequest(url: baseURL.appending(path: "/v1/patches"))
+        request.timeoutInterval = 30
         request.setValue(key, forHTTPHeaderField: "X-Access-Key")
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response, data: data)
@@ -53,6 +54,7 @@ final class PatchAPI {
 
     func adminCatalog(token: String) async throws -> [PatchRecord] {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches"))
+        request.timeoutInterval = 30
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response, data: data)
@@ -61,6 +63,7 @@ final class PatchAPI {
 
     func validateKey(_ key: String) async throws -> KeyValidation {
         var request = URLRequest(url: baseURL.appending(path: "/v1/keys/validate"))
+        request.timeoutInterval = 30
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["key": key])
@@ -71,6 +74,7 @@ final class PatchAPI {
 
     func downloadURL(id: String, key: String) async throws -> URL {
         var request = URLRequest(url: baseURL.appending(path: "/v1/patches/\(id)/download"))
+        request.timeoutInterval = 30
         request.setValue(key, forHTTPHeaderField: "X-Access-Key")
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response, data: data)
@@ -79,6 +83,7 @@ final class PatchAPI {
 
     func adminKeys(token: String) async throws -> [KeyRecord] {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys"))
+        request.timeoutInterval = 30
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response, data: data)
@@ -88,6 +93,7 @@ final class PatchAPI {
 
     func createKey(label: String, days: Int, token: String) async throws -> KeyRecord {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys"))
+        request.timeoutInterval = 30
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -100,6 +106,7 @@ final class PatchAPI {
 
     func revokeKey(id: String, token: String) async throws {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\(id)"))
+        request.timeoutInterval = 30
         request.httpMethod = "DELETE"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -108,6 +115,7 @@ final class PatchAPI {
 
     func updatePatch(id: String, name: String, description: String, category: String, route: String, token: String) async throws {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
+        request.timeoutInterval = 30
         request.httpMethod = "PATCH"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -118,6 +126,7 @@ final class PatchAPI {
 
     func setEnabled(id: String, enabled: Bool, token: String) async throws {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
+        request.timeoutInterval = 30
         request.httpMethod = "PATCH"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -128,6 +137,7 @@ final class PatchAPI {
 
     func delete(id: String, token: String) async throws {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
+        request.timeoutInterval = 30
         request.httpMethod = "DELETE"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -148,6 +158,7 @@ final class PatchAPI {
         body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
         body.append(data); body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches"))
+        request.timeoutInterval = 30
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
@@ -166,6 +177,7 @@ final class PatchAPI {
         body.append(data)
         body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)/file"))
+        request.timeoutInterval = 30
         request.httpMethod = "PUT"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
