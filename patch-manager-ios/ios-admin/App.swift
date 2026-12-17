@@ -22,8 +22,8 @@ struct AdminView: View {
     @State private var generatedKey: String?
     @State private var busy = false
     @State private var error: String?
-    private let red = Color(red: 1, green: 0.12, blue: 0.18)
-    private let panel = Color(red: 0.085, green: 0.085, blue: 0.095)
+    private let red = Color(red: 0.10, green: 0.39, blue: 1.0)
+    private let panel = Color(red: 0.075, green: 0.105, blue: 0.16)
 
     var body: some View {
         NavigationStack {
@@ -70,7 +70,10 @@ struct AdminView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            ZStack { RoundedRectangle(cornerRadius: 15).fill(red).frame(width: 54, height: 54); Image(systemName: "shield.lefthalf.filled").font(.system(size: 30, weight: .bold)).foregroundStyle(.white) }
+            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+                if let image = phase.image { image.resizable().scaledToFit() }
+                else { Text("A").font(.system(size: 32, weight: .black)).foregroundStyle(red) }
+            }.frame(width: 64, height: 58)
             VStack(alignment: .leading, spacing: 3) {
                 Text("PATCH MANAGER").font(.system(size: 25, weight: .heavy, design: .rounded)).foregroundStyle(.white)
                 Text("CENTRO DE ADMINISTRACIÓN").font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(.gray)
