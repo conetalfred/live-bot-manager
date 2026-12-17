@@ -246,6 +246,10 @@ struct ClientView: View {
                     Spacer()
                     Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise").foregroundStyle(red).font(.title3) }
                 }
+                Text("Los paquetes se descargan en Archivos, dentro de Patch Manager. iOS no permite modificar directamente los archivos de otras aplicaciones.")
+                    .font(.caption).foregroundStyle(.gray).fixedSize(horizontal: false, vertical: true)
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(panel, in: RoundedRectangle(cornerRadius: 12))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         filterChip("Todos")
@@ -291,7 +295,9 @@ struct ClientView: View {
                 Image(systemName: isActive ? "checkmark.icloud.fill" : "icloud.and.arrow.down")
                     .font(.system(size: 25, weight: .medium)).foregroundStyle(isActive ? .green : red)
                     .frame(width: 42, height: 48)
-            }.buttonStyle(.plain).disabled(busyID == patch.id)
+            }
+            .accessibilityLabel(isActive ? "Desactivar y eliminar archivo" : "Descargar paquete")
+            .buttonStyle(.plain).disabled(busyID == patch.id)
         }
         .padding(13).background(panel, in: RoundedRectangle(cornerRadius: 17))
         .overlay(RoundedRectangle(cornerRadius: 17).stroke(isActive ? Color.green.opacity(0.7) : red.opacity(0.16), lineWidth: 1))
