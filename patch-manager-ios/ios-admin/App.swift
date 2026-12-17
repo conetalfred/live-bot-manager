@@ -151,10 +151,10 @@ struct AdminView: View {
                             Text(patch.route).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                         }
                         Spacer()
-                        Text(patch.enabledLabel).font(.caption.bold()).foregroundStyle(patch.enabled ? .green : .orange)
+                        Text(patch.enabledLabel).font(.caption.bold()).foregroundStyle((patch.enabled ?? true) ? .green : .orange)
                     }
                     HStack {
-                        Button(patch.enabled ? "Desactivar" : "Activar") { Task { await change(patch, enabled: !patch.enabled) } }
+                        Button((patch.enabled ?? true) ? "Desactivar" : "Activar") { Task { await change(patch, enabled: !(patch.enabled ?? true)) } }
                             .buttonStyle(.bordered).tint(patch.enabled ? .orange : .green)
                         Button(role: .destructive) { Task { await remove(patch) } } label: { Image(systemName: "trash") }.buttonStyle(.bordered)
                     }
