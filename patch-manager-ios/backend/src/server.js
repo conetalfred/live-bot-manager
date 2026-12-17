@@ -145,14 +145,22 @@ app.post('/v1/admin/patches', requireAdmin, upload.single('file'), async (req, r
     const sha256 = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
     uploadedKey = `patches/${id}/v1/${crypto.randomUUID()}`;
     await s3.send(new PutObjectCommand({ Bucket: bucket, Key: uploadedKey, Body: req.file.buffer, ContentType: req.file.mimetype || 'application/octet-stream' }));
-    const { rows } = await pool.query(
-      `INSERT INTO patches (id,name,description,category,route,storage_key,original_filename,content_type,size_bytes,sha256)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-       RETURNING id,name,description,category,route,original_filename,size_bytes,sha256,version,enabled,created_at,updated_at`,
-      [id, meta.name, meta.description, meta.category, meta.route, uploadedKey, req.file.originalname, req.file.mimetype || 'application/octet-stream', req.file.size, sha256]
-    );
-    await pool.query('INSERT INTO patch_versions (patch_id,version,storage_key,original_filename,size_bytes,sha256) VALUES ($1,1,$2,$3,$4,$5)', [id, uploadedKey, req.file.originalname, req.file.size, sha256]);
-    res.status(201).json({ patch: rows[0] });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `INSERT INTO patches (id,name,description,category,route,storage_key,original_filename,content_type,size_bytes,sha256)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         RETURNING id,name,description,category,route,original_filename,size_bytes,sha256,version,enabled,created_at,updated_at`,
+        [id, meta.name, meta.description, meta.category, meta.route, uploadedKey, req.file.originalname, req.file.mimetype || 'application/octet-stream', req.file.size, sha256]
+      );
+      await client.query('INSERT INTO patch_versions (patch_id,version,storage_key,original_filename,size_bytes,sha256) VALUES ($1,1,$2,$3,$4,$5)', [id, uploadedKey, req.file.originalname, req.file.size, sha256]);
+      await client.query('COMMIT');
+      res.status(201).json({ patch: rows[0] });
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally { client.release(); }
   } catch (e) {
     if (uploadedKey) await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: uploadedKey })).catch(() => {});
     next(e);
