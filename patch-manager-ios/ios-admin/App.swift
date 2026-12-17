@@ -27,17 +27,18 @@ struct AdminView: View {
     @State private var keyLabel = ""
     @State private var keyDays = 30
     @State private var generatedKey: String?
+    @State private var keyToDelete: KeyRecord?
     @State private var busy = false
     @State private var connected = false
     @State private var error: String?
-    private let red = Color(red: 0.10, green: 0.43, blue: 1.00)
-    private let panel = Color(red: 0.055, green: 0.085, blue: 0.14)
+    private let red = Color(red: 0.96, green: 0.10, blue: 0.18)
+    private let panel = Color(red: 0.075, green: 0.075, blue: 0.085)
 
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
                 ZStack {
-                    Color(red: 0.025, green: 0.045, blue: 0.085).ignoresSafeArea()
+                    Color(red: 0.012, green: 0.012, blue: 0.016).ignoresSafeArea()
                     VStack(spacing: 0) {
                         header
                         if connected {
@@ -46,8 +47,8 @@ struct AdminView: View {
                                     if showKeys { keysPanel } else { uploadPanel; patchesPanel }
                                 }.frame(maxWidth: 900).frame(maxWidth: .infinity)
                                     .padding(.horizontal, geometry.size.width > 700 ? 22 : 12)
-                                    .padding(.top, 8).padding(.bottom, 16)
-                            }
+                                    .padding(.top, 8).padding(.bottom, 24)
+                            }.frame(maxWidth: .infinity, maxHeight: .infinity).scrollBounceBehavior(.basedOnSize)
                             HStack(spacing: 8) {
                                 tabButton("Inicio", icon: "house.fill", selected: !showKeys) { showKeys = false }
                                 tabButton("KEYs", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
@@ -61,7 +62,7 @@ struct AdminView: View {
                                 .padding(.horizontal, 18).padding(.top, 28)
                         }
                         Spacer(minLength: 0)
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
                     if busy {
                         VStack(spacing: 10) {
                             ProgressView().tint(.white)
@@ -83,7 +84,11 @@ struct AdminView: View {
             .alert("NEX Patches", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
-            .alert("KEY creada", isPresented: Binding(get: { generatedKey != nil }, set: { if !$0 { generatedKey = nil } })) {
+            .confirmationDialog("Eliminar esta KEY permanentemente?", isPresented: Binding(get: { keyToDelete != nil }, set: { if !$0 { keyToDelete = nil } }), titleVisibility: .visible) {
+                Button("Eliminar definitivamente", role: .destructive) { if let key = keyToDelete { Task { await deleteKey(key) } }; keyToDelete = nil }
+                Button("Cancelar", role: .cancel) { keyToDelete = nil }
+            } message: { Text("Esta acción borra el registro y no se puede deshacer.") }
+            .alert("KEY creada o reseteada", isPresented: Binding(get: { generatedKey != nil }, set: { if !$0 { generatedKey = nil } })) {
                 Button("Copiar y cerrar") { if let key = generatedKey { UIPasteboard.general.string = key }; generatedKey = nil }
                 Button("Cerrar", role: .cancel) { generatedKey = nil }
             } message: { Text(generatedKey ?? "") }
@@ -118,7 +123,7 @@ struct AdminView: View {
 
     private var header: some View {
         HStack(spacing: 11) {
-            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
+            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else { Text("A").font(.system(size: 27, weight: .black)).foregroundStyle(red) }
             }.frame(width: 42, height: 42)
@@ -271,14 +276,29 @@ struct AdminView: View {
             HStack { Text("KEY DE USUARIOS").font(.headline); Spacer(); Button { Task { await loadKeys() } } label: { Image(systemName: "arrow.clockwise").foregroundStyle(red) } }.foregroundStyle(.white)
             ForEach(keys) { key in
                 panelCard {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 5) {
                             Text(key.label?.isEmpty == false ? key.label! : "Usuario sin nombre").font(.headline).foregroundStyle(.white)
                             Text(key.key).font(.caption.monospaced()).foregroundStyle(red)
                             Text("Vence: \(key.expires_at ?? "—")").font(.caption).foregroundStyle(.gray)
                         }
                         Spacer()
-                        Button(role: .destructive) { Task { await revoke(key) } } label: { Image(systemName: "xmark.circle.fill").font(.title2) }.disabled(key.revoked)
+                        Text(key.revoked ? "REVOCADA" : "ACTIVA").font(.caption2.bold())
+                            .foregroundStyle(key.revoked ? .orange : .green)
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background((key.revoked ? Color.orange : Color.green).opacity(0.12), in: Capsule())
+                    }
+                    HStack(spacing: 7) {
+                        Button { Task { await rotate(key) } } label: {
+                            Label("Resetear", systemImage: "arrow.clockwise").font(.caption.bold()).frame(maxWidth: .infinity).padding(.vertical, 10)
+                        }.buttonStyle(.bordered).tint(red)
+                        Button { Task { await setRevoked(key, revoked: !key.revoked) } } label: {
+                            Label(key.revoked ? "Reactivar" : "Revocar", systemImage: key.revoked ? "checkmark.circle" : "hand.raised.fill")
+                                .font(.caption.bold()).frame(maxWidth: .infinity).padding(.vertical, 10)
+                        }.buttonStyle(.bordered).tint(key.revoked ? .green : .orange)
+                        Button(role: .destructive) { keyToDelete = key } label: {
+                            Image(systemName: "trash").frame(width: 36).padding(.vertical, 10)
+                        }.buttonStyle(.bordered)
                     }
                 }
             }
@@ -427,8 +447,21 @@ struct AdminView: View {
         catch { self.error = error.localizedDescription }
         busy = false
     }
-    private func revoke(_ key: KeyRecord) async {
-        do { try await PatchAPI.shared.revokeKey(id: key.id, token: token); await loadKeys() }
+    private func rotate(_ key: KeyRecord) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let fresh = try await PatchAPI.shared.resetKey(id: key.id, token: token)
+            generatedKey = fresh.key
+            await loadKeys()
+        } catch { self.error = error.localizedDescription }
+    }
+    private func setRevoked(_ key: KeyRecord, revoked: Bool) async {
+        do { try await PatchAPI.shared.setKeyRevoked(id: key.id, revoked: revoked, token: token); await loadKeys() }
+        catch { self.error = error.localizedDescription }
+    }
+    private func deleteKey(_ key: KeyRecord) async {
+        do { try await PatchAPI.shared.deleteKey(id: key.id, token: token); await loadKeys() }
         catch { self.error = error.localizedDescription }
     }
 }
