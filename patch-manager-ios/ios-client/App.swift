@@ -36,6 +36,7 @@ struct ClientView: View {
                     ProgressView().tint(red).padding(22).background(panel, in: RoundedRectangle(cornerRadius: 16))
                 }
             }
+            .toolbar(.hidden, for: .navigationBar)
             .preferredColorScheme(.dark)
             .task {
                 if let data = activeRoutesJSON.data(using: .utf8), let saved = try? JSONDecoder().decode([String: String].self, from: data) { activeByRoute = saved }
@@ -58,12 +59,12 @@ struct ClientView: View {
     }
 
     private var keyView: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 16) {
             Spacer()
             AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else { Text("A").font(.system(size: 48, weight: .black, design: .rounded)).foregroundStyle(red) }
-            }.frame(width: 100, height: 82)
+            }.frame(width: 76, height: 66)
             VStack(spacing: 7) {
                 Text("PATCH MANAGER").font(.system(size: 29, weight: .heavy, design: .rounded)).foregroundStyle(.white)
                 Text("ACCESO PRIVADO · FREE FIRE").font(.caption.bold()).tracking(1.5).foregroundStyle(.gray)
@@ -121,11 +122,11 @@ struct ClientView: View {
 
     private var homeContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 14) {
                 brandHeader
                 VStack(alignment: .leading, spacing: 10) {
                     Text("BIENVENIDO").font(.caption.bold()).tracking(2).foregroundStyle(red)
-                    Text("Tus patches, siempre actualizados.").font(.system(size: 29, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("Tus patches, siempre actualizados.").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     Text("Explora el catálogo y descarga los paquetes disponibles para tu juego.").font(.subheadline).foregroundStyle(.gray)
                     Button { selectedTab = 1 } label: {
                         Label("VER PAQUETES", systemImage: "shippingbox.fill").frame(maxWidth: .infinity).padding(.vertical, 14)
@@ -149,7 +150,7 @@ struct ClientView: View {
                     }
                     if patches.isEmpty { Text("No hay paquetes publicados todavía.").foregroundStyle(.gray).frame(maxWidth: .infinity).padding(25) }
                 }
-            }.padding(18)
+            }.padding(14)
         }
     }
 
@@ -200,7 +201,7 @@ struct ClientView: View {
                 } label: {
                     Label("Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right").frame(maxWidth: .infinity).padding(16)
                 }.background(panel, in: RoundedRectangle(cornerRadius: 16))
-            }.padding(18)
+            }.padding(14)
         }
     }
 
@@ -221,7 +222,7 @@ struct ClientView: View {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("PATCH MANAGER").font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                        Text("PATCH MANAGER").font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(.white)
                         Text("FREE FIRE  ·  FREE FIRE MAX").font(.caption.bold()).tracking(1).foregroundStyle(.gray)
                     }
                     Spacer()
