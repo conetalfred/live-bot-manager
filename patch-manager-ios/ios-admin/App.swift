@@ -16,6 +16,13 @@ struct AdminView: View {
     @State private var category = "Free Fire"
     @State private var selectedFile: URL?
     @State private var showImporter = false
+    @State private var showEditImporter = false
+    @State private var editingPatch: PatchRecord?
+    @State private var editName = ""
+    @State private var editDetail = ""
+    @State private var editRoute = ""
+    @State private var editCategory = "Free Fire"
+    @State private var editFile: URL?
     @State private var showKeys = false
     @State private var keyLabel = ""
     @State private var keyDays = 30
@@ -58,6 +65,13 @@ struct AdminView: View {
                 case .failure(let e): error = e.localizedDescription
                 }
             }
+            .fileImporter(isPresented: $showEditImporter, allowedContentTypes: [.item, .data], allowsMultipleSelection: false) { result in
+                switch result {
+                case .success(let urls): editFile = urls.first
+                case .failure(let e): error = e.localizedDescription
+                }
+            }
+            .sheet(item: $editingPatch) { editSheet }
             .alert("Patch Manager", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
@@ -75,8 +89,8 @@ struct AdminView: View {
                 else { Text("A").font(.system(size: 32, weight: .black)).foregroundStyle(red) }
             }.frame(width: 64, height: 58)
             VStack(alignment: .leading, spacing: 3) {
-                Text("PATCH MANAGER").font(.system(size: 25, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                Text("CENTRO DE ADMINISTRACIÓN").font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(.gray)
+                Text("NEX Patches").font(.system(size: 25, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Text("SECURE PACKAGE STUDIO").font(.caption.weight(.semibold)).tracking(1.8).foregroundStyle(.gray)
             }
             Spacer()
         }.padding(.top, 8)
@@ -161,11 +175,25 @@ struct AdminView: View {
                     HStack { Text("VERSIÓN").font(.caption2.bold()).foregroundStyle(.gray); Spacer(); Text("v\(patch.version)").foregroundStyle(.green).bold() }
                     HStack { Text("TAMAÑO").font(.caption2.bold()).foregroundStyle(.gray); Spacer(); Text(ByteCountFormatter.string(fromByteCount: Int64(patch.size_bytes ?? 0), countStyle: .file)).foregroundStyle(.white) }
                     HStack { Text("RUTA").font(.caption2.bold()).foregroundStyle(.gray); Spacer(); Text(patch.route).font(.caption.monospaced()).foregroundStyle(.white).lineLimit(1) }
-                    HStack {
-                        Button((patch.enabled ?? true) ? "Desactivar" : "Activar") { Task { await change(patch, enabled: !(patch.enabled ?? true)) } }
-                            .buttonStyle(.bordered).tint((patch.enabled ?? true) ? .orange : .green)
-                        Button(role: .destructive) { Task { await remove(patch) } } label: { Label("Eliminar", systemImage: "trash") }.buttonStyle(.bordered)
+                    HStack(spacing: 10) {
+                        Button {
+                            editName = patch.name
+                            editDetail = patch.description
+                            editRoute = patch.route
+                            editCategory = patch.category
+                            editFile = nil
+                            editingPatch = patch
+                        } label: {
+                            Label("Editar", systemImage: "pencil").frame(maxWidth: .infinity).padding(.vertical, 9)
+                        }.buttonStyle(.bordered).tint(.white)
+                        Button(role: .destructive) { Task { await remove(patch) } } label: {
+                            Label("Eliminar", systemImage: "trash").frame(maxWidth: .infinity).padding(.vertical, 9)
+                        }.buttonStyle(.bordered)
                     }
+                    Toggle("Visible para usuarios", isOn: Binding(
+                        get: { patch.enabled ?? true },
+                        set: { value in Task { await change(patch, enabled: value) } }
+                    )).tint(red)
                 }
             }
         }
@@ -201,6 +229,53 @@ struct AdminView: View {
                 }
             }
         }
+    }
+
+    private var editSheet: some View {
+        NavigationStack {
+            Form {
+                Section("Información del paquete") {
+                    TextField("Nombre", text: $editName)
+                    TextField("Descripción", text: $editDetail, axis: .vertical)
+                    TextField("Ruta de destino", text: $editRoute)
+                    Picker("Sección", selection: $editCategory) {
+                        Text("FREE FIRE").tag("Free Fire")
+                        Text("FREE FIRE MAX").tag("Free Fire Max")
+                    }
+                }
+                Section("Archivo del paquete") {
+                    Button { showEditImporter = true } label: {
+                        Label(editFile?.lastPathComponent ?? "Seleccionar archivo nuevo (opcional)", systemImage: "folder")
+                    }
+                    Text("Al seleccionar otro archivo se publicará una nueva versión del mismo paquete.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Editar paquete")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { editingPatch = nil } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Guardar") { Task { await saveEdit() } }
+                        .disabled(editName.trimmingCharacters(in: .whitespaces).isEmpty || editRoute.trimmingCharacters(in: .whitespaces).isEmpty || busy)
+                }
+            }
+        }.preferredColorScheme(.dark)
+    }
+
+    private func saveEdit() async {
+        guard let patch = editingPatch else { return }
+        busy = true
+        do {
+            try await PatchAPI.shared.updatePatch(id: patch.id, name: editName, description: editDetail, category: editCategory, route: editRoute, token: token)
+            if let file = editFile {
+                let access = file.startAccessingSecurityScopedResource()
+                defer { if access { file.stopAccessingSecurityScopedResource() } }
+                try await PatchAPI.shared.replacePatchFile(id: patch.id, fileURL: file, token: token)
+            }
+            editingPatch = nil
+            editFile = nil
+            await refresh()
+        } catch { self.error = error.localizedDescription }
+        busy = false
     }
 
     private func refreshAll() async { await refresh(); await loadKeys() }
