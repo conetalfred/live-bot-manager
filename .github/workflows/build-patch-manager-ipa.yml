@@ -31,9 +31,13 @@ jobs:
       - name: Package unsigned IPA
         run: |
           mkdir -p Payload
-          APP_PATH="patch-manager-ios/${{ matrix.app.folder }}/build/Build/Products/Release-iphoneos/${{ matrix.app.project }}.app"
+          APP_DIR="patch-manager-ios/${{ matrix.app.folder }}/build/Build/Products/Release-iphoneos"
+          APP_PATH="$(find "$APP_DIR" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "No se encontró el .app compilado en $APP_DIR"
+            exit 1
+          fi
           cp -R "$APP_PATH" Payload/
-          cd Payload/..
           zip -qr "${{ matrix.app.project }}-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
         with:
