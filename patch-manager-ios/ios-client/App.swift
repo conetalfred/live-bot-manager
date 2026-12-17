@@ -328,25 +328,49 @@ struct ClientView: View {
         }
     }
 
+    private func packageURL(for patch: PatchRecord) throws -> URL {
+        let fileName = URL(fileURLWithPath: patch.original_filename).lastPathComponent
+        guard !fileName.isEmpty, fileName != ".", fileName != ".." else {
+            throw PatchAPIError.server("El nombre del archivo descargado no es válido.")
+        }
+        return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appending(path: fileName)
+    }
+
+    private func removeDownloadedPackage(for patch: PatchRecord) throws {
+        let destination = try packageURL(for: patch)
+        if FileManager.default.fileExists(atPath: destination.path) {
+            try FileManager.default.removeItem(at: destination)
+        }
+        downloaded.remove(patch.id)
+    }
+
     private func toggle(_ patch: PatchRecord) async {
         let routeKey = normalizedRoute(patch.route)
         if activeByRoute[routeKey] == patch.id {
-            activeByRoute.removeValue(forKey: routeKey)
+            do {
+                try removeDownloadedPackage(for: patch)
+                activeByRoute.removeValue(forKey: routeKey)
+            } catch { self.error = error.localizedDescription }
             return
         }
         busyID = patch.id
         defer { busyID = nil }
         do {
+            // Al cambiar de Patch en la misma ruta, retirar el paquete anterior.
+            if let previousID = activeByRoute[routeKey],
+               let previousPatch = patches.first(where: { $0.id == previousID }) {
+                try removeDownloadedPackage(for: previousPatch)
+            }
             let url = try await PatchAPI.shared.downloadURL(id: patch.id, key: accessKey)
             var request = URLRequest(url: url)
             request.timeoutInterval = 180
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) == true else { throw PatchAPIError.server("No se pudo descargar el archivo.") }
-            let safeName = URL(fileURLWithPath: patch.original_filename).lastPathComponent
-            let destination = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appending(path: safeName)
+            guard !data.isEmpty else { throw PatchAPIError.server("El servidor devolvió un archivo vacío.") }
+            let destination = try packageURL(for: patch)
             try data.write(to: destination, options: .atomic)
             downloaded.insert(patch.id)
-            // Solo puede quedar un Patch activo por ruta; otras rutas no se afectan.
+            // La selección es local a esta IPA: iOS no permite modificar otra app desde su sandbox.
             activeByRoute[routeKey] = patch.id
         } catch { self.error = error.localizedDescription }
     }
