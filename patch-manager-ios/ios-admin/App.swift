@@ -147,19 +147,24 @@ struct AdminView: View {
             }
             ForEach(patches) { patch in
                 panelCard {
-                    HStack(alignment: .top) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "cube.transparent").font(.title2).foregroundStyle(red).frame(width: 48, height: 48).background(red.opacity(0.13), in: RoundedRectangle(cornerRadius: 13))
                         VStack(alignment: .leading, spacing: 5) {
                             Text(patch.name).font(.headline).foregroundStyle(.white)
-                            Text("\(patch.category) · v\(patch.version)").font(.caption).foregroundStyle(.gray)
-                            Text(patch.route).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text("ID \(patch.id.prefix(8))...").font(.caption2).foregroundStyle(.gray)
                         }
                         Spacer()
                         Text(patch.enabledLabel).font(.caption.bold()).foregroundStyle((patch.enabled ?? true) ? .green : .orange)
                     }
+                    Divider().overlay(.white.opacity(0.1))
+                    HStack { Text("SECCIÓN").font(.caption2.bold()).foregroundStyle(.gray); Spacer(); Text(patch.category).foregroundStyle(.white) }
+                    HStack { Text("VERSIÓN").font(.caption2.bold()).foregroundStyle(.gray); Spacer(); Text("v\(patch.version)").foregroundStyle(.green).bold() }
+                    HStack { Text("TAMAÑO").font(.caption2.bold()).foregroundStyle(.gray); Spacer(); Text(ByteCountFormatter.string(fromByteCount: Int64(patch.size_bytes ?? 0), countStyle: .file)).foregroundStyle(.white) }
+                    HStack { Text("RUTA").font(.caption2.bold()).foregroundStyle(.gray); Spacer(); Text(patch.route).font(.caption.monospaced()).foregroundStyle(.white).lineLimit(1) }
                     HStack {
                         Button((patch.enabled ?? true) ? "Desactivar" : "Activar") { Task { await change(patch, enabled: !(patch.enabled ?? true)) } }
                             .buttonStyle(.bordered).tint((patch.enabled ?? true) ? .orange : .green)
-                        Button(role: .destructive) { Task { await remove(patch) } } label: { Image(systemName: "trash") }.buttonStyle(.bordered)
+                        Button(role: .destructive) { Task { await remove(patch) } } label: { Label("Eliminar", systemImage: "trash") }.buttonStyle(.bordered)
                     }
                 }
             }
