@@ -178,8 +178,8 @@ final class PatchAPI {
         guard let http = response as? HTTPURLResponse else { throw PatchAPIError.badResponse }
         guard (200..<300).contains(http.statusCode) else {
             let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            let message = payload?["error"] as? String ?? "HTTP \(http.statusCode)"
-            throw PatchAPIError.server(message)
+            let message = payload?["error"] as? String ?? "Respuesta HTTP no válida"
+            throw PatchAPIError.server("HTTP \(http.statusCode): \(message)")
         }
     }
 }
