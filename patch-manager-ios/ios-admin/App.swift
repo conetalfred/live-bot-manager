@@ -29,7 +29,7 @@ struct AdminView: View {
     @State private var generatedKey: String?
     @State private var busy = false
     @State private var error: String?
-    private let red = Color(red: 0.10, green: 0.39, blue: 1.0)
+    private let red = Color(red: 0.92, green: 0.08, blue: 0.14)
     private let panel = Color(red: 0.075, green: 0.105, blue: 0.16)
 
     var body: some View {
@@ -205,10 +205,18 @@ struct AdminView: View {
                 sectionTitle("Crear KEY de acceso", icon: "key.horizontal.fill")
                 input("Nombre o cliente (opcional)", text: $keyLabel)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("DURACIÓN").font(.caption.bold()).foregroundStyle(.gray)
-                    Picker("Duración", selection: $keyDays) {
-                        Text("1 día").tag(1); Text("7 días").tag(7); Text("15 días").tag(15); Text("30 días").tag(30); Text("60 días").tag(60); Text("90 días").tag(90); Text("Personalizada: 180 días").tag(180); Text("365 días").tag(365)
-                    }.tint(red)
+                    Text("DURACIÓN PERSONALIZADA").font(.caption.bold()).foregroundStyle(.gray)
+                    HStack(spacing: 12) {
+                        TextField("Días", value: $keyDays, format: .number)
+                            .keyboardType(.numberPad)
+                            .font(.title3.bold())
+                            .foregroundStyle(.white)
+                            .padding(14)
+                            .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
+                        Text("días").font(.subheadline.bold()).foregroundStyle(.gray)
+                        Stepper("", value: $keyDays, in: 1...3650).labelsHidden().tint(red)
+                    }
+                    Text("Puedes asignar entre 1 y 3650 días a cada KEY.").font(.caption).foregroundStyle(.gray)
                 }
                 Button { Task { await createKey() } } label: {
                     Label("GENERAR KEY INDIVIDUAL", systemImage: "plus.circle.fill").frame(maxWidth: .infinity).padding(.vertical, 14)
