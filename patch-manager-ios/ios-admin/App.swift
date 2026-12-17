@@ -35,64 +35,69 @@ struct AdminView: View {
     private let panel = Color(red: 0.075, green: 0.075, blue: 0.085)
 
     var body: some View {
-        NavigationStack {
-            GeometryReader { geometry in
-                ZStack {
-                    Color(red: 0.012, green: 0.012, blue: 0.016).ignoresSafeArea()
-                    VStack(spacing: 0) {
-                        header
-                        if connected {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    if showKeys { keysPanel } else { uploadPanel; patchesPanel }
-                                }.frame(maxWidth: 900).frame(maxWidth: .infinity)
-                                    .padding(.horizontal, geometry.size.width > 700 ? 22 : 12)
-                                    .padding(.top, 8).padding(.bottom, 24)
-                            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                            HStack(spacing: 8) {
-                                tabButton("Inicio", icon: "house.fill", selected: !showKeys) { showKeys = false }
-                                tabButton("KEYs", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
+        GeometryReader { geometry in
+            ZStack {
+                Color(red: 0.012, green: 0.012, blue: 0.016).ignoresSafeArea()
+                VStack(spacing: 0) {
+                    header
+                    if connected {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 12) {
+                                if showKeys { keysPanel } else { uploadPanel; patchesPanel }
                             }
-                            .padding(7)
-                            .background(Color(red: 0.055, green: 0.055, blue: 0.07), in: RoundedRectangle(cornerRadius: 20))
-                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.12), lineWidth: 1))
-                            .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 7)
-                        } else {
-                            loginView.frame(maxWidth: 520).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                                .padding(.horizontal, 18).padding(.top, 28)
+                            .frame(maxWidth: 900)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, geometry.size.width > 700 ? 22 : 12)
+                            .padding(.top, 8)
+                            .padding(.bottom, 24)
                         }
-                        Spacer(minLength: 0)
-                    }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-                    if busy {
-                        VStack(spacing: 10) {
-                            ProgressView().tint(.white)
-                            Text("Procesando…").font(.caption.bold()).foregroundStyle(.white)
-                        }.padding(.horizontal, 22).padding(.vertical, 16)
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        HStack(spacing: 8) {
+                            tabButton("Inicio", icon: "house.fill", selected: !showKeys) { showKeys = false }
+                            tabButton("KEYs", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
+                        }
+                        .padding(7)
+                        .background(Color(red: 0.055, green: 0.055, blue: 0.07), in: RoundedRectangle(cornerRadius: 20))
+                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.12), lineWidth: 1))
+                        .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 7)
+                    } else {
+                        loginView
+                            .frame(maxWidth: 520)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            .padding(.horizontal, 18).padding(.top, 28)
                     }
                 }
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                if busy {
+                    VStack(spacing: 10) {
+                        ProgressView().tint(.white)
+                        Text("Procesando…").font(.caption.bold()).foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, 22).padding(.vertical, 16)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                }
             }
-            .toolbar(.hidden, for: .navigationBar).preferredColorScheme(.dark)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item, .content, .data], allowsMultipleSelection: false) { result in
-                switch result { case .success(let urls): selectedFile = urls.first; case .failure(let e): error = e.localizedDescription }
-            }
-            .fileImporter(isPresented: $showEditImporter, allowedContentTypes: [.item, .data], allowsMultipleSelection: false) { result in
-                switch result { case .success(let urls): editFile = urls.first; case .failure(let e): error = e.localizedDescription }
-            }
-            .sheet(item: $editingPatch) { _ in editSheet }
-            .alert("NEX Patches", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) { error = nil }
-            } message: { Text(error ?? "") }
-            .confirmationDialog("Eliminar esta KEY permanentemente?", isPresented: Binding(get: { keyToDelete != nil }, set: { if !$0 { keyToDelete = nil } }), titleVisibility: .visible) {
-                Button("Eliminar definitivamente", role: .destructive) { if let key = keyToDelete { Task { await deleteKey(key) } }; keyToDelete = nil }
-                Button("Cancelar", role: .cancel) { keyToDelete = nil }
-            } message: { Text("Esta acción borra el registro y no se puede deshacer.") }
-            .alert("KEY creada o reseteada", isPresented: Binding(get: { generatedKey != nil }, set: { if !$0 { generatedKey = nil } })) {
-                Button("Copiar y cerrar") { if let key = generatedKey { UIPasteboard.general.string = key }; generatedKey = nil }
-                Button("Cerrar", role: .cancel) { generatedKey = nil }
-            } message: { Text(generatedKey ?? "") }
         }
+        .ignoresSafeArea(.all)
+        .preferredColorScheme(.dark)
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item, .content, .data], allowsMultipleSelection: false) { result in
+            switch result { case .success(let urls): selectedFile = urls.first; case .failure(let e): error = e.localizedDescription }
+        }
+        .fileImporter(isPresented: $showEditImporter, allowedContentTypes: [.item, .content, .data], allowsMultipleSelection: false) { result in
+            switch result { case .success(let urls): editFile = urls.first; case .failure(let e): error = e.localizedDescription }
+        }
+        .sheet(item: $editingPatch) { _ in editSheet }
+        .alert("NEX Patches", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) { error = nil }
+        } message: { Text(error ?? "") }
+        .confirmationDialog("Eliminar esta KEY permanentemente?", isPresented: Binding(get: { keyToDelete != nil }, set: { if !$0 { keyToDelete = nil } }), titleVisibility: .visible) {
+            Button("Eliminar definitivamente", role: .destructive) { if let key = keyToDelete { Task { await deleteKey(key) } }; keyToDelete = nil }
+            Button("Cancelar", role: .cancel) { keyToDelete = nil }
+        } message: { Text("Esta acción borra el registro y no se puede deshacer.") }
+        .alert("KEY creada o reseteada", isPresented: Binding(get: { generatedKey != nil }, set: { if !$0 { generatedKey = nil } })) {
+            Button("Copiar y cerrar") { if let key = generatedKey { UIPasteboard.general.string = key }; generatedKey = nil }
+            Button("Cerrar", role: .cancel) { generatedKey = nil }
+        } message: { Text(generatedKey ?? "") }
     }
 
     private var loginView: some View {
