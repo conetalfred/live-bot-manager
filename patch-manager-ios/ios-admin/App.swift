@@ -298,6 +298,9 @@ struct AdminView: View {
                             .background((key.revoked ? Color.orange : Color.green).opacity(0.12), in: Capsule())
                     }
                     HStack(spacing: 7) {
+                        Button { UIPasteboard.general.string = key.key; error = "KEY copiada al portapapeles." } label: {
+                            Label("Copiar", systemImage: "doc.on.doc").font(.caption.bold()).frame(maxWidth: .infinity).padding(.vertical, 10)
+                        }.buttonStyle(.bordered).tint(.white)
                         Button { Task { await rotate(key) } } label: {
                             Label("Resetear", systemImage: "arrow.clockwise").font(.caption.bold()).frame(maxWidth: .infinity).padding(.vertical, 10)
                         }.buttonStyle(.bordered).tint(red)
