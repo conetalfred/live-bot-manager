@@ -20,8 +20,8 @@ struct ClientView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var downloaded: Set<String> = []
-    private let red = Color(red: 0.98, green: 0.025, blue: 0.12)
-    private let panel = Color(red: 0.045, green: 0.045, blue: 0.06)
+    private let red = Color(red: 0.10, green: 0.43, blue: 1.00)
+    private let panel = Color(red: 0.055, green: 0.085, blue: 0.14)
 
     private var visiblePatches: [PatchRecord] {
         category == "Todos" ? patches : patches.filter { $0.category == category }
@@ -30,7 +30,7 @@ struct ClientView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
+                Color(red: 0.025, green: 0.045, blue: 0.085).ignoresSafeArea()
                 if keyValid { catalogView } else { keyView }
                 if loading || busyID != nil {
                     ProgressView().tint(red).padding(22).background(panel, in: RoundedRectangle(cornerRadius: 16))
@@ -105,7 +105,7 @@ struct ClientView: View {
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.13), lineWidth: 1))
             .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 7)
         }
-        .background(Color.black)
+        .background(Color(red: 0.025, green: 0.045, blue: 0.085))
     }
 
     private func navigationItem(_ title: String, icon: String, index: Int) -> some View {
