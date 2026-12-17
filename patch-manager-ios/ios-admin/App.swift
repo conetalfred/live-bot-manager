@@ -28,6 +28,7 @@ struct AdminView: View {
     @State private var keyDays = 30
     @State private var generatedKey: String?
     @State private var busy = false
+    @State private var connected = false
     @State private var error: String?
     private let red = Color(red: 0.92, green: 0.08, blue: 0.14)
     private let panel = Color(red: 0.075, green: 0.105, blue: 0.16)
@@ -83,21 +84,33 @@ struct AdminView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 11) {
             AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
-                else { Text("A").font(.system(size: 32, weight: .black)).foregroundStyle(red) }
-            }.frame(width: 64, height: 58)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("NEX Patches").font(.system(size: 25, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                Text("SECURE PACKAGE STUDIO").font(.caption.weight(.semibold)).tracking(1.8).foregroundStyle(.gray)
+                else { Text("A").font(.system(size: 27, weight: .black)).foregroundStyle(red) }
+            }.frame(width: 42, height: 42)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("NEX PATCHES").font(.system(size: 19, weight: .black, design: .rounded)).tracking(0.7).foregroundStyle(.white)
+                Text(connected ? "ADMINISTRACIÓN · EN LÍNEA" : "SECURE PACKAGE STUDIO")
+                    .font(.system(size: 9, weight: .bold)).tracking(1.3).foregroundStyle(connected ? .green : .gray)
             }
             Spacer()
-        }.padding(.top, 8)
+            if connected {
+                Button { Task { await refreshAll() } } label: {
+                    Image(systemName: "arrow.clockwise").foregroundStyle(.white).frame(width: 36, height: 36).background(.white.opacity(0.08), in: Circle())
+                }
+                Button { connected = false; patches = []; keys = [] } label: {
+                    Image(systemName: "rectangle.portrait.and.arrow.right").foregroundStyle(red).frame(width: 36, height: 36).background(red.opacity(0.12), in: Circle())
+                }
+            } else {
+                Text("ADMIN").font(.caption2.bold()).tracking(1).foregroundStyle(red)
+                    .padding(.horizontal, 10).padding(.vertical, 7).background(red.opacity(0.12), in: Capsule())
+            }
+        }.padding(.horizontal, 16).padding(.top, 7).padding(.bottom, 9).background(Color.black.opacity(0.25))
     }
 
     private func panelCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 15, content: content).padding(18)
+        VStack(alignment: .leading, spacing: 12, content: content).padding(14)
             .background(panel, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.07), lineWidth: 1))
     }
