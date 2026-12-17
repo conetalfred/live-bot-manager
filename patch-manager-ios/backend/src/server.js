@@ -118,9 +118,37 @@ app.post('/v1/admin/keys', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+app.post('/v1/admin/keys/:id/reset', requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id,label,expires_at FROM access_keys WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'key_not_found' }); }
+    if (new Date(current.rows[0].expires_at).getTime() <= Date.now()) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'key_expired' }); }
+    const raw = 'PATCH-' + crypto.randomBytes(18).toString('base64url').toUpperCase();
+    const preview = raw.slice(0, 10) + '…' + raw.slice(-4);
+    const { rows } = await client.query(
+      'UPDATE access_keys SET key_hash=$2,key_preview=$3,revoked=FALSE WHERE id=$1 RETURNING id,key_preview AS key,label,expires_at,revoked,created_at',
+      [req.params.id, hashAccessKey(raw), preview]
+    );
+    await client.query('COMMIT');
+    res.set('Cache-Control', 'no-store').json({ key: { ...rows[0], key: raw } });
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { client.release(); }
+});
+
+app.patch('/v1/admin/keys/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const input = z.object({ revoked: z.boolean() }).strict().parse(req.body);
+    const { rows } = await pool.query('UPDATE access_keys SET revoked=$2 WHERE id=$1 RETURNING id,revoked', [req.params.id, input.revoked]);
+    if (!rows[0]) return res.status(404).json({ error: 'key_not_found' });
+    res.json({ key: rows[0] });
+  } catch (e) { next(e); }
+});
+
 app.delete('/v1/admin/keys/:id', requireAdmin, async (req, res, next) => {
   try {
-    const { rows } = await pool.query('UPDATE access_keys SET revoked=TRUE WHERE id=$1 RETURNING id', [req.params.id]);
+    const { rows } = await pool.query('DELETE FROM access_keys WHERE id=$1 RETURNING id', [req.params.id]);
     if (!rows[0]) return res.status(404).json({ error: 'key_not_found' });
     res.status(204).end();
   } catch (e) { next(e); }
