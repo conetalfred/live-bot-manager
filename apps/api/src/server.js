@@ -146,6 +146,38 @@ function requireSuperadmin(req, res, next) {
   next();
 }
 
+// Secure server-side bridge: the Patch Admin secret never reaches the browser.
+app.use('/api/v1/admin/patch-manager', requireDatabase, authenticate, requireSuperadmin,
+  express.raw({ type: 'multipart/form-data', limit: '105mb' }),
+  async (req, res) => {
+    const base = String(process.env.PATCH_API_URL || '').replace(/\/+$/, '');
+    const secret = process.env.PATCH_ADMIN_TOKEN || '';
+    if (!base || !secret) return res.status(503).json({ error: 'patch_manager_not_configured', message: 'El servicio Patch Manager todavía no está conectado.' });
+    try {
+      const prefix = '/api/v1/admin/patch-manager';
+      const targetPath = req.originalUrl.slice(prefix.length) || '/';
+      const target = new URL('/v1/admin' + targetPath, base);
+      const headers = { Authorization: 'Bearer ' + secret };
+      let body;
+      if (Buffer.isBuffer(req.body)) {
+        body = req.body;
+        if (req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
+      } else if (req.body && Object.keys(req.body).length) {
+        body = JSON.stringify(req.body);
+        headers['Content-Type'] = 'application/json';
+      }
+      const upstream = await fetch(target, { method: req.method, headers, body });
+      const payload = await upstream.text();
+      res.status(upstream.status);
+      if (upstream.headers.get('content-type')) res.set('Content-Type', upstream.headers.get('content-type'));
+      if (upstream.status === 204 || !payload) return res.end();
+      return res.send(payload);
+    } catch (error) {
+      console.error('Patch Manager bridge failed:', error.message);
+      return res.status(502).json({ error: 'patch_manager_unavailable', message: 'No se pudo conectar con el servicio Patch Manager.' });
+    }
+  });
+
 app.use('/api/v1/unity', requireDatabase, authenticate, requireActiveSubscription, createUnityRouter());
 
 app.get('/api/v1/admin/overview', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
