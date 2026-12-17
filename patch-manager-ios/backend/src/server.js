@@ -93,8 +93,7 @@ app.get('/v1/patches/:id/download', requireAccessKey, async (req, res, next) => 
   try {
     const { rows } = await pool.query('SELECT storage_key, original_filename FROM patches WHERE id=$1 AND enabled=TRUE', [req.params.id]);
     if (!rows[0]) return res.status(404).json({ error: 'patch_not_found' });
-    const safeName = rows[0].original_filename.replace(/["
-]/g, '_');
+    const safeName = String(rows[0].original_filename).replaceAll(String.fromCharCode(34), '_').replaceAll(String.fromCharCode(13), '_').replaceAll(String.fromCharCode(10), '_');
     const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: rows[0].storage_key, ResponseContentDisposition: `attachment; filename="${safeName}"` }), { expiresIn: 300 });
     res.json({ url, expiresIn: 300 });
   } catch (e) { next(e); }
