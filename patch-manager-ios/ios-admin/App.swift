@@ -48,7 +48,7 @@ struct AdminView: View {
                                 }.frame(maxWidth: 900).frame(maxWidth: .infinity)
                                     .padding(.horizontal, geometry.size.width > 700 ? 22 : 12)
                                     .padding(.top, 8).padding(.bottom, 24)
-                            }.frame(maxWidth: .infinity, maxHeight: .infinity).scrollBounceBehavior(.basedOnSize)
+                            }.frame(maxWidth: .infinity, maxHeight: .infinity)
                             HStack(spacing: 8) {
                                 tabButton("Inicio", icon: "house.fill", selected: !showKeys) { showKeys = false }
                                 tabButton("KEYs", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
@@ -74,7 +74,7 @@ struct AdminView: View {
             }
             .toolbar(.hidden, for: .navigationBar).preferredColorScheme(.dark)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item, .data], allowsMultipleSelection: false) { result in
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item, .content, .data], allowsMultipleSelection: false) { result in
                 switch result { case .success(let urls): selectedFile = urls.first; case .failure(let e): error = e.localizedDescription }
             }
             .fileImporter(isPresented: $showEditImporter, allowedContentTypes: [.item, .data], allowsMultipleSelection: false) { result in
