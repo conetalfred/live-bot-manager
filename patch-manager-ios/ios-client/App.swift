@@ -350,3 +350,5 @@ struct ClientView: View {
         } catch { self.error = error.localizedDescription }
     }
 }
+
+// Build includes Files app access for downloaded Patch Manager packages.
