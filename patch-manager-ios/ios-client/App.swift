@@ -38,6 +38,7 @@ struct ClientView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .preferredColorScheme(.dark)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .task {
                 if let data = activeRoutesJSON.data(using: .utf8), let saved = try? JSONDecoder().decode([String: String].self, from: data) { activeByRoute = saved }
                 if !accessKey.isEmpty { await authenticate(accessKey) }
