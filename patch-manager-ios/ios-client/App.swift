@@ -89,7 +89,9 @@ struct ClientView: View {
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(red.opacity(0.55), lineWidth: 1))
     }
 
-    private func normalizedRoute(_ route: String) -> String { "/" + route.split(separator: "/").joined(separator: "/") }\n\n    @MainActor private func refresh() async {
+    private func normalizedRoute(_ route: String) -> String { "/" + route.split(separator: "/").joined(separator: "/") }
+
+    @MainActor private func refresh() async {
         do { patches = try await PatchAPI.shared.catalog() }
         catch { self.error = error.localizedDescription }
     }
