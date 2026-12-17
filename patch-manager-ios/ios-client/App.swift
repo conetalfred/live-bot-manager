@@ -28,36 +28,38 @@ struct ClientView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        GeometryReader { geometry in
             ZStack {
                 Color(red: 0.012, green: 0.012, blue: 0.016).ignoresSafeArea()
-                if keyValid { catalogView } else { keyView }
+                Group {
+                    if keyValid { catalogView } else { keyView }
+                }
+                .frame(width: geometry.size.width, height: geometry.size.height)
                 if loading || busyID != nil {
                     ProgressView().tint(red).padding(22).background(panel, in: RoundedRectangle(cornerRadius: 16))
                 }
             }
-            .toolbar(.hidden, for: .navigationBar)
-            .preferredColorScheme(.dark)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea(.container, edges: .bottom)
-            .task {
-                if let data = activeRoutesJSON.data(using: .utf8), let saved = try? JSONDecoder().decode([String: String].self, from: data) { activeByRoute = saved }
-                if !accessKey.isEmpty { await authenticate(accessKey) }
-            }
-            .task(id: keyValid) {
-                guard keyValid else { return }
-                while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 30_000_000_000)
-                    if !Task.isCancelled { await refresh() }
-                }
-            }
-            .onChange(of: activeByRoute) { value in
-                if let data = try? JSONEncoder().encode(value) { activeRoutesJSON = String(data: data, encoding: .utf8) ?? "{}" }
-            }
-            .alert("Patch Manager", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) { error = nil }
-            } message: { Text(error ?? "") }
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
+        .ignoresSafeArea(.all)
+        .preferredColorScheme(.dark)
+        .task {
+            if let data = activeRoutesJSON.data(using: .utf8), let saved = try? JSONDecoder().decode([String: String].self, from: data) { activeByRoute = saved }
+            if !accessKey.isEmpty { await authenticate(accessKey) }
+        }
+        .task(id: keyValid) {
+            guard keyValid else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                if !Task.isCancelled { await refresh() }
+            }
+        }
+        .onChange(of: activeByRoute) { value in
+            if let data = try? JSONEncoder().encode(value) { activeRoutesJSON = String(data: data, encoding: .utf8) ?? "{}" }
+        }
+        .alert("Patch Manager", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) { error = nil }
+        } message: { Text(error ?? "") }
     }
 
     private var keyView: some View {
