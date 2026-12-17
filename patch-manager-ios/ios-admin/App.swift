@@ -16,7 +16,7 @@ struct AdminView: View {
     @State private var category = "Free Fire"
     @State private var selectedFile: URL?
     @State private var showImporter = false
-    @State private var showEditImporter = false
+    @State private var importingForEdit = false
     @State private var editingPatch: PatchRecord?
     @State private var editName = ""
     @State private var editDetail = ""
@@ -80,11 +80,15 @@ struct AdminView: View {
         }
         .ignoresSafeArea(.all)
         .preferredColorScheme(.dark)
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item, .content, .data], allowsMultipleSelection: false) { result in
-            switch result { case .success(let urls): selectedFile = urls.first; case .failure(let e): error = e.localizedDescription }
-        }
-        .fileImporter(isPresented: $showEditImporter, allowedContentTypes: [.item, .content, .data], allowsMultipleSelection: false) { result in
-            switch result { case .success(let urls): editFile = urls.first; case .failure(let e): error = e.localizedDescription }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                if importingForEdit { editFile = urls.first }
+                else { selectedFile = urls.first }
+            case .failure(let e):
+                error = "No se pudo abrir o leer el archivo: " + e.localizedDescription
+            }
+            importingForEdit = false
         }
         .sheet(item: $editingPatch) { _ in editSheet }
         .alert("NEX Patches", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -185,7 +189,7 @@ struct AdminView: View {
                     Text("Free Fire MAX").tag("Free Fire Max")
                 }.pickerStyle(.segmented).tint(red)
             }
-            Button { showImporter = true } label: {
+            Button { importingForEdit = false; showImporter = true } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "doc.badge.plus").font(.title2)
                     VStack(alignment: .leading, spacing: 3) {
@@ -323,7 +327,7 @@ struct AdminView: View {
                     }
                 }
                 Section("Archivo del paquete") {
-                    Button { showEditImporter = true } label: {
+                    Button { importingForEdit = true; showImporter = true } label: {
                         Label(editFile?.lastPathComponent ?? "Seleccionar archivo nuevo (opcional)", systemImage: "folder")
                     }
                     Text("Al seleccionar otro archivo se publicará una nueva versión del mismo paquete.").font(.caption).foregroundStyle(.secondary)
