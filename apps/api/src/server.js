@@ -28,7 +28,7 @@ function validFreeFireKey(key) {
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
-const configuredOrigins = (process.env.WEB_ORIGIN || '*').split(',').map((value) => value.trim()).filter(Boolean);
+const configuredOrigins = (process.env.WEB_ORIGIN || 'https://live-bot-managerweb-production.up.railway.app,http://localhost:5173').split(',').map((value) => value.trim()).filter(Boolean);
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
