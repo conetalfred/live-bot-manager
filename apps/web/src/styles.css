@@ -1135,3 +1135,52 @@ footer button{color:#d96a72}
 }
 .ua-sel select{max-width:220px;min-width:0}
 .full .ua-sel{flex-wrap:nowrap;overflow-x:auto}.full .ua-sel>*{flex:0 0 auto}.full .ua-sel b{flex:1 0 90px;max-width:200px}
+
+
+/* Patch Manager owner console */
+.patch-admin-tabs{display:flex;gap:10px;margin:18px 0;flex-wrap:wrap}
+.patch-admin-tabs button{display:flex;align-items:center;gap:9px;padding:12px 18px;border:1px solid #29364a;border-radius:13px;background:#111d2e;color:#aab7ca;font-weight:700;cursor:pointer}
+.patch-admin-tabs button.active{background:#2449a8;border-color:#4777ff;color:#fff}
+.patch-publish-form,.patch-key-form{display:grid;gap:16px;margin-bottom:24px;padding:22px}
+.patch-form-title{display:flex;align-items:center;gap:12px;color:#76a0ff}
+.patch-form-title h3{margin:0;color:#f5f7fb;font-size:18px}
+.patch-form-title p{margin:4px 0 0;color:#91a0b5;font-size:13px}
+.patch-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.patch-manager-admin .field-label{display:grid;gap:7px;color:#b9c5d6;font-size:13px;font-weight:650}
+.patch-manager-admin .field-label input,.patch-manager-admin .field-label select,.patch-manager-admin .field-label textarea{width:100%;min-width:0;border:1px solid #304057;border-radius:11px;background:#0b1422;color:#f5f7fb;padding:12px;font:inherit}
+.patch-manager-admin .field-label input[type=file]{padding:10px}
+.patch-manager-admin .field-label small{color:#8797ad;font-weight:400}
+.patch-description{grid-column:1/-1}
+.patch-admin-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 14px}
+.patch-admin-list-head h3{margin:0;color:#f5f7fb}
+.patch-admin-list-head>span{border-radius:99px;background:#1e2b40;color:#c4d2e7;padding:8px 13px;font-size:12px;font-weight:700}
+.patch-admin-list{display:grid;gap:14px}
+.patch-admin-card{padding:19px;display:grid;gap:15px}
+.patch-admin-card-top{display:flex;align-items:center;gap:13px;min-width:0}
+.patch-admin-icon{width:48px;height:48px;border-radius:14px;background:#202e50;color:#8eabff;display:grid;place-items:center;flex:none}
+.patch-admin-name{min-width:0;flex:1}
+.patch-admin-name h3{margin:0 0 5px;color:#f4f7fc;font-size:17px}
+.patch-admin-name small{display:block;color:#8797ad;overflow-wrap:anywhere}
+.patch-admin-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;border-top:1px solid #2b384c;padding-top:14px}
+.patch-admin-meta span{font-size:11px;letter-spacing:.08em;color:#8392a8;font-weight:800}
+.patch-admin-meta b{text-align:right;color:#dce5f2;font-weight:600;overflow-wrap:anywhere}
+.patch-admin-meta .patch-route{font-size:12px}
+.patch-admin-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.patch-admin-actions>button,.patch-key-card>button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #34445c;border-radius:11px;padding:10px 14px;background:#1a2940;color:#dce7f8;font-weight:700;cursor:pointer}
+.patch-admin-actions button.danger,.patch-key-card button.danger{background:#351d2a;border-color:#673047;color:#ff9aaa}
+.patch-enable-toggle{display:flex;align-items:center;gap:8px;color:#aebbd0;font-size:13px;margin-left:auto}
+.patch-enable-toggle input{accent-color:#3d79ff;width:17px;height:17px}
+.patch-empty{padding:28px;text-align:center;color:#9aa8bb}
+.patch-edit-backdrop{position:fixed;inset:0;z-index:1000;background:#020817c9;display:grid;place-items:center;padding:18px}
+.patch-edit-modal{width:min(560px,100%);max-height:90vh;overflow:auto;padding:22px;display:grid;gap:14px}
+.patch-edit-modal h3{margin:0;color:#fff}
+.patch-modal-actions{display:flex;justify-content:flex-end;gap:10px}
+.patch-key-form{max-width:650px}
+.patch-new-key{display:grid;gap:12px;padding:18px;margin:12px 0}
+.patch-new-key b{color:#bcd0f3}
+.patch-new-key code,.patch-key-card code{display:block;overflow-wrap:anywhere;color:#8db0ff;font-family:ui-monospace,monospace;background:#0a1422;border:1px solid #293950;border-radius:9px;padding:11px}
+.patch-key-card{padding:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.patch-key-card>div{flex:1;min-width:170px;display:grid;gap:7px}
+.patch-key-card b{color:#f5f7fb}
+.patch-key-card small{color:#8e9db1}
+@media(max-width:700px){.patch-form-grid{grid-template-columns:1fr}.patch-description{grid-column:auto}.patch-admin-card-top{align-items:flex-start}.patch-admin-actions{align-items:stretch}.patch-enable-toggle{width:100%;margin:5px 0 0}.patch-key-card{align-items:flex-start}.patch-admin-meta{gap:8px}}
