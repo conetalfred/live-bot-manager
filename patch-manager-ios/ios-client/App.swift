@@ -53,7 +53,7 @@ struct ClientView: View {
     private var keyView: some View {
         VStack(spacing: 22) {
             Spacer()
-            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else { Text("A").font(.system(size: 48, weight: .black, design: .rounded)).foregroundStyle(.blue) }
             }.frame(width: 100, height: 82)
@@ -148,7 +148,7 @@ struct ClientView: View {
 
     private var brandHeader: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else { Text("A").font(.system(size: 34, weight: .black)).foregroundStyle(red) }
             }.frame(width: 58, height: 54)
@@ -218,7 +218,7 @@ struct ClientView: View {
                         Text("FREE FIRE  ·  FREE FIRE MAX").font(.caption.bold()).tracking(1).foregroundStyle(.gray)
                     }
                     Spacer()
-                    AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+                    AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
                         if let image = phase.image { image.resizable().scaledToFit() }
                         else { Text("A").font(.system(size: 32, weight: .black)).foregroundStyle(red) }
                     }.frame(width: 64, height: 56)
