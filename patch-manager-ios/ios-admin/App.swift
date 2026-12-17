@@ -71,7 +71,7 @@ struct AdminView: View {
                 case .failure(let e): error = e.localizedDescription
                 }
             }
-            .sheet(item: $editingPatch) { editSheet }
+            .sheet(item: $editingPatch) { _ in editSheet }
             .alert("Patch Manager", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
