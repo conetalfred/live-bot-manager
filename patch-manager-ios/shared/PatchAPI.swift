@@ -156,6 +156,24 @@ final class PatchAPI {
         try validate(response, data: responseData)
     }
 
+    func replacePatchFile(id: String, fileURL: URL, token: String) async throws {
+        let data = try Data(contentsOf: fileURL)
+        let boundary = "Boundary-\\(UUID().uuidString)"
+        var body = Data()
+        body.append("--\\(boundary)\\r\\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\\"file\\"; filename=\\"\\(fileURL.lastPathComponent)\\"\\r\\n".data(using: .utf8)!)
+        body.append("Content-Type: application/octet-stream\\r\\n\\r\\n".data(using: .utf8)!)
+        body.append(data)
+        body.append("\\r\\n--\\(boundary)--\\r\\n".data(using: .utf8)!)
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\\(id)/file"))
+        request.httpMethod = "PUT"
+        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        let (responseData, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: responseData)
+    }
+
     private func validate(_ response: URLResponse, data: Data) throws {
         guard let http = response as? HTTPURLResponse else { throw PatchAPIError.badResponse }
         guard (200..<300).contains(http.statusCode) else {
