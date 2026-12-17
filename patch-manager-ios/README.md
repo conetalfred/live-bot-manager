@@ -15,7 +15,7 @@ xcodebuild -project PatchAdmin.xcodeproj -scheme PatchAdmin -sdk iphoneos -confi
 Para clientes, sustituye PatchAdmin por PatchClient.
 
 ## Estado de integración
-Las pantallas nativas iniciales y la comunicación HTTP están en el repositorio. El administrador puede subir archivos y gestionar el catálogo. El cliente descarga el archivo y aplica exclusividad local por ruta (solo uno activo por ruta; rutas distintas pueden coexistir).
+Las pantallas nativas iniciales y la comunicación HTTP están en el repositorio. El administrador puede subir archivos y gestionar el catálogo. El cliente descarga el archivo y aplica exclusividad local por ruta (solo uno activo por ruta; rutas distintas pueden coexistir). Si la KEY es rechazada o vence, el cliente elimina la sesión guardada y vuelve a pedir una KEY en lugar de dejar visible un catálogo vacío. El catálogo solo muestra archivos publicados desde PATCH MANAGER; los productos de otros módulos de ventas son registros independientes.
 
 **Pendiente antes de considerar la IPA cliente funcional para aplicar modificaciones:** conectar el archivo descargado al motor de importación/aplicación del proyecto fuente 3106. El interruptor actual solo controla el estado local y descarga el archivo; todavía no modifica el contenedor del juego ni de otra aplicación. Tampoco se han generado ni firmado IPA.
 
