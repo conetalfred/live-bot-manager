@@ -2,7 +2,6 @@ name: PatchClient
 options:
   deploymentTarget:
     iOS: "16.0"
-  groupSortPosition: top
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -15,19 +14,6 @@ targets:
       - path: App.swift
       - path: Services
       - path: ../shared/PatchAPI.swift
-      # Motor 3106 — solo los módulos necesarios para apply
-      - path: ../3106-base/ThreeOneOSSix/helpers/FileReplaceService.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/FileReplacementService.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/SandboxAccess.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/SandboxDiagnostics.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/ContainerStore.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/ContainerIdentityResolver.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/ContainerBrowserLogic.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/GrantRetry.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/KernelExploit.swift
-      - path: ../3106-base/ThreeOneOSSix/helpers/DeviceCPU.swift
-      - path: ../3106-base/ThreeOneOSSix/exploit
-        type: group
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nex.patches.client
@@ -36,10 +22,6 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: NEX Patches
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UISupportsDocumentBrowser: YES
-        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         CODE_SIGN_ENTITLEMENTS: PatchClient.entitlements
-        SWIFT_OBJC_BRIDGING_HEADER: ../3106-base/ThreeOneOSSix/ThreeOneOSSix-Bridging-Header.h
-        CLANG_ENABLE_MODULES: YES
-        OTHER_LDFLAGS: "$(inherited)"
     entitlements:
       path: PatchClient.entitlements

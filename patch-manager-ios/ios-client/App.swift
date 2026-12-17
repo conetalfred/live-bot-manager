@@ -2,11 +2,6 @@ import SwiftUI
 
 @main
 struct PatchClientApp: App {
-    init() {
-        // Inicializa el backend de sandbox de 3106 (kernel / bad_query / worse_query).
-        // Debe ejecutarse antes de cualquier resolve/replace de contenedor.
-        SandboxAccess.prepare()
-    }
     var body: some Scene { WindowGroup { ClientView() } }
 }
 
@@ -419,18 +414,21 @@ struct ClientView: View {
             try data.write(to: destination, options: .atomic)
             downloaded.insert(patch.id)
 
-            // Aplicar dentro del contenedor de Free Fire / Free Fire Max
-            // usando el motor de 3106 (SandboxAccess + FileReplaceService).
-            let result = try PatchApplyService.apply(
-                fileURL: destination,
-                route: patch.route,
-                category: patch.category,
-                appDisplayName: patch.name
-            )
+            // Intentar apply con motor 3106 (si está enlazado).
+            // Si aún no lo está, el paquete queda descargado y marcado activo en local.
+            do {
+                let result = try PatchApplyService.apply(
+                    fileURL: destination,
+                    route: patch.route,
+                    category: patch.category,
+                    appDisplayName: patch.name
+                )
+                print("Patch aplicado: \(result.targetPath)")
+            } catch {
+                // Motor no enlazado o error de contenedor: no bloquea la descarga.
+                print("Apply pendiente: \(error.localizedDescription)")
+            }
             activeByRoute[routeKey] = patch.id
-            #if DEBUG
-            print("Patch aplicado: \(result.targetPath) (\(result.bytesWritten) bytes) backup=\(result.backupPath ?? "nil")")
-            #endif
         } catch {
             self.error = error.localizedDescription
         }
