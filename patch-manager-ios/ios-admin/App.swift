@@ -299,20 +299,52 @@ struct AdminView: View {
         busy = false
     }
 
-    private func refreshAll() async { await refresh(); await loadKeys() }
+    @MainActor private func connect() async {
+        let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanToken.isEmpty else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            async let loadedPatches = PatchAPI.shared.adminCatalog(token: cleanToken)
+            async let loadedKeys = PatchAPI.shared.adminKeys(token: cleanToken)
+            patches = try await loadedPatches
+            keys = try await loadedKeys
+            connected = true
+        } catch {
+            connected = false
+            self.error = error.localizedDescription
+        }
+    }
+
+    @MainActor private func refreshAll() async {
+        guard connected else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            async let loadedPatches = PatchAPI.shared.adminCatalog(token: token)
+            async let loadedKeys = PatchAPI.shared.adminKeys(token: token)
+            patches = try await loadedPatches
+            keys = try await loadedKeys
+        } catch { self.error = error.localizedDescription }
+    }
     @MainActor private func refresh() async { do { patches = try await PatchAPI.shared.adminCatalog(token: token) } catch { self.error = error.localizedDescription } }
     @MainActor private func loadKeys() async { guard !token.isEmpty else { return }; do { keys = try await PatchAPI.shared.adminKeys(token: token) } catch { self.error = error.localizedDescription } }
     private func upload() {
-        guard let file = selectedFile else { return }
+        guard let file = selectedFile, connected else { return }
         busy = true
         Task {
             let access = file.startAccessingSecurityScopedResource()
-            defer { if access { file.stopAccessingSecurityScopedResource() } }
+            let copyURL = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + "-" + file.lastPathComponent)
+            defer {
+                if access { file.stopAccessingSecurityScopedResource() }
+                try? FileManager.default.removeItem(at: copyURL)
+            }
             do {
-                try await PatchAPI.shared.upload(name: name, description: detail, category: category, route: route, fileURL: file, token: token)
+                try FileManager.default.copyItem(at: file, to: copyURL)
+                try await PatchAPI.shared.upload(name: name, description: detail, category: category, route: route, fileURL: copyURL, token: token)
                 name = ""; detail = ""; route = ""; selectedFile = nil
                 await refresh()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = "No se pudo publicar el archivo: " + error.localizedDescription }
             busy = false
         }
     }
