@@ -20,7 +20,7 @@ struct ClientView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var downloaded: Set<String> = []
-    private let red = Color(red: 0.10, green: 0.39, blue: 1.0)
+    private let red = Color(red: 0.92, green: 0.08, blue: 0.14)
     private let panel = Color(red: 0.075, green: 0.105, blue: 0.16)
 
     private var visiblePatches: [PatchRecord] {
@@ -62,7 +62,7 @@ struct ClientView: View {
             Spacer()
             AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
-                else { Text("A").font(.system(size: 48, weight: .black, design: .rounded)).foregroundStyle(.blue) }
+                else { Text("A").font(.system(size: 48, weight: .black, design: .rounded)).foregroundStyle(red) }
             }.frame(width: 100, height: 82)
             VStack(spacing: 7) {
                 Text("PATCH MANAGER").font(.system(size: 29, weight: .heavy, design: .rounded)).foregroundStyle(.white)
