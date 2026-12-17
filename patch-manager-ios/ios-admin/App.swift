@@ -72,6 +72,7 @@ struct AdminView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar).preferredColorScheme(.dark)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item, .data], allowsMultipleSelection: false) { result in
                 switch result { case .success(let urls): selectedFile = urls.first; case .failure(let e): error = e.localizedDescription }
             }
@@ -387,7 +388,24 @@ struct AdminView: View {
                 try? FileManager.default.removeItem(at: copyURL)
             }
             do {
-                try FileManager.default.copyItem(at: file, to: copyURL)
+                // Files/iCloud providers require coordinated reads before copying a picked URL.
+                var coordinationError: NSError?
+                var copyError: Error?
+                let coordinator = NSFileCoordinator(filePresenter: nil)
+                coordinator.coordinate(readingItemAt: file, options: [], error: &coordinationError) { readableURL in
+                    do {
+                        try FileManager.default.copyItem(at: readableURL, to: copyURL)
+                    } catch {
+                        copyError = error
+                    }
+                }
+                if let coordinationError { throw coordinationError }
+                if let copyError { throw copyError }
+                guard FileManager.default.fileExists(atPath: copyURL.path),
+                      let attributes = try? FileManager.default.attributesOfItem(atPath: copyURL.path),
+                      (attributes[.size] as? NSNumber)?.intValue ?? 0 > 0 else {
+                    throw PatchAPIError.server("No se pudo leer el archivo seleccionado o está vacío.")
+                }
                 try await PatchAPI.shared.upload(name: name, description: detail, category: category, route: route, fileURL: copyURL, token: token)
                 name = ""; detail = ""; route = ""; selectedFile = nil
                 await refresh()
