@@ -41,6 +41,13 @@ struct ClientView: View {
                 if let data = activeRoutesJSON.data(using: .utf8), let saved = try? JSONDecoder().decode([String: String].self, from: data) { activeByRoute = saved }
                 if !accessKey.isEmpty { await authenticate(accessKey) }
             }
+            .task(id: keyValid) {
+                guard keyValid else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)
+                    if !Task.isCancelled { await refresh() }
+                }
+            }
             .onChange(of: activeByRoute) { value in
                 if let data = try? JSONEncoder().encode(value) { activeRoutesJSON = String(data: data, encoding: .utf8) ?? "{}" }
             }
@@ -275,7 +282,7 @@ struct ClientView: View {
             Image(systemName: "cloud.fill").font(.system(size: 24, weight: .semibold)).foregroundStyle(red).frame(width: 42)
             VStack(alignment: .leading, spacing: 5) {
                 Text(patch.name).font(.headline).foregroundStyle(.white)
-                Text("v\\(patch.version)  ·  \\(patch.category)").font(.caption).foregroundStyle(.gray)
+                Text("v\(patch.version)  ·  \(patch.category)").font(.caption).foregroundStyle(.gray)
                 if !patch.description.isEmpty { Text(patch.description).font(.caption2).foregroundStyle(.secondary).lineLimit(2) }
             }
             Spacer(minLength: 4)
