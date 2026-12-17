@@ -352,3 +352,4 @@ struct ClientView: View {
 }
 
 // Build includes Files app access for downloaded Patch Manager packages.
+// Rebuild after Info.plist XcodeGen path correction.
