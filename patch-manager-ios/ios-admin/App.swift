@@ -9,112 +9,202 @@ struct PatchAdminApp: App {
 struct AdminView: View {
     @State private var token = ""
     @State private var patches: [PatchRecord] = []
+    @State private var keys: [KeyRecord] = []
     @State private var name = ""
     @State private var detail = ""
     @State private var route = ""
     @State private var category = "Free Fire"
     @State private var selectedFile: URL?
     @State private var showImporter = false
+    @State private var showKeys = false
+    @State private var keyLabel = ""
+    @State private var keyDays = 30
+    @State private var generatedKey: String?
     @State private var busy = false
     @State private var error: String?
-
     private let red = Color(red: 1, green: 0.12, blue: 0.18)
+    private let panel = Color(red: 0.085, green: 0.085, blue: 0.095)
+
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 20) {
                         header
-                        GroupBox("Acceso administrador") {
+                        panelCard {
+                            sectionTitle("Acceso administrador", icon: "lock.shield.fill")
                             SecureField("Token de administrador", text: $token)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                        }.tint(red)
-                        GroupBox("Subir Patch") {
-                            VStack(spacing: 12) {
-                                field("Nombre", text: $name)
-                                field("Ruta del Patch", text: $route)
-                                field("Descripción", text: $detail)
-                                Picker("Categoría", selection: $category) {
-                                    Text("Free Fire").tag("Free Fire")
-                                    Text("Free Fire Max").tag("Free Fire Max")
-                                }
-                                Button { showImporter = true } label: {
-                                    Label(selectedFile?.lastPathComponent ?? "Seleccionar archivo", systemImage: "doc.badge.plus")
-                                        .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.bordered)
-                                Button(action: upload) {
-                                    Label("PUBLICAR PATCH", systemImage: "arrow.up.circle.fill")
-                                        .frame(maxWidth: .infinity).padding(.vertical, 7)
-                                }
-                                .buttonStyle(.borderedProminent).tint(red).disabled(busy || token.isEmpty || selectedFile == nil || name.isEmpty || route.isEmpty)
-                            }.padding(.vertical, 6)
-                        }.tint(red)
-                        HStack {
-                            Text("PATCHES PUBLICADOS").font(.headline).foregroundStyle(.white)
-                            Spacer()
-                            Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .padding(15).background(Color.black, in: RoundedRectangle(cornerRadius: 12))
+                            Button { Task { await refreshAll() } } label: {
+                                Label("Conectar con el servidor", systemImage: "arrow.right.circle.fill")
+                                    .frame(maxWidth: .infinity).padding(.vertical, 13)
+                            }.buttonStyle(.borderedProminent).tint(red).disabled(token.isEmpty || busy)
                         }
-                        ForEach(patches) { patch in
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(patch.name).font(.headline).foregroundStyle(.white)
-                                        Text(patch.category).font(.caption).foregroundStyle(.gray)
-                                    }
-                                    Spacer()
-                                    Text("v\(patch.version)").font(.caption.monospaced()).foregroundStyle(red)
-                                }
-                                Text(patch.route).font(.caption.monospaced()).foregroundStyle(.gray)
-                                HStack {
-                                    Button("Activar en catálogo") { Task { await change(patch, enabled: true) } }.buttonStyle(.bordered).tint(.green)
-                                    Button("Ocultar") { Task { await change(patch, enabled: false) } }.buttonStyle(.bordered).tint(.orange)
-                                    Spacer()
-                                    Button(role: .destructive) { Task { await remove(patch) } } label: { Image(systemName: "trash") }
-                                }
-                            }
-                            .padding(14).background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(red.opacity(0.55), lineWidth: 1))
+                        HStack(spacing: 10) {
+                            tabButton("Subir Patch", icon: "square.and.arrow.up", selected: !showKeys) { showKeys = false }
+                            tabButton("KEY de usuarios", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
                         }
-                    }.padding()
+                        if showKeys { keysPanel } else { uploadPanel; patchesPanel }
+                    }.padding(18)
                 }
+                if busy { ProgressView().tint(red).padding(22).background(panel, in: RoundedRectangle(cornerRadius: 16)) }
             }
             .preferredColorScheme(.dark)
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.data]) { result in
-                if case .success(let url) = result { selectedFile = url }
-                if case .failure(let e) = result { error = e.localizedDescription }
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item, .data], allowsMultipleSelection: false) { result in
+                switch result {
+                case .success(let urls): selectedFile = urls.first
+                case .failure(let e): error = e.localizedDescription
+                }
             }
-            .task { if !token.isEmpty { await refresh() } }
             .alert("Patch Manager", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
+            .alert("KEY creada", isPresented: Binding(get: { generatedKey != nil }, set: { if !$0 { generatedKey = nil } })) {
+                Button("Copiar y cerrar") { if let key = generatedKey { UIPasteboard.general.string = key }; generatedKey = nil }
+                Button("Cerrar", role: .cancel) { generatedKey = nil }
+            } message: { Text(generatedKey ?? "") }
         }
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "shield.lefthalf.filled").font(.system(size: 30, weight: .bold)).foregroundStyle(red)
-            VStack(alignment: .leading) {
-                Text("PATCH MANAGER").font(.title2.bold()).foregroundStyle(.white)
-                Text("PANEL DE ADMINISTRACIÓN").font(.caption).foregroundStyle(.gray)
+        HStack(spacing: 14) {
+            ZStack { RoundedRectangle(cornerRadius: 15).fill(red).frame(width: 54, height: 54); Image(systemName: "shield.lefthalf.filled").font(.system(size: 30, weight: .bold)).foregroundStyle(.white) }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("PATCH MANAGER").font(.system(size: 25, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Text("CENTRO DE ADMINISTRACIÓN").font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(.gray)
             }
-        }.padding(.vertical, 8)
+            Spacer()
+        }.padding(.top, 8)
     }
-    private func field(_ title: String, text: Binding<String>) -> some View {
-        TextField(title, text: text).textFieldStyle(.roundedBorder)
+
+    private func panelCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 15, content: content).padding(18)
+            .background(panel, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.07), lineWidth: 1))
     }
-    @MainActor private func refresh() async {
-        do { patches = try await PatchAPI.shared.adminCatalog(token: token) } catch { self.error = error.localizedDescription }
+    private func sectionTitle(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon).font(.headline).foregroundStyle(.white)
     }
+    private func tabButton(_ title: String, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 14)
+                .foregroundStyle(selected ? .white : .gray)
+                .background(selected ? red : panel, in: RoundedRectangle(cornerRadius: 13))
+        }.buttonStyle(.plain)
+    }
+    private func input(_ title: String, text: Binding<String>, axis: Axis = .horizontal) -> some View {
+        TextField(title, text: text, axis: axis).padding(14).background(Color.black, in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(.white).tint(red)
+    }
+
+    private var uploadPanel: some View {
+        panelCard {
+            sectionTitle("Publicar nuevo Patch", icon: "shippingbox.fill")
+            input("Nombre del Patch", text: $name)
+            input("Ruta de destino (ej. files/patch)", text: $route)
+            input("Descripción para el usuario", text: $detail)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("JUEGO").font(.caption.bold()).foregroundStyle(.gray)
+                Picker("Juego", selection: $category) {
+                    Text("Free Fire").tag("Free Fire")
+                    Text("Free Fire MAX").tag("Free Fire Max")
+                }.pickerStyle(.segmented).tint(red)
+            }
+            Button { showImporter = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "doc.badge.plus").font(.title2)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(selectedFile?.lastPathComponent ?? "Seleccionar archivo").font(.subheadline.bold()).lineLimit(1)
+                        Text(selectedFile == nil ? "Explora Archivos en tu iPhone" : "Archivo listo para subir").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    }
+                    Spacer()
+                    Image(systemName: "folder").font(.title3)
+                }.foregroundStyle(red).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(red.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [6,4])))
+            }.buttonStyle(.plain)
+            Button { upload() } label: {
+                Label("PUBLICAR EN CATÁLOGO", systemImage: "arrow.up.circle.fill").font(.headline)
+                    .frame(maxWidth: .infinity).padding(.vertical, 15)
+            }.buttonStyle(.borderedProminent).tint(red).disabled(busy || token.isEmpty || selectedFile == nil || name.trimmingCharacters(in: .whitespaces).isEmpty || route.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private var patchesPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("PATCHES PUBLICADOS").font(.headline).foregroundStyle(.white)
+                Spacer()
+                Button { Task { await refreshAll() } } label: { Image(systemName: "arrow.clockwise").foregroundStyle(red) }
+            }
+            if patches.isEmpty {
+                panelCard { Text("Todavía no hay patches.").foregroundStyle(.gray).frame(maxWidth: .infinity).padding(12) }
+            }
+            ForEach(patches) { patch in
+                panelCard {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(patch.name).font(.headline).foregroundStyle(.white)
+                            Text("\(patch.category) · v\(patch.version)").font(.caption).foregroundStyle(.gray)
+                            Text(patch.route).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                        }
+                        Spacer()
+                        Text(patch.enabledLabel).font(.caption.bold()).foregroundStyle(patch.enabled ? .green : .orange)
+                    }
+                    HStack {
+                        Button(patch.enabled ? "Desactivar" : "Activar") { Task { await change(patch, enabled: !patch.enabled) } }
+                            .buttonStyle(.bordered).tint(patch.enabled ? .orange : .green)
+                        Button(role: .destructive) { Task { await remove(patch) } } label: { Image(systemName: "trash") }.buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+    }
+
+    private var keysPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            panelCard {
+                sectionTitle("Crear KEY de acceso", icon: "key.horizontal.fill")
+                input("Nombre o cliente (opcional)", text: $keyLabel)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("DURACIÓN").font(.caption.bold()).foregroundStyle(.gray)
+                    Picker("Duración", selection: $keyDays) {
+                        Text("1 día").tag(1); Text("7 días").tag(7); Text("15 días").tag(15); Text("30 días").tag(30); Text("60 días").tag(60); Text("90 días").tag(90); Text("Personalizada: 180 días").tag(180); Text("365 días").tag(365)
+                    }.tint(red)
+                }
+                Button { Task { await createKey() } } label: {
+                    Label("GENERAR KEY INDIVIDUAL", systemImage: "plus.circle.fill").frame(maxWidth: .infinity).padding(.vertical, 14)
+                }.buttonStyle(.borderedProminent).tint(red).disabled(token.isEmpty || busy)
+            }
+            HStack { Text("KEY DE USUARIOS").font(.headline); Spacer(); Button { Task { await loadKeys() } } label: { Image(systemName: "arrow.clockwise").foregroundStyle(red) } }.foregroundStyle(.white)
+            ForEach(keys) { key in
+                panelCard {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(key.label?.isEmpty == false ? key.label! : "Usuario sin nombre").font(.headline).foregroundStyle(.white)
+                            Text(key.key).font(.caption.monospaced()).foregroundStyle(red)
+                            Text("Vence: \(key.expires_at ?? "—")").font(.caption).foregroundStyle(.gray)
+                        }
+                        Spacer()
+                        Button(role: .destructive) { Task { await revoke(key) } } label: { Image(systemName: "xmark.circle.fill").font(.title2) }.disabled(key.revoked)
+                    }
+                }
+            }
+        }
+    }
+
+    private func refreshAll() async { await refresh(); await loadKeys() }
+    @MainActor private func refresh() async { do { patches = try await PatchAPI.shared.adminCatalog(token: token) } catch { self.error = error.localizedDescription } }
+    @MainActor private func loadKeys() async { guard !token.isEmpty else { return }; do { keys = try await PatchAPI.shared.adminKeys(token: token) } catch { self.error = error.localizedDescription } }
     private func upload() {
         guard let file = selectedFile else { return }
         busy = true
         Task {
+            let access = file.startAccessingSecurityScopedResource()
+            defer { if access { file.stopAccessingSecurityScopedResource() } }
             do {
-                let access = file.startAccessingSecurityScopedResource()
-                defer { if access { file.stopAccessingSecurityScopedResource() } }
                 try await PatchAPI.shared.upload(name: name, description: detail, category: category, route: route, fileURL: file, token: token)
                 name = ""; detail = ""; route = ""; selectedFile = nil
                 await refresh()
@@ -122,10 +212,27 @@ struct AdminView: View {
             busy = false
         }
     }
-    private func change(_ patch: PatchRecord, enabled: Bool) {
-        Task { do { try await PatchAPI.shared.setEnabled(id: patch.id, enabled: enabled, token: token); await refresh() } catch { self.error = error.localizedDescription } }
+    private func change(_ patch: PatchRecord, enabled: Bool) async {
+        do { try await PatchAPI.shared.setEnabled(id: patch.id, enabled: enabled, token: token); await refresh() }
+        catch { self.error = error.localizedDescription }
     }
-    private func remove(_ patch: PatchRecord) {
-        Task { do { try await PatchAPI.shared.delete(id: patch.id, token: token); await refresh() } catch { self.error = error.localizedDescription } }
+    private func remove(_ patch: PatchRecord) async {
+        do { try await PatchAPI.shared.delete(id: patch.id, token: token); await refresh() }
+        catch { self.error = error.localizedDescription }
     }
+    private func createKey() async {
+        busy = true
+        do { let item = try await PatchAPI.shared.createKey(label: keyLabel, days: keyDays, token: token); generatedKey = item.key; keyLabel = ""; await loadKeys() }
+        catch { self.error = error.localizedDescription }
+        busy = false
+    }
+    private func revoke(_ key: KeyRecord) async {
+        do { try await PatchAPI.shared.revokeKey(id: key.id, token: token); await loadKeys() }
+        catch { self.error = error.localizedDescription }
+    }
+}
+
+private extension PatchRecord {
+    var enabled: Bool { (Mirror(reflecting: self).children.first { $0.label == "enabled" }?.value as? Bool) ?? true }
+    var enabledLabel: String { enabled ? "PUBLICADO" : "OCULTO" }
 }
