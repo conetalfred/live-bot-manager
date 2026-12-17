@@ -30,3 +30,15 @@ CREATE TABLE IF NOT EXISTS patch_versions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (patch_id, version)
 );
+
+
+CREATE TABLE IF NOT EXISTS access_keys (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  key_hash TEXT NOT NULL UNIQUE,
+  key_preview TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS access_keys_active_idx ON access_keys (revoked, expires_at);
