@@ -45,6 +45,7 @@ jobs:
           node --check apps/api/src/server.js
           node --check apps/api/src/db.js
           node --check apps/api/src/live.js
+          node --check patch-manager-ios/backend/src/server.js
       - name: Check local Android agent syntax
         run: python -m py_compile local-agent/agent.py
       - name: Build web application
