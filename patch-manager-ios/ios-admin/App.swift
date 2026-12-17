@@ -35,45 +35,47 @@ struct AdminView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color.black.ignoresSafeArea()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
+            GeometryReader { geometry in
+                ZStack {
+                    Color(red: 0.025, green: 0.045, blue: 0.085).ignoresSafeArea()
+                    VStack(spacing: 0) {
                         header
-                        panelCard {
-                            sectionTitle("Acceso administrador", icon: "lock.shield.fill")
-                            SecureField("Token de administrador", text: $token)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                                .padding(15).background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                            Button { Task { await refreshAll() } } label: {
-                                Label("Conectar con el servidor", systemImage: "arrow.right.circle.fill")
-                                    .frame(maxWidth: .infinity).padding(.vertical, 13)
-                            }.buttonStyle(.borderedProminent).tint(red).disabled(token.isEmpty || busy)
+                        if connected {
+                            HStack(spacing: 8) {
+                                tabButton("Patches", icon: "square.stack.3d.up.fill", selected: !showKeys) { showKeys = false }
+                                tabButton("KEY de usuarios", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
+                            }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 14) {
+                                    if showKeys { keysPanel } else { uploadPanel; patchesPanel }
+                                }.frame(maxWidth: 900).frame(maxWidth: .infinity)
+                                    .padding(.horizontal, geometry.size.width > 700 ? 24 : 14)
+                                    .padding(.top, 4).padding(.bottom, 24)
+                            }
+                        } else {
+                            loginView.frame(maxWidth: 520).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                .padding(.horizontal, 18).padding(.top, 28)
                         }
-                        HStack(spacing: 10) {
-                            tabButton("Subir Patch", icon: "square.and.arrow.up", selected: !showKeys) { showKeys = false }
-                            tabButton("KEY de usuarios", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
-                        }
-                        if showKeys { keysPanel } else { uploadPanel; patchesPanel }
-                    }.padding(18)
+                        Spacer(minLength: 0)
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    if busy {
+                        VStack(spacing: 10) {
+                            ProgressView().tint(.white)
+                            Text("Procesando…").font(.caption.bold()).foregroundStyle(.white)
+                        }.padding(.horizontal, 22).padding(.vertical, 16)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    }
                 }
-                if busy { ProgressView().tint(red).padding(22).background(panel, in: RoundedRectangle(cornerRadius: 16)) }
             }
-            .preferredColorScheme(.dark)
+            .toolbar(.hidden, for: .navigationBar).preferredColorScheme(.dark)
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item, .data], allowsMultipleSelection: false) { result in
-                switch result {
-                case .success(let urls): selectedFile = urls.first
-                case .failure(let e): error = e.localizedDescription
-                }
+                switch result { case .success(let urls): selectedFile = urls.first; case .failure(let e): error = e.localizedDescription }
             }
             .fileImporter(isPresented: $showEditImporter, allowedContentTypes: [.item, .data], allowsMultipleSelection: false) { result in
-                switch result {
-                case .success(let urls): editFile = urls.first
-                case .failure(let e): error = e.localizedDescription
-                }
+                switch result { case .success(let urls): editFile = urls.first; case .failure(let e): error = e.localizedDescription }
             }
             .sheet(item: $editingPatch) { _ in editSheet }
-            .alert("Patch Manager", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            .alert("NEX Patches", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
             .alert("KEY creada", isPresented: Binding(get: { generatedKey != nil }, set: { if !$0 { generatedKey = nil } })) {
@@ -81,6 +83,32 @@ struct AdminView: View {
                 Button("Cerrar", role: .cancel) { generatedKey = nil }
             } message: { Text(generatedKey ?? "") }
         }
+    }
+
+    private var loginView: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(spacing: 10) {
+                Image(systemName: "lock.shield.fill").font(.title2).foregroundStyle(red)
+                    .frame(width: 44, height: 44).background(red.opacity(0.14), in: RoundedRectangle(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Acceso seguro").font(.headline).foregroundStyle(.white)
+                    Text("Conecta con el panel de administración").font(.caption).foregroundStyle(.gray)
+                }
+                Spacer()
+            }
+            SecureField("Token de administrador", text: $token)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .padding(14).background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.1), lineWidth: 1))
+            Button { Task { await connect() } } label: {
+                Label("CONECTAR AL SERVIDOR", systemImage: "bolt.horizontal.circle.fill")
+                    .font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 14)
+            }.buttonStyle(.borderedProminent).tint(red)
+                .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
+            Text("El token autentica únicamente las operaciones de administración.")
+                .font(.caption2).foregroundStyle(.gray)
+        }.padding(18).background(panel, in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.08), lineWidth: 1))
     }
 
     private var header: some View {
