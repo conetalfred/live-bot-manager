@@ -19,8 +19,8 @@ struct ClientView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var downloaded: Set<String> = []
-    private let red = Color(red: 1, green: 0.12, blue: 0.18)
-    private let panel = Color(red: 0.085, green: 0.085, blue: 0.095)
+    private let red = Color(red: 0.10, green: 0.39, blue: 1.0)
+    private let panel = Color(red: 0.075, green: 0.105, blue: 0.16)
 
     private var visiblePatches: [PatchRecord] {
         category == "Todos" ? patches : patches.filter { $0.category == category }
@@ -52,10 +52,10 @@ struct ClientView: View {
     private var keyView: some View {
         VStack(spacing: 22) {
             Spacer()
-            ZStack {
-                RoundedRectangle(cornerRadius: 22).fill(red).frame(width: 78, height: 78)
-                Image(systemName: "shield.lefthalf.filled").font(.system(size: 42, weight: .bold)).foregroundStyle(.white)
-            }
+            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+                if let image = phase.image { image.resizable().scaledToFit() }
+                else { Text("A").font(.system(size: 48, weight: .black, design: .rounded)).foregroundStyle(.blue) }
+            }.frame(width: 100, height: 82)
             VStack(spacing: 7) {
                 Text("PATCH MANAGER").font(.system(size: 29, weight: .heavy, design: .rounded)).foregroundStyle(.white)
                 Text("ACCESO PRIVADO · FREE FIRE").font(.caption.bold()).tracking(1.5).foregroundStyle(.gray)
@@ -88,7 +88,10 @@ struct ClientView: View {
                         Text("FREE FIRE  ·  FREE FIRE MAX").font(.caption.bold()).tracking(1).foregroundStyle(.gray)
                     }
                     Spacer()
-                    Image(systemName: "flame.fill").font(.system(size: 34)).foregroundStyle(red)
+                    AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+                        if let image = phase.image { image.resizable().scaledToFit() }
+                        else { Text("A").font(.system(size: 32, weight: .black)).foregroundStyle(red) }
+                    }.frame(width: 64, height: 56)
                 }.padding(.top, 10)
                 HStack(spacing: 10) {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
