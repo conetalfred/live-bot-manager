@@ -104,7 +104,29 @@ final class PatchAPI {
         return try JSONDecoder().decode(Response.self, from: data).key
     }
 
-    func revokeKey(id: String, token: String) async throws {
+    func resetKey(id: String, token: String) async throws -> KeyRecord {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\(id)/reset"))
+        request.timeoutInterval = 30
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+        struct Response: Decodable { let key: KeyRecord }
+        return try JSONDecoder().decode(Response.self, from: data).key
+    }
+
+    func setKeyRevoked(id: String, revoked: Bool, token: String) async throws {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\(id)"))
+        request.timeoutInterval = 30
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["revoked": revoked])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+    }
+
+    func deleteKey(id: String, token: String) async throws {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\(id)"))
         request.timeoutInterval = 30
         request.httpMethod = "DELETE"
