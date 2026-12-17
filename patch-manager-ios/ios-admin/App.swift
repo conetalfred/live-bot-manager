@@ -155,7 +155,7 @@ struct AdminView: View {
                     }
                     HStack {
                         Button((patch.enabled ?? true) ? "Desactivar" : "Activar") { Task { await change(patch, enabled: !(patch.enabled ?? true)) } }
-                            .buttonStyle(.bordered).tint(patch.enabled ? .orange : .green)
+                            .buttonStyle(.bordered).tint((patch.enabled ?? true) ? .orange : .green)
                         Button(role: .destructive) { Task { await remove(patch) } } label: { Image(systemName: "trash") }.buttonStyle(.bordered)
                     }
                 }
