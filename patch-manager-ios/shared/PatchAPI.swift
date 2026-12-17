@@ -16,6 +16,8 @@ struct PatchRecord: Codable, Identifiable, Hashable {
 }
 
 struct PatchCatalog: Decodable { let patches: [PatchRecord] }
+struct KeyRecord: Decodable, Identifiable { let id: String; let key: String; let label: String?; let expires_at: String?; let revoked: Bool; let created_at: String? }
+struct KeyValidation: Decodable { let valid: Bool; let expires_at: String?; let label: String? }
 struct PatchDownload: Decodable { let url: URL; let expiresIn: Int }
 
 enum PatchAPIError: LocalizedError {
@@ -50,6 +52,45 @@ final class PatchAPI {
         let (data, response) = try await URLSession.shared.data(from: baseURL.appending(path: "/v1/patches/\(id)/download"))
         try validate(response, data: data)
         return try JSONDecoder().decode(PatchDownload.self, from: data).url
+    }
+
+    func validateKey(_ key: String) async throws -> KeyValidation {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/keys/validate"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["key": key])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+        return try JSONDecoder().decode(KeyValidation.self, from: data)
+    }
+
+    func adminKeys(token: String) async throws -> [KeyRecord] {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys"))
+        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+        struct Response: Decodable { let keys: [KeyRecord] }
+        return try JSONDecoder().decode(Response.self, from: data).keys
+    }
+
+    func createKey(label: String, days: Int, token: String) async throws -> KeyRecord {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["label": label, "days": days])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+        struct Response: Decodable { let key: KeyRecord }
+        return try JSONDecoder().decode(Response.self, from: data).key
+    }
+
+    func revokeKey(id: String, token: String) async throws {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\\(id)"))
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
     }
 
     func setEnabled(id: String, enabled: Bool, token: String) async throws {
