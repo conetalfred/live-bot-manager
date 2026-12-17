@@ -84,7 +84,7 @@ struct AdminView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else { Text("A").font(.system(size: 32, weight: .black)).foregroundStyle(red) }
             }.frame(width: 64, height: 58)
