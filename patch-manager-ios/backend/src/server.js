@@ -68,7 +68,17 @@ app.get('/health', async (_req, res) => {
   catch { res.status(503).json({ ok: false, service: 'patch-api' }); }
 });
 
-app.post('/v1/keys/validate', async (req, res, next) => {\n  try {\n    const key = String(req.body?.key || '');\n    if (!key) return res.status(400).json({ error: 'key_required' });\n    const { rows } = await pool.query('SELECT label, expires_at FROM access_keys WHERE key_hash=$1 AND revoked=FALSE AND expires_at>NOW()', [hashAccessKey(key)]);\n    if (!rows[0]) return res.status(403).json({ valid: false, error: 'invalid_or_expired_key' });\n    res.set('Cache-Control', 'no-store').json({ valid: true, label: rows[0].label, expires_at: rows[0].expires_at });\n  } catch (e) { next(e); }\n});\n\napp.get('/v1/patches', requireAccessKey, async (req, res, next) => {
+app.post('/v1/keys/validate', async (req, res, next) => {
+  try {
+    const key = String(req.body?.key || '');
+    if (!key) return res.status(400).json({ error: 'key_required' });
+    const { rows } = await pool.query('SELECT label, expires_at FROM access_keys WHERE key_hash=$1 AND revoked=FALSE AND expires_at>NOW()', [hashAccessKey(key)]);
+    if (!rows[0]) return res.status(403).json({ valid: false, error: 'invalid_or_expired_key' });
+    res.set('Cache-Control', 'no-store').json({ valid: true, label: rows[0].label, expires_at: rows[0].expires_at });
+  } catch (e) { next(e); }
+});
+
+app.get('/v1/patches', requireAccessKey, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, name, description, category, route, original_filename, content_type, size_bytes, sha256, version, created_at, updated_at
@@ -83,7 +93,7 @@ app.get('/v1/patches/:id/download', requireAccessKey, async (req, res, next) => 
   try {
     const { rows } = await pool.query('SELECT storage_key, original_filename FROM patches WHERE id=$1 AND enabled=TRUE', [req.params.id]);
     if (!rows[0]) return res.status(404).json({ error: 'patch_not_found' });
-    const safeName = rows[0].original_filename.replace(/["\\\\\r
+    const safeName = rows[0].original_filename.replace(/["
 ]/g, '_');
     const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: rows[0].storage_key, ResponseContentDisposition: `attachment; filename="${safeName}"` }), { expiresIn: 300 });
     res.json({ url, expiresIn: 300 });
