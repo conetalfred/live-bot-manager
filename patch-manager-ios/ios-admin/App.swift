@@ -38,6 +38,17 @@ struct AdminView: View {
         GeometryReader { geometry in
             ZStack {
                 Color(red: 0.965, green: 0.97, blue: 0.98).ignoresSafeArea()
+                AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit()
+                    }
+                }
+                .frame(width: min(geometry.size.width * 0.92, 520),
+                       height: min(geometry.size.height * 0.62, 520))
+                .opacity(0.13)
+                .blur(radius: 0.6)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
                 VStack(spacing: 0) {
                     header
                     if connected {
