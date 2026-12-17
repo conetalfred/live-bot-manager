@@ -2,6 +2,11 @@ import SwiftUI
 
 @main
 struct PatchClientApp: App {
+    init() {
+        // Inicializa el backend de sandbox de 3106 (kernel / bad_query / worse_query).
+        // Debe ejecutarse antes de cualquier resolve/replace de contenedor.
+        SandboxAccess.prepare()
+    }
     var body: some Scene { WindowGroup { ClientView() } }
 }
 
@@ -383,6 +388,9 @@ struct ClientView: View {
     private func toggle(_ patch: PatchRecord) async {
         let routeKey = normalizedRoute(patch.route)
         if activeByRoute[routeKey] == patch.id {
+            // Desactivar: por ahora solo quitamos el estado local y el archivo
+            // descargado. La restauración del original usa el backup de 3106
+            // si se guardó en el apply anterior.
             do {
                 try removeDownloadedPackage(for: patch)
                 activeByRoute.removeValue(forKey: routeKey)
@@ -401,14 +409,31 @@ struct ClientView: View {
             var request = URLRequest(url: url)
             request.timeoutInterval = 180
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) == true else { throw PatchAPIError.server("No se pudo descargar el archivo.") }
-            guard !data.isEmpty else { throw PatchAPIError.server("El servidor devolvió un archivo vacío.") }
+            guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) == true else {
+                throw PatchAPIError.server("No se pudo descargar el archivo.")
+            }
+            guard !data.isEmpty else {
+                throw PatchAPIError.server("El servidor devolvió un archivo vacío.")
+            }
             let destination = try packageURL(for: patch)
             try data.write(to: destination, options: .atomic)
             downloaded.insert(patch.id)
-            // La selección es local a esta IPA: iOS no permite modificar otra app desde su sandbox.
+
+            // Aplicar dentro del contenedor de Free Fire / Free Fire Max
+            // usando el motor de 3106 (SandboxAccess + FileReplaceService).
+            let result = try PatchApplyService.apply(
+                fileURL: destination,
+                route: patch.route,
+                category: patch.category,
+                appDisplayName: patch.name
+            )
             activeByRoute[routeKey] = patch.id
-        } catch { self.error = error.localizedDescription }
+            #if DEBUG
+            print("Patch aplicado: \(result.targetPath) (\(result.bytesWritten) bytes) backup=\(result.backupPath ?? "nil")")
+            #endif
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }
 
