@@ -20,8 +20,8 @@ struct ClientView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var downloaded: Set<String> = []
-    private let red = Color(red: 0.10, green: 0.43, blue: 1.00)
-    private let panel = Color(red: 0.055, green: 0.085, blue: 0.14)
+    private let red = Color(red: 0.96, green: 0.10, blue: 0.18)
+    private let panel = Color(red: 0.075, green: 0.075, blue: 0.085)
 
     private var visiblePatches: [PatchRecord] {
         category == "Todos" ? patches : patches.filter { $0.category == category }
@@ -30,7 +30,7 @@ struct ClientView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(red: 0.025, green: 0.045, blue: 0.085).ignoresSafeArea()
+                Color(red: 0.012, green: 0.012, blue: 0.016).ignoresSafeArea()
                 if keyValid { catalogView } else { keyView }
                 if loading || busyID != nil {
                     ProgressView().tint(red).padding(22).background(panel, in: RoundedRectangle(cornerRadius: 16))
@@ -39,6 +39,7 @@ struct ClientView: View {
             .toolbar(.hidden, for: .navigationBar)
             .preferredColorScheme(.dark)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea(.container, edges: .bottom)
             .task {
                 if let data = activeRoutesJSON.data(using: .utf8), let saved = try? JSONDecoder().decode([String: String].self, from: data) { activeByRoute = saved }
                 if !accessKey.isEmpty { await authenticate(accessKey) }
@@ -62,7 +63,7 @@ struct ClientView: View {
     private var keyView: some View {
         VStack(spacing: 16) {
             Spacer()
-            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/alfred-ios-icon.png")) { phase in
+            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else { Text("A").font(.system(size: 48, weight: .black, design: .rounded)).foregroundStyle(red) }
             }.frame(width: 76, height: 66)
@@ -102,7 +103,7 @@ struct ClientView: View {
                 navigationItem("Ajustes", icon: "gearshape.fill", index: 2)
             }
             .padding(7)
-            .background(Color(red: 0.055, green: 0.055, blue: 0.07), in: RoundedRectangle(cornerRadius: 20))
+            .background(Color(red: 0.035, green: 0.035, blue: 0.04), in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.13), lineWidth: 1))
             .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 7)
         }
