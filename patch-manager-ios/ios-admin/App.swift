@@ -233,6 +233,5 @@ struct AdminView: View {
 }
 
 private extension PatchRecord {
-    var enabled: Bool { (Mirror(reflecting: self).children.first { $0.label == "enabled" }?.value as? Bool) ?? true }
-    var enabledLabel: String { enabled ? "PUBLICADO" : "OCULTO" }
+    var enabledLabel: String { (enabled ?? true) ? "PUBLICADO" : "OCULTO" }
 }
