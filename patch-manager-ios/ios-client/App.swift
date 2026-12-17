@@ -310,12 +310,21 @@ struct ClientView: View {
             expiresAt = result.expires_at ?? ""
             keyValid = true
             await refresh()
-        } catch { self.error = error.localizedDescription; keyValid = false }
+        } catch {
+            accessKey = ""; keyValid = false; patches = []; enteredKey = ""
+            self.error = error.localizedDescription
+        }
     }
 
     @MainActor private func refresh() async {
         do { patches = try await PatchAPI.shared.catalog(key: accessKey) }
-        catch { self.error = error.localizedDescription; if (error as? PatchAPIError)?.localizedDescription.contains("403") == true { keyValid = false } }
+        catch {
+            let message = error.localizedDescription
+            if message.contains("HTTP 401") || message.contains("HTTP 403") {
+                accessKey = ""; keyValid = false; patches = []; enteredKey = ""; keyLabel = ""; expiresAt = ""
+            }
+            self.error = message
+        }
     }
 
     private func toggle(_ patch: PatchRecord) async {
