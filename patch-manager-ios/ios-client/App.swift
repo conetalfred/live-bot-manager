@@ -21,7 +21,7 @@ struct ClientView: View {
     @State private var error: String?
     @State private var downloaded: Set<String> = []
     private let red = Color(red: 0.96, green: 0.10, blue: 0.18)
-    private let panel = Color(red: 0.075, green: 0.075, blue: 0.085)
+    private let panel = Color.primary
 
     private var visiblePatches: [PatchRecord] {
         category == "Todos" ? patches : patches.filter { $0.category == category }
@@ -30,7 +30,7 @@ struct ClientView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Color(red: 0.012, green: 0.012, blue: 0.016).ignoresSafeArea()
+                Color(red: 0.965, green: 0.97, blue: 0.98).ignoresSafeArea()
                 Group {
                     if keyValid { catalogView } else { keyView }
                 }
@@ -42,7 +42,7 @@ struct ClientView: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .ignoresSafeArea(.all)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .task {
             if let data = activeRoutesJSON.data(using: .utf8), let saved = try? JSONDecoder().decode([String: String].self, from: data) { activeByRoute = saved }
             if !accessKey.isEmpty { await authenticate(accessKey) }
@@ -71,14 +71,14 @@ struct ClientView: View {
             }.frame(width: 76, height: 66)
             VStack(spacing: 7) {
                 Text("PATCH MANAGER").font(.system(size: 29, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                Text("ACCESO PRIVADO · FREE FIRE").font(.caption.bold()).tracking(1.5).foregroundStyle(.gray)
+                Text("ACCESO PRIVADO · FREE FIRE").font(.caption.bold()).tracking(1.5).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 14) {
                 Label("Activar acceso", systemImage: "key.fill").font(.headline).foregroundStyle(.white)
                 SecureField("Introduce tu KEY", text: $enteredKey)
                     .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    .padding(16).background(Color.black, in: RoundedRectangle(cornerRadius: 13))
-                    .overlay(RoundedRectangle(cornerRadius: 13).stroke(.white.opacity(0.1), lineWidth: 1))
+                    .padding(16).background(Color(red: 0.97, green: 0.97, blue: 0.98), in: RoundedRectangle(cornerRadius: 13))
+                    .overlay(RoundedRectangle(cornerRadius: 13).stroke(.black.opacity(0.1), lineWidth: 1))
                 Button { Task { await authenticate(enteredKey) } } label: {
                     Label("VERIFICAR KEY", systemImage: "lock.open.fill").font(.headline)
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
@@ -105,11 +105,11 @@ struct ClientView: View {
                 navigationItem("Ajustes", icon: "gearshape.fill", index: 2)
             }
             .padding(7)
-            .background(Color(red: 0.035, green: 0.035, blue: 0.04), in: RoundedRectangle(cornerRadius: 20))
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.13), lineWidth: 1))
             .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 7)
         }
-        .background(Color(red: 0.025, green: 0.045, blue: 0.085))
+        .background(Color(red: 0.965, green: 0.97, blue: 0.98))
     }
 
     private func navigationItem(_ title: String, icon: String, index: Int) -> some View {
@@ -197,7 +197,7 @@ struct ClientView: View {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
                 }.padding(17).background(panel, in: RoundedRectangle(cornerRadius: 17))
                 settingLine("Idioma", value: "Español", icon: "character")
-                settingLine("Apariencia", value: "Oscuro", icon: "moon.fill")
+                settingLine("Apariencia", value: "Claro", icon: "sun.max.fill")
                 settingLine("Modo de activación", value: "Modo remoto", icon: "switch.2")
                 settingLine("Dispositivo", value: UIDevice.current.model, icon: "iphone")
                 Button(role: .destructive) {
