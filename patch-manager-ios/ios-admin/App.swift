@@ -355,8 +355,23 @@ struct AdminView: View {
             keys = try await loadedKeys
         } catch { self.error = error.localizedDescription }
     }
-    @MainActor private func refresh() async { do { patches = try await PatchAPI.shared.adminCatalog(token: token) } catch { self.error = error.localizedDescription } }
-    @MainActor private func loadKeys() async { guard !token.isEmpty else { return }; do { keys = try await PatchAPI.shared.adminKeys(token: token) } catch { self.error = error.localizedDescription } }
+    @MainActor private func refresh() async {
+        do { patches = try await PatchAPI.shared.adminCatalog(token: token) }
+        catch {
+            let message = error.localizedDescription
+            if message.contains("HTTP 401") { connected = false }
+            self.error = message
+        }
+    }
+    @MainActor private func loadKeys() async {
+        guard !token.isEmpty else { return }
+        do { keys = try await PatchAPI.shared.adminKeys(token: token) }
+        catch {
+            let message = error.localizedDescription
+            if message.contains("HTTP 401") { connected = false }
+            self.error = message
+        }
+    }
     private func upload() {
         guard let file = selectedFile, connected else { return }
         busy = true
