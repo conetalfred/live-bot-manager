@@ -106,6 +106,16 @@ final class PatchAPI {
         try validate(response, data: data)
     }
 
+    func updatePatch(id: String, name: String, description: String, category: String, route: String, token: String) async throws {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["name": name, "description": description, "category": category, "route": route])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+    }
+
     func setEnabled(id: String, enabled: Bool, token: String) async throws {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
         request.httpMethod = "PATCH"
