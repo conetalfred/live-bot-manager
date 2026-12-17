@@ -1,223 +1,231 @@
 import Foundation
 
-struct PatchRecord: Codable, Identifiable, Hashable {
+struct PatchRecord: Identifiable, Codable, Hashable {
     let id: String
-    var name: String
-    var description: String
-    var category: String
-    var route: String
-    var original_filename: String
-    var content_type: String?
-    var size_bytes: Int?
-    var sha256: String?
-    var version: Int
-    var created_at: String?
-    var updated_at: String?
-    var enabled: Bool?
+    let name: String
+    let description: String
+    let category: String
+    let route: String
+    let original_filename: String
+    let content_type: String?
+    let size_bytes: Int64
+    let sha256: String?
+    let version: Int
+    let enabled: Bool?
+    let created_at: String?
+    let updated_at: String?
 }
-struct PatchCatalog: Decodable { let patches: [PatchRecord] }
-struct KeyRecord: Decodable, Identifiable {
-    let id: String
-    let key: String
+
+struct KeyValidationResult: Codable {
+    let valid: Bool
     let label: String?
     let expires_at: String?
+    let error: String?
+}
+
+struct AccessKeyRecord: Identifiable, Codable {
+    let id: String
+    let key: String?
+    let key_preview: String?
+    let label: String
+    let expires_at: String
     let revoked: Bool
     let created_at: String?
 }
-struct KeyValidation: Decodable { let valid: Bool; let expires_at: String?; let label: String? }
-struct PatchDownload: Decodable { let url: URL; let expiresIn: Int }
 
-enum PatchAPIError: LocalizedError {
-    case badResponse
+enum PatchAPIError: Error, LocalizedError {
     case server(String)
+    case badURL
+    case decoding
+
     var errorDescription: String? {
         switch self {
-        case .badResponse: return "Respuesta no válida del servidor."
-        case .server(let value): return value
+        case .server(let msg): return msg
+        case .badURL: return "URL inválida"
+        case .decoding: return "Respuesta del servidor no válida"
         }
     }
 }
 
 final class PatchAPI {
     static let shared = PatchAPI()
-    let baseURL = URL(string: "https://patch-api-production-e4edd1b6.up.railway.app")!
-    private init() {}
+
+    /// Base URL del backend de patches en Railway.
+    /// Cámbiala si usas otro dominio.
+    var baseURL: URL {
+        if let raw = ProcessInfo.processInfo.environment["PATCH_API_URL"],
+           let url = URL(string: raw) {
+            return url
+        }
+        // Fallback: el mismo origen que suele usarse en el monorepo
+        return URL(string: "https://patch-api.up.railway.app")!
+    }
+
+    private func request(
+        path: String,
+        method: String = "GET",
+        key: String? = nil,
+        token: String? = nil,
+        body: Data? = nil,
+        contentType: String? = "application/json"
+    ) async throws -> (Data, HTTPURLResponse) {
+        guard let url = URL(string: path, relativeTo: baseURL) else { throw PatchAPIError.badURL }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.timeoutInterval = 60
+        if let key, !key.isEmpty {
+            req.setValue(key, forHTTPHeaderField: "X-Access-Key")
+        }
+        if let token, !token.isEmpty {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if let contentType {
+            req.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        }
+        req.httpBody = body
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard let http = response as? HTTPURLResponse else {
+            throw PatchAPIError.server("Sin respuesta HTTP")
+        }
+        if !(200..<300).contains(http.statusCode) {
+            let msg = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
+            throw PatchAPIError.server(msg)
+        }
+        return (data, http)
+    }
+
+    // MARK: - Cliente
+
+    func validateKey(_ key: String) async throws -> KeyValidationResult {
+        let body = try JSONEncoder().encode(["key": key])
+        let (data, _) = try await request(path: "v1/keys/validate", method: "POST", body: body)
+        return try JSONDecoder().decode(KeyValidationResult.self, from: data)
+    }
 
     func catalog(key: String) async throws -> [PatchRecord] {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/patches"))
-        request.timeoutInterval = 30
-        request.setValue(key, forHTTPHeaderField: "X-Access-Key")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-        return try JSONDecoder().decode(PatchCatalog.self, from: data).patches
-    }
-
-    func adminCatalog(token: String) async throws -> [PatchRecord] {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches"))
-        request.timeoutInterval = 30
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-        return try JSONDecoder().decode(PatchCatalog.self, from: data).patches
-    }
-
-    func validateKey(_ key: String) async throws -> KeyValidation {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/keys/validate"))
-        request.timeoutInterval = 30
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["key": key])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-        return try JSONDecoder().decode(KeyValidation.self, from: data)
+        let (data, _) = try await request(path: "v1/patches", key: key)
+        return try JSONDecoder().decode([PatchRecord].self, from: data)
     }
 
     func downloadURL(id: String, key: String) async throws -> URL {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/patches/\(id)/download"))
-        request.timeoutInterval = 30
-        request.setValue(key, forHTTPHeaderField: "X-Access-Key")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-        return try JSONDecoder().decode(PatchDownload.self, from: data).url
+        let (data, _) = try await request(path: "v1/patches/\(id)/download", key: key)
+        struct DL: Codable { let url: String }
+        let parsed = try JSONDecoder().decode(DL.self, from: data)
+        guard let url = URL(string: parsed.url) else { throw PatchAPIError.badURL }
+        return url
     }
 
-    func adminKeys(token: String) async throws -> [KeyRecord] {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys"))
-        request.timeoutInterval = 30
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-        struct Response: Decodable { let keys: [KeyRecord] }
-        return try JSONDecoder().decode(Response.self, from: data).keys
+    // MARK: - Admin
+
+    func adminCatalog(token: String) async throws -> [PatchRecord] {
+        let (data, _) = try await request(path: "v1/admin/patches", token: token)
+        return try JSONDecoder().decode([PatchRecord].self, from: data)
     }
 
-    func createKey(label: String, days: Int, token: String) async throws -> KeyRecord {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys"))
-        request.timeoutInterval = 30
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["label": label, "days": days])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-        struct Response: Decodable { let key: KeyRecord }
-        return try JSONDecoder().decode(Response.self, from: data).key
+    func adminKeys(token: String) async throws -> [AccessKeyRecord] {
+        let (data, _) = try await request(path: "v1/admin/keys", token: token)
+        return try JSONDecoder().decode([AccessKeyRecord].self, from: data)
     }
 
-    func resetKey(id: String, token: String) async throws -> KeyRecord {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\(id)/reset"))
-        request.timeoutInterval = 30
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-        struct Response: Decodable { let key: KeyRecord }
-        return try JSONDecoder().decode(Response.self, from: data).key
-    }
-
-    func setKeyRevoked(id: String, revoked: Bool, token: String) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\(id)"))
-        request.timeoutInterval = 30
-        request.httpMethod = "PATCH"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["revoked": revoked])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-    }
-
-    func deleteKey(id: String, token: String) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\(id)"))
-        request.timeoutInterval = 30
-        request.httpMethod = "DELETE"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-    }
-
-    func updatePatch(id: String, name: String, description: String, category: String, route: String, token: String) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
-        request.timeoutInterval = 30
-        request.httpMethod = "PATCH"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["name": name, "description": description, "category": category, "route": route])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-    }
-
-    func setEnabled(id: String, enabled: Bool, token: String) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
-        request.timeoutInterval = 30
-        request.httpMethod = "PATCH"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["enabled": enabled])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-    }
-
-    func delete(id: String, token: String) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
-        request.timeoutInterval = 30
-        request.httpMethod = "DELETE"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: data)
-    }
-
-    func upload(name: String, description: String, category: String, route: String, fileURL: URL, token: String) async throws {
-        let data = try Data(contentsOf: fileURL)
+    func upload(
+        name: String,
+        description: String,
+        category: String,
+        route: String,
+        fileURL: URL,
+        token: String
+    ) async throws {
         let boundary = "Boundary-\(UUID().uuidString)"
         var body = Data()
-        func field(_ key: String, _ value: String) {
-            body.append("--\(boundary)\r\n".data(using: .utf8)!)
-            body.append("Content-Disposition: form-data; name=\"\(key)\"\r\n\r\n\(value)\r\n".data(using: .utf8)!)
+        func append(_ s: String) { body.append(Data(s.utf8)) }
+        func field(_ name: String, _ value: String) {
+            append("--\(boundary)\r\n")
+            append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n")
+            append("\(value)\r\n")
         }
-        field("name", name); field("description", description); field("category", category); field("route", route)
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileURL.lastPathComponent)\"\r\n".data(using: .utf8)!)
-        body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
-        body.append(data); body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches"))
-        request.timeoutInterval = 180
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body
-        let (responseData, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: responseData)
+        field("name", name)
+        field("description", description)
+        field("category", category)
+        field("route", route)
+        let fileData = try Data(contentsOf: fileURL)
+        let filename = fileURL.lastPathComponent
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n")
+        append("Content-Type: application/octet-stream\r\n\r\n")
+        body.append(fileData)
+        append("\r\n--\(boundary)--\r\n")
+        _ = try await request(
+            path: "v1/admin/patches",
+            method: "POST",
+            token: token,
+            body: body,
+            contentType: "multipart/form-data; boundary=\(boundary)"
+        )
+    }
+
+    func updatePatch(
+        id: String,
+        name: String,
+        description: String,
+        category: String,
+        route: String,
+        token: String
+    ) async throws {
+        let payload: [String: Any] = [
+            "name": name,
+            "description": description,
+            "category": category,
+            "route": route
+        ]
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        _ = try await request(path: "v1/admin/patches/\(id)", method: "PATCH", token: token, body: body)
     }
 
     func replacePatchFile(id: String, fileURL: URL, token: String) async throws {
-        let data = try Data(contentsOf: fileURL)
         let boundary = "Boundary-\(UUID().uuidString)"
         var body = Data()
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileURL.lastPathComponent)\"\r\n".data(using: .utf8)!)
-        body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
-        body.append(data)
-        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)/file"))
-        request.timeoutInterval = 30
-        request.httpMethod = "PUT"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body
-        let (responseData, response) = try await URLSession.shared.data(for: request)
-        try validate(response, data: responseData)
+        func append(_ s: String) { body.append(Data(s.utf8)) }
+        let fileData = try Data(contentsOf: fileURL)
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileURL.lastPathComponent)\"\r\n")
+        append("Content-Type: application/octet-stream\r\n\r\n")
+        body.append(fileData)
+        append("\r\n--\(boundary)--\r\n")
+        _ = try await request(
+            path: "v1/admin/patches/\(id)/file",
+            method: "PUT",
+            token: token,
+            body: body,
+            contentType: "multipart/form-data; boundary=\(boundary)"
+        )
     }
 
-    private func validate(_ response: URLResponse, data: Data) throws {
-        guard let http = response as? HTTPURLResponse else { throw PatchAPIError.badResponse }
-        guard (200..<300).contains(http.statusCode) else {
-            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            let message = payload?["error"] as? String ?? "Respuesta HTTP no válida"
-            if http.statusCode == 401 { throw PatchAPIError.server("Token de administrador incorrecto. Comprueba el token configurado en el servidor.") }
-            if http.statusCode == 403 { throw PatchAPIError.server("Acceso denegado. La KEY no es válida o no tiene permisos.") }
-            if http.statusCode == 503 && message == "admin_not_configured" { throw PatchAPIError.server("El servidor todavía no tiene configurado PATCH_ADMIN_TOKEN.") }
-            if http.statusCode == 413 { throw PatchAPIError.server("El archivo supera el límite permitido de 100 MB.") }
-            throw PatchAPIError.server("HTTP \(http.statusCode): \(message)")
-        }
+    func setEnabled(id: String, enabled: Bool, token: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["enabled": enabled])
+        _ = try await request(path: "v1/admin/patches/\(id)", method: "PATCH", token: token, body: body)
+    }
+
+    func delete(id: String, token: String) async throws {
+        _ = try await request(path: "v1/admin/patches/\(id)", method: "DELETE", token: token)
+    }
+
+    func createKey(label: String, days: Int, token: String) async throws -> AccessKeyRecord {
+        let body = try JSONSerialization.data(withJSONObject: ["label": label, "days": days])
+        let (data, _) = try await request(path: "v1/admin/keys", method: "POST", token: token, body: body)
+        return try JSONDecoder().decode(AccessKeyRecord.self, from: data)
+    }
+
+    func resetKey(id: String, token: String) async throws -> AccessKeyRecord {
+        let (data, _) = try await request(path: "v1/admin/keys/\(id)/reset", method: "POST", token: token)
+        return try JSONDecoder().decode(AccessKeyRecord.self, from: data)
+    }
+
+    func setKeyRevoked(id: String, revoked: Bool, token: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["revoked": revoked])
+        _ = try await request(path: "v1/admin/keys/\(id)", method: "PATCH", token: token, body: body)
+    }
+
+    func deleteKey(id: String, token: String) async throws {
+        _ = try await request(path: "v1/admin/keys/\(id)", method: "DELETE", token: token)
     }
 }
