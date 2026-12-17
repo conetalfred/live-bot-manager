@@ -13,10 +13,17 @@ struct PatchRecord: Codable, Identifiable, Hashable {
     var version: Int
     var created_at: String?
     var updated_at: String?
+    var enabled: Bool?
 }
-
 struct PatchCatalog: Decodable { let patches: [PatchRecord] }
-struct KeyRecord: Decodable, Identifiable { let id: String; let key: String; let label: String?; let expires_at: String?; let revoked: Bool; let created_at: String? }
+struct KeyRecord: Decodable, Identifiable {
+    let id: String
+    let key: String
+    let label: String?
+    let expires_at: String?
+    let revoked: Bool
+    let created_at: String?
+}
 struct KeyValidation: Decodable { let valid: Bool; let expires_at: String?; let label: String? }
 struct PatchDownload: Decodable { let url: URL; let expiresIn: Int }
 
@@ -24,34 +31,32 @@ enum PatchAPIError: LocalizedError {
     case badResponse
     case server(String)
     var errorDescription: String? {
-        switch self { case .badResponse: return "Respuesta no válida del servidor."; case .server(let value): return value }
+        switch self {
+        case .badResponse: return "Respuesta no válida del servidor."
+        case .server(let value): return value
+        }
     }
 }
 
 final class PatchAPI {
     static let shared = PatchAPI()
-    // Dominio público del servicio patch-api en Railway.
     let baseURL = URL(string: "https://patch-api-production-e4edd1b6.up.railway.app")!
     private init() {}
 
-    func catalog() async throws -> [PatchRecord] {
-        let (data, response) = try await URLSession.shared.data(from: baseURL.appending(path: "/v1/patches"))
+    func catalog(key: String) async throws -> [PatchRecord] {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/patches"))
+        request.setValue(key, forHTTPHeaderField: "X-Access-Key")
+        let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response, data: data)
         return try JSONDecoder().decode(PatchCatalog.self, from: data).patches
     }
 
     func adminCatalog(token: String) async throws -> [PatchRecord] {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches"))
-        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response, data: data)
         return try JSONDecoder().decode(PatchCatalog.self, from: data).patches
-    }
-
-    func downloadURL(id: String) async throws -> URL {
-        let (data, response) = try await URLSession.shared.data(from: baseURL.appending(path: "/v1/patches/\(id)/download"))
-        try validate(response, data: data)
-        return try JSONDecoder().decode(PatchDownload.self, from: data).url
     }
 
     func validateKey(_ key: String) async throws -> KeyValidation {
@@ -64,9 +69,17 @@ final class PatchAPI {
         return try JSONDecoder().decode(KeyValidation.self, from: data)
     }
 
+    func downloadURL(id: String, key: String) async throws -> URL {
+        var request = URLRequest(url: baseURL.appending(path: "/v1/patches/\(id)/download"))
+        request.setValue(key, forHTTPHeaderField: "X-Access-Key")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+        return try JSONDecoder().decode(PatchDownload.self, from: data).url
+    }
+
     func adminKeys(token: String) async throws -> [KeyRecord] {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys"))
-        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response, data: data)
         struct Response: Decodable { let keys: [KeyRecord] }
@@ -76,7 +89,7 @@ final class PatchAPI {
     func createKey(label: String, days: Int, token: String) async throws -> KeyRecord {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys"))
         request.httpMethod = "POST"
-        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["label": label, "days": days])
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -86,9 +99,9 @@ final class PatchAPI {
     }
 
     func revokeKey(id: String, token: String) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\\(id)"))
+        var request = URLRequest(url: baseURL.appending(path: "/v1/admin/keys/\(id)"))
         request.httpMethod = "DELETE"
-        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response, data: data)
     }
@@ -107,8 +120,8 @@ final class PatchAPI {
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches/\(id)"))
         request.httpMethod = "DELETE"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (_, response) = try await URLSession.shared.data(for: request)
-        guard (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) else { throw PatchAPIError.badResponse }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
     }
 
     func upload(name: String, description: String, category: String, route: String, fileURL: URL, token: String) async throws {
@@ -136,7 +149,8 @@ final class PatchAPI {
     private func validate(_ response: URLResponse, data: Data) throws {
         guard let http = response as? HTTPURLResponse else { throw PatchAPIError.badResponse }
         guard (200..<300).contains(http.statusCode) else {
-            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String ?? "HTTP \(http.statusCode)"
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let message = payload?["error"] as? String ?? "HTTP \(http.statusCode)"
             throw PatchAPIError.server(message)
         }
     }
