@@ -158,7 +158,7 @@ final class PatchAPI {
         body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
         body.append(data); body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
         var request = URLRequest(url: baseURL.appending(path: "/v1/admin/patches"))
-        request.timeoutInterval = 30
+        request.timeoutInterval = 180
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
@@ -191,6 +191,10 @@ final class PatchAPI {
         guard (200..<300).contains(http.statusCode) else {
             let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             let message = payload?["error"] as? String ?? "Respuesta HTTP no válida"
+            if http.statusCode == 401 { throw PatchAPIError.server("Token de administrador incorrecto. Comprueba el token configurado en el servidor.") }
+            if http.statusCode == 403 { throw PatchAPIError.server("Acceso denegado. La KEY no es válida o no tiene permisos.") }
+            if http.statusCode == 503 && message == "admin_not_configured" { throw PatchAPIError.server("El servidor todavía no tiene configurado PATCH_ADMIN_TOKEN.") }
+            if http.statusCode == 413 { throw PatchAPIError.server("El archivo supera el límite permitido de 100 MB.") }
             throw PatchAPIError.server("HTTP \(http.statusCode): \(message)")
         }
     }
