@@ -41,6 +41,22 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function hashAccessKey(value) { return crypto.createHash('sha256').update(value).digest('hex'); }
+
+async function requireAccessKey(req, res, next) {
+  try {
+    const supplied = String(req.get('X-Access-Key') || '');
+    if (!supplied) return res.status(401).json({ error: 'key_required' });
+    const { rows } = await pool.query(
+      'SELECT id, label, expires_at FROM access_keys WHERE key_hash=$1 AND revoked=FALSE AND expires_at>NOW()',
+      [hashAccessKey(supplied)]
+    );
+    if (!rows[0]) return res.status(403).json({ error: 'invalid_or_expired_key' });
+    req.accessKey = rows[0];
+    next();
+  } catch (e) { next(e); }
+}
+
 async function ensureSchema() {
   const fs = await import('node:fs/promises');
   const sql = await fs.readFile(new URL('../sql/schema.sql', import.meta.url), 'utf8');
@@ -52,7 +68,7 @@ app.get('/health', async (_req, res) => {
   catch { res.status(503).json({ ok: false, service: 'patch-api' }); }
 });
 
-app.get('/v1/patches', async (req, res, next) => {
+app.post('/v1/keys/validate', async (req, res, next) => {\n  try {\n    const key = String(req.body?.key || '');\n    if (!key) return res.status(400).json({ error: 'key_required' });\n    const { rows } = await pool.query('SELECT label, expires_at FROM access_keys WHERE key_hash=$1 AND revoked=FALSE AND expires_at>NOW()', [hashAccessKey(key)]);\n    if (!rows[0]) return res.status(403).json({ valid: false, error: 'invalid_or_expired_key' });\n    res.set('Cache-Control', 'no-store').json({ valid: true, label: rows[0].label, expires_at: rows[0].expires_at });\n  } catch (e) { next(e); }\n});\n\napp.get('/v1/patches', requireAccessKey, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, name, description, category, route, original_filename, content_type, size_bytes, sha256, version, created_at, updated_at
@@ -63,13 +79,40 @@ app.get('/v1/patches', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-app.get('/v1/patches/:id/download', async (req, res, next) => {
+app.get('/v1/patches/:id/download', requireAccessKey, async (req, res, next) => {
   try {
     const { rows } = await pool.query('SELECT storage_key, original_filename FROM patches WHERE id=$1 AND enabled=TRUE', [req.params.id]);
     if (!rows[0]) return res.status(404).json({ error: 'patch_not_found' });
     const safeName = rows[0].original_filename.replace(/["\\\\\\r\\n]/g, '_');
     const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: rows[0].storage_key, ResponseContentDisposition: `attachment; filename="${safeName}"` }), { expiresIn: 300 });
     res.json({ url, expiresIn: 300 });
+  } catch (e) { next(e); }
+});
+
+app.get('/v1/admin/keys', requireAdmin, async (_req, res, next) => {
+  try {
+    const { rows } = await pool.query('SELECT id, key_preview AS key, label, expires_at, revoked, created_at FROM access_keys ORDER BY created_at DESC');
+    res.set('Cache-Control', 'no-store').json({ keys: rows });
+  } catch (e) { next(e); }
+});
+
+app.post('/v1/admin/keys', requireAdmin, async (req, res, next) => {
+  try {
+    const input = z.object({ label: z.string().trim().max(100).default(''), days: z.number().int().min(1).max(3650) }).parse(req.body);
+    const raw = 'PATCH-' + crypto.randomBytes(18).toString('base64url').toUpperCase();
+    const { rows } = await pool.query(
+      'INSERT INTO access_keys (key_hash,key_preview,label,expires_at) VALUES ($1,$2,$3,NOW()+($4::int * INTERVAL \'1 day\')) RETURNING id,key_preview AS key,label,expires_at,revoked,created_at',
+      [hashAccessKey(raw), raw.slice(0, 10) + '…' + raw.slice(-4), input.label, input.days]
+    );
+    res.status(201).json({ key: { ...rows[0], key: raw } });
+  } catch (e) { next(e); }
+});
+
+app.delete('/v1/admin/keys/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('UPDATE access_keys SET revoked=TRUE WHERE id=$1 RETURNING id', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'key_not_found' });
+    res.status(204).end();
   } catch (e) { next(e); }
 });
 
