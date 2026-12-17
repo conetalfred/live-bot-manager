@@ -74,8 +74,9 @@ struct AdminView: View {
                     } else {
                         loginView
                             .frame(maxWidth: 520)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                            .padding(.horizontal, 18).padding(.top, 28)
+                            .frame(maxWidth: 520)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                            .padding(.horizontal, 18).padding(.vertical, 24)
                     }
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
