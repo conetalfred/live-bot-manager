@@ -15,13 +15,13 @@ struct ClientView: View {
     @State private var keyLabel = ""
     @State private var expiresAt = ""
     @State private var category = "Todos"
-    @State private var selectedTab = 0
+    @State private var selectedTab = 1
     @State private var busyID: String?
     @State private var loading = false
     @State private var error: String?
     @State private var downloaded: Set<String> = []
-    private let red = Color(red: 0.92, green: 0.08, blue: 0.14)
-    private let panel = Color(red: 0.075, green: 0.105, blue: 0.16)
+    private let red = Color(red: 0.98, green: 0.025, blue: 0.12)
+    private let panel = Color(red: 0.045, green: 0.045, blue: 0.06)
 
     private var visiblePatches: [PatchRecord] {
         category == "Todos" ? patches : patches.filter { $0.category == category }
@@ -30,7 +30,7 @@ struct ClientView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(red: 0.025, green: 0.045, blue: 0.085).ignoresSafeArea()
+                Color.black.ignoresSafeArea()
                 if keyValid { catalogView } else { keyView }
                 if loading || busyID != nil {
                     ProgressView().tint(red).padding(22).background(panel, in: RoundedRectangle(cornerRadius: 16))
@@ -81,8 +81,8 @@ struct ClientView: View {
                 }.buttonStyle(.borderedProminent).tint(red).disabled(enteredKey.trimmingCharacters(in: .whitespaces).isEmpty || loading)
                 Text("Tu KEY es personal y tiene una fecha de vencimiento.").font(.caption).foregroundStyle(.gray)
             }
-            .padding(20).background(panel, in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.07), lineWidth: 1))
+            .padding(16).background(panel, in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.09), lineWidth: 1))
             Spacer()
             Text("PATCH MANAGER · CLIENT").font(.caption2.bold()).tracking(2).foregroundStyle(.gray)
         }.padding(22)
@@ -101,11 +101,11 @@ struct ClientView: View {
                 navigationItem("Ajustes", icon: "gearshape.fill", index: 2)
             }
             .padding(7)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 1))
-            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 8)
+            .background(Color(red: 0.055, green: 0.055, blue: 0.07), in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.13), lineWidth: 1))
+            .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 7)
         }
-        .background(Color(red: 0.025, green: 0.045, blue: 0.085))
+        .background(Color.black)
     }
 
     private func navigationItem(_ title: String, icon: String, index: Int) -> some View {
@@ -263,7 +263,7 @@ struct ClientView: View {
                 } else {
                     ForEach(visiblePatches) { patch in patchCard(patch) }
                 }
-            }.padding(18)
+            }.padding(13)
         }
         .refreshable { await refresh() }
     }
@@ -293,8 +293,8 @@ struct ClientView: View {
                     .frame(width: 42, height: 48)
             }.buttonStyle(.plain).disabled(busyID == patch.id)
         }
-        .padding(16).background(panel, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(isActive ? Color.green.opacity(0.7) : .white.opacity(0.07), lineWidth: 1))
+        .padding(13).background(panel, in: RoundedRectangle(cornerRadius: 17))
+        .overlay(RoundedRectangle(cornerRadius: 17).stroke(isActive ? Color.green.opacity(0.7) : red.opacity(0.16), lineWidth: 1))
     }
 
     private func normalizedRoute(_ route: String) -> String { "/" + route.split(separator: "/").joined(separator: "/") }
