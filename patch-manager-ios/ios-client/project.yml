@@ -13,6 +13,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.livebot.patchclient
         PRODUCT_NAME: Patch Client
+        GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Patch Client
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         SWIFT_VERSION: "5.0"
