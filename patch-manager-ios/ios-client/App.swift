@@ -15,6 +15,7 @@ struct ClientView: View {
     @State private var keyLabel = ""
     @State private var expiresAt = ""
     @State private var category = "Todos"
+    @State private var selectedTab = 0
     @State private var busyID: String?
     @State private var loading = false
     @State private var error: String?
@@ -29,7 +30,7 @@ struct ClientView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
+                Color(red: 0.025, green: 0.045, blue: 0.085).ignoresSafeArea()
                 if keyValid { catalogView } else { keyView }
                 if loading || busyID != nil {
                     ProgressView().tint(red).padding(22).background(panel, in: RoundedRectangle(cornerRadius: 16))
@@ -80,6 +81,135 @@ struct ClientView: View {
     }
 
     private var catalogView: some View {
+        VStack(spacing: 0) {
+            Group {
+                if selectedTab == 0 { homeContent }
+                else if selectedTab == 1 { packagesContent }
+                else { settingsContent }
+            }
+            HStack(spacing: 5) {
+                navigationItem("Inicio", icon: "house.fill", index: 0)
+                navigationItem("Paquetes", icon: "shippingbox.fill", index: 1)
+                navigationItem("Ajustes", icon: "gearshape.fill", index: 2)
+            }
+            .padding(7)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 1))
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 8)
+        }
+        .background(Color(red: 0.025, green: 0.045, blue: 0.085))
+    }
+
+    private func navigationItem(_ title: String, icon: String, index: Int) -> some View {
+        Button { selectedTab = index } label: {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 19, weight: .semibold))
+                Text(title).font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(selectedTab == index ? red : .gray)
+            .frame(maxWidth: .infinity).padding(.vertical, 10)
+            .background(selectedTab == index ? red.opacity(0.16) : .clear, in: Capsule())
+        }.buttonStyle(.plain)
+    }
+
+    private var homeContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                brandHeader
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("BIENVENIDO").font(.caption.bold()).tracking(2).foregroundStyle(red)
+                    Text("Tus patches, siempre actualizados.").font(.system(size: 29, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("Explora el catálogo y descarga los paquetes disponibles para tu juego.").font(.subheadline).foregroundStyle(.gray)
+                    Button { selectedTab = 1 } label: {
+                        Label("VER PAQUETES", systemImage: "shippingbox.fill").frame(maxWidth: .infinity).padding(.vertical, 14)
+                    }.buttonStyle(.borderedProminent).tint(red)
+                }.padding(20).background(panel, in: RoundedRectangle(cornerRadius: 20))
+                HStack(spacing: 12) {
+                    homeStat("PAQUETES", value: String(patches.count), icon: "shippingbox.fill")
+                    homeStat("KEY", value: "ACTIVA", icon: "checkmark.seal.fill")
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("PAQUETES RECIENTES").font(.caption.bold()).tracking(1.3).foregroundStyle(.gray)
+                    ForEach(Array(patches.prefix(3))) { patch in
+                        HStack(spacing: 12) {
+                            Image(systemName: "cloud.fill").foregroundStyle(red).font(.title2)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(patch.name).font(.subheadline.bold()).foregroundStyle(.white)
+                                Text("v\(patch.version) · \(patch.category)").font(.caption).foregroundStyle(.gray)
+                            }
+                            Spacer()
+                        }.padding(14).background(panel, in: RoundedRectangle(cornerRadius: 15))
+                    }
+                    if patches.isEmpty { Text("No hay paquetes publicados todavía.").foregroundStyle(.gray).frame(maxWidth: .infinity).padding(25) }
+                }
+            }.padding(18)
+        }
+    }
+
+    private var brandHeader: some View {
+        HStack(spacing: 12) {
+            AsyncImage(url: URL(string: "https://raw.githubusercontent.com/conetalfred/live-bot-manager/main/apps/web/public/assets/alfred_ios/icons/logo.webp")) { phase in
+                if let image = phase.image { image.resizable().scaledToFit() }
+                else { Text("A").font(.system(size: 34, weight: .black)).foregroundStyle(red) }
+            }.frame(width: 58, height: 54)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("PATCH MANAGER").font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Text("FREE FIRE · FREE FIRE MAX").font(.caption2.bold()).tracking(1).foregroundStyle(.gray)
+            }
+            Spacer()
+            Button { Task { await refresh() } } label: {
+                Image(systemName: "arrow.clockwise").foregroundStyle(red).font(.title3)
+            }
+        }.padding(.top, 12).padding(.horizontal, 18)
+    }
+
+    private func homeStat(_ title: String, value: String, icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: icon).foregroundStyle(red)
+            Text(value).font(.title2.bold()).foregroundStyle(.white)
+            Text(title).font(.caption2.bold()).foregroundStyle(.gray)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(15).background(panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var settingsContent: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                brandHeader
+                HStack {
+                    Image(systemName: "key.fill").foregroundStyle(red).font(.title2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(keyLabel.isEmpty ? "Acceso activo" : keyLabel).font(.headline).foregroundStyle(.white)
+                        Text(expiresAt.isEmpty ? "KEY verificada" : "Vence: " + expiresAt).font(.caption).foregroundStyle(.gray)
+                    }
+                    Spacer()
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                }.padding(17).background(panel, in: RoundedRectangle(cornerRadius: 17))
+                settingLine("Idioma", value: "Español", icon: "character")
+                settingLine("Apariencia", value: "Oscuro", icon: "moon.fill")
+                settingLine("Modo de activación", value: "Modo remoto", icon: "switch.2")
+                settingLine("Dispositivo", value: UIDevice.current.model, icon: "iphone")
+                Button(role: .destructive) {
+                    accessKey = ""; keyValid = false; patches = []; enteredKey = ""
+                } label: {
+                    Label("Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right").frame(maxWidth: .infinity).padding(16)
+                }.background(panel, in: RoundedRectangle(cornerRadius: 16))
+            }.padding(18)
+        }
+    }
+
+    private func settingLine(_ title: String, value: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(red).frame(width: 40, height: 40).background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).foregroundStyle(.white).font(.subheadline.bold())
+                Text(value).foregroundStyle(.gray).font(.caption)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").foregroundStyle(.gray).font(.caption)
+        }.padding(15).background(panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var packagesContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .center) {
