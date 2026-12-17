@@ -43,7 +43,13 @@ struct ClientView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 Group {
-                    if keyValid { catalogView } else { keyView }
+                    if keyValid {
+                        catalogView
+                    } else {
+                        keyView
+                            .frame(maxWidth: 520)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    }
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 if loading || busyID != nil {
@@ -165,7 +171,10 @@ struct ClientView: View {
                     }
                     if patches.isEmpty { Text("No hay paquetes publicados todavía.").foregroundStyle(.gray).frame(maxWidth: .infinity).padding(25) }
                 }
-            }.padding(14)
+            }
+            .padding(14)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -216,7 +225,10 @@ struct ClientView: View {
                 } label: {
                     Label("Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right").frame(maxWidth: .infinity).padding(16)
                 }.background(panel, in: RoundedRectangle(cornerRadius: 16))
-            }.padding(14)
+            }
+            .padding(14)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -282,7 +294,10 @@ struct ClientView: View {
                 } else {
                     ForEach(visiblePatches) { patch in patchCard(patch) }
                 }
-            }.padding(13)
+            }
+            .padding(13)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
         }
         .refreshable { await refresh() }
     }
