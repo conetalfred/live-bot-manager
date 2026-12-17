@@ -271,33 +271,19 @@ struct ClientView: View {
     private func patchCard(_ patch: PatchRecord) -> some View {
         let routeKey = normalizedRoute(patch.route)
         let isActive = activeByRoute[routeKey] == patch.id
-        return VStack(alignment: .leading, spacing: 13) {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12).fill(red.opacity(0.15)).frame(width: 48, height: 48)
-                    Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(red)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(patch.name).font(.headline).foregroundStyle(.white)
-                    Text(patch.category.uppercased()).font(.caption2.bold()).tracking(1).foregroundStyle(red)
-                }
-                Spacer()
-                Text("v\(patch.version)").font(.caption.monospaced()).foregroundStyle(.gray)
+        return HStack(spacing: 16) {
+            Image(systemName: "cloud.fill").font(.system(size: 24, weight: .semibold)).foregroundStyle(red).frame(width: 42)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(patch.name).font(.headline).foregroundStyle(.white)
+                Text("v\\(patch.version)  ·  \\(patch.category)").font(.caption).foregroundStyle(.gray)
+                if !patch.description.isEmpty { Text(patch.description).font(.caption2).foregroundStyle(.secondary).lineLimit(2) }
             }
-            if !patch.description.isEmpty { Text(patch.description).font(.subheadline).foregroundStyle(.secondary) }
-            HStack {
-                Image(systemName: "point.topleft.down.curvedto.point.bottomright.up").foregroundStyle(.gray)
-                Text(patch.route).font(.caption.monospaced()).foregroundStyle(.gray).lineLimit(2)
-            }
-            HStack {
-                Label(downloaded.contains(patch.id) ? "Descargado" : "Listo para descargar", systemImage: downloaded.contains(patch.id) ? "checkmark.circle.fill" : "icloud.and.arrow.down")
-                    .font(.caption).foregroundStyle(downloaded.contains(patch.id) ? .green : .gray)
-                Spacer()
-                Button { Task { await toggle(patch) } } label: {
-                    Text(isActive ? "DESACTIVAR" : "DESCARGAR Y ACTIVAR")
-                        .font(.caption.bold()).padding(.horizontal, 14).padding(.vertical, 11)
-                }.buttonStyle(.borderedProminent).tint(isActive ? .gray : red)
-            }
+            Spacer(minLength: 4)
+            Button { Task { await toggle(patch) } } label: {
+                Image(systemName: isActive ? "checkmark.icloud.fill" : "icloud.and.arrow.down")
+                    .font(.system(size: 25, weight: .medium)).foregroundStyle(isActive ? .green : red)
+                    .frame(width: 42, height: 48)
+            }.buttonStyle(.plain).disabled(busyID == patch.id)
         }
         .padding(16).background(panel, in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(isActive ? Color.green.opacity(0.7) : .white.opacity(0.07), lineWidth: 1))
