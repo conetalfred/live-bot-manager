@@ -160,16 +160,28 @@ app.post('/v1/admin/patches', requireAdmin, upload.single('file'), async (req, r
 });
 
 app.patch('/v1/admin/patches/:id', requireAdmin, async (req, res, next) => {
+  const client = await pool.connect();
   try {
     const allowed = z.object({ name: z.string().trim().min(1).max(100).optional(), description: z.string().max(1000).optional(), category: z.enum(['Free Fire','Free Fire Max']).optional(), route: z.string().trim().min(1).max(1024).optional(), enabled: z.boolean().optional() }).strict().parse(req.body);
     const keys = Object.keys(allowed);
     if (!keys.length) return res.status(400).json({ error: 'no_changes' });
-    const sets = keys.map((key, i) => `${key}=$${i+2}`);
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, route FROM patches WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'patch_not_found' }); }
+    const targetRoute = allowed.route ?? current.rows[0].route;
+    if (allowed.enabled === true || (allowed.route && targetRoute !== current.rows[0].route && (await client.query('SELECT enabled FROM patches WHERE id=$1', [req.params.id])).rows[0]?.enabled)) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [targetRoute]);
+      await client.query('UPDATE patches SET enabled=FALSE, updated_at=NOW() WHERE route=$1 AND id<>$2 AND enabled=TRUE', [targetRoute, req.params.id]);
+    }
+    const sets = keys.map((key, i) => `${key}=${i+2}`);
     const values = keys.map(k => allowed[k]);
-    const { rows } = await pool.query(`UPDATE patches SET ${sets.join(',')}, updated_at=NOW() WHERE id=$1 RETURNING *`, [req.params.id, ...values]);
-    if (!rows[0]) return res.status(404).json({ error: 'patch_not_found' });
+    const { rows } = await client.query(`UPDATE patches SET ${sets.join(',')}, updated_at=NOW() WHERE id=$1 RETURNING *`, [req.params.id, ...values]);
+    await client.query('COMMIT');
     res.json({ patch: rows[0] });
-  } catch (e) { next(e); }
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
 });
 
 app.put('/v1/admin/patches/:id/file', requireAdmin, upload.single('file'), async (req, res, next) => {
