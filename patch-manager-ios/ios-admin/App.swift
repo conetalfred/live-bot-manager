@@ -30,28 +30,32 @@ struct AdminView: View {
     @State private var busy = false
     @State private var connected = false
     @State private var error: String?
-    private let red = Color(red: 0.92, green: 0.08, blue: 0.14)
-    private let panel = Color(red: 0.075, green: 0.105, blue: 0.16)
+    private let red = Color(red: 0.98, green: 0.025, blue: 0.12)
+    private let panel = Color(red: 0.045, green: 0.045, blue: 0.06)
 
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
                 ZStack {
-                    Color(red: 0.025, green: 0.045, blue: 0.085).ignoresSafeArea()
+                    Color.black.ignoresSafeArea()
                     VStack(spacing: 0) {
                         header
                         if connected {
-                            HStack(spacing: 8) {
-                                tabButton("Patches", icon: "square.stack.3d.up.fill", selected: !showKeys) { showKeys = false }
-                                tabButton("KEY de usuarios", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
-                            }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
                             ScrollView {
-                                VStack(alignment: .leading, spacing: 14) {
+                                VStack(alignment: .leading, spacing: 12) {
                                     if showKeys { keysPanel } else { uploadPanel; patchesPanel }
                                 }.frame(maxWidth: 900).frame(maxWidth: .infinity)
-                                    .padding(.horizontal, geometry.size.width > 700 ? 24 : 14)
-                                    .padding(.top, 4).padding(.bottom, 24)
+                                    .padding(.horizontal, geometry.size.width > 700 ? 22 : 12)
+                                    .padding(.top, 8).padding(.bottom, 16)
                             }
+                            HStack(spacing: 8) {
+                                tabButton("Inicio", icon: "house.fill", selected: !showKeys) { showKeys = false }
+                                tabButton("KEYs", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
+                            }
+                            .padding(7)
+                            .background(Color(red: 0.055, green: 0.055, blue: 0.07), in: RoundedRectangle(cornerRadius: 20))
+                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.12), lineWidth: 1))
+                            .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 7)
                         } else {
                             loginView.frame(maxWidth: 520).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                                 .padding(.horizontal, 18).padding(.top, 28)
@@ -138,8 +142,8 @@ struct AdminView: View {
     }
 
     private func panelCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12, content: content).padding(14)
-            .background(panel, in: RoundedRectangle(cornerRadius: 20))
+        VStack(alignment: .leading, spacing: 12, content: content).padding(12)
+            .background(panel, in: RoundedRectangle(cornerRadius: 17))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.07), lineWidth: 1))
     }
     private func sectionTitle(_ title: String, icon: String) -> some View {
