@@ -30,14 +30,14 @@ struct AdminView: View {
     @State private var busy = false
     @State private var connected = false
     @State private var error: String?
-    private let red = Color(red: 0.98, green: 0.025, blue: 0.12)
-    private let panel = Color(red: 0.045, green: 0.045, blue: 0.06)
+    private let red = Color(red: 0.10, green: 0.43, blue: 1.00)
+    private let panel = Color(red: 0.055, green: 0.085, blue: 0.14)
 
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
                 ZStack {
-                    Color.black.ignoresSafeArea()
+                    Color(red: 0.025, green: 0.045, blue: 0.085).ignoresSafeArea()
                     VStack(spacing: 0) {
                         header
                         if connected {
