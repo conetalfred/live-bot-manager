@@ -32,12 +32,12 @@ struct AdminView: View {
     @State private var connected = false
     @State private var error: String?
     private let red = Color(red: 0.96, green: 0.10, blue: 0.18)
-    private let panel = Color(red: 0.075, green: 0.075, blue: 0.085)
+    private let panel = Color.primary
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Color(red: 0.012, green: 0.012, blue: 0.016).ignoresSafeArea()
+                Color(red: 0.965, green: 0.97, blue: 0.98).ignoresSafeArea()
                 VStack(spacing: 0) {
                     header
                     if connected {
@@ -57,8 +57,8 @@ struct AdminView: View {
                             tabButton("KEYs", icon: "key.fill", selected: showKeys) { showKeys = true; Task { await loadKeys() } }
                         }
                         .padding(7)
-                        .background(Color(red: 0.055, green: 0.055, blue: 0.07), in: RoundedRectangle(cornerRadius: 20))
-                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.12), lineWidth: 1))
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.black.opacity(0.12), lineWidth: 1))
                         .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 7)
                     } else {
                         loginView
@@ -79,7 +79,7 @@ struct AdminView: View {
             }
         }
         .ignoresSafeArea(.all)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item], allowsMultipleSelection: false) { result in
             switch result {
             case .success(let urls):
@@ -111,13 +111,13 @@ struct AdminView: View {
                     .frame(width: 44, height: 44).background(red.opacity(0.14), in: RoundedRectangle(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Acceso seguro").font(.headline).foregroundStyle(.white)
-                    Text("Conecta con el panel de administración").font(.caption).foregroundStyle(.gray)
+                    Text("Conecta con el panel de administración").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
             SecureField("Token de administrador", text: $token)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(14).background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+                .padding(14).background(Color(red: 0.97, green: 0.97, blue: 0.98), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.1), lineWidth: 1))
             Button { Task { await connect() } } label: {
                 Label("CONECTAR AL SERVIDOR", systemImage: "bolt.horizontal.circle.fill")
@@ -153,7 +153,7 @@ struct AdminView: View {
                 Text("ADMIN").font(.caption2.bold()).tracking(1).foregroundStyle(red)
                     .padding(.horizontal, 10).padding(.vertical, 7).background(red.opacity(0.12), in: Capsule())
             }
-        }.padding(.horizontal, 16).padding(.top, 7).padding(.bottom, 9).background(Color.black.opacity(0.25))
+        }.padding(.horizontal, 16).padding(.top, 7).padding(.bottom, 9).background(Color.white)
     }
 
     private func panelCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -172,7 +172,7 @@ struct AdminView: View {
         }.buttonStyle(.plain)
     }
     private func input(_ title: String, text: Binding<String>, axis: Axis = .horizontal) -> some View {
-        TextField(title, text: text, axis: axis).padding(14).background(Color.black, in: RoundedRectangle(cornerRadius: 12))
+        TextField(title, text: text, axis: axis).padding(14).background(Color(red: 0.97, green: 0.97, blue: 0.98), in: RoundedRectangle(cornerRadius: 12))
             .foregroundStyle(.white).tint(red)
     }
 
