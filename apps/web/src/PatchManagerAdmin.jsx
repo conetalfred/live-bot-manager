@@ -149,7 +149,7 @@ export default function PatchManagerAdmin({ API, token }) {
       <form className="panel patch-key-form" onSubmit={createKey}>
         <div className="patch-form-title"><KeyRound size={20}/><div><h3>Crear KEY de acceso</h3><p>Cada cliente recibe su propia KEY con vencimiento independiente.</p></div></div>
         {field('Nombre del cliente (opcional)',keyLabel,e=>setKeyLabel(e.target.value),{placeholder:'Nombre del usuario'})}
-        <label className="field-label">Duración<select value={keyDays} onChange={e=>setKeyDays(Number(e.target.value))}><option value="1">1 día</option><option value="7">7 días</option><option value="15">15 días</option><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option><option value="180">180 días</option><option value="365">365 días</option></select></label>
+        {field('Duración en días (personalizable)',String(keyDays),e=>setKeyDays(Math.min(3650,Math.max(1,Number(e.target.value)||1))),{type:'number',min:1,max:3650,required:true})}
         <button className="auth-submit" disabled={busy}><KeyRound size={17}/> GENERAR KEY INDIVIDUAL</button>
       </form>
       {newKey && <div className="panel patch-new-key"><b>KEY creada — cópiala ahora</b><code>{newKey}</code><button type="button" className="refresh-button" onClick={()=>navigator.clipboard?.writeText(newKey)}>Copiar KEY</button></div>}
