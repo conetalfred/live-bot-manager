@@ -1,3 +1,4 @@
+import './social-distributor.css';
 import React from 'react';
 import { Upload, Video, Instagram, Youtube, Facebook, Music2, MessageCircle, Clock3, Share2, ShieldCheck, AlertTriangle, X } from 'lucide-react';
 
