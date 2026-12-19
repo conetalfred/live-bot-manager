@@ -4,7 +4,7 @@ import SocialDistributor from './SocialDistributor.jsx';
 import PatchManagerAdmin from './PatchManagerAdmin.jsx';
 import { ChevronRight,
   Activity, LayoutDashboard, Smartphone, RadioTower, Scissors, Users, FolderOpen,
-  CreditCard, Settings, Menu, Bell, CircleHelp, Monitor, Eye, EyeOff, Home,
+  CreditCard, Settings, Menu, Bell, CircleHelp, Monitor, Eye, EyeOff, Home, Share2,
   ArrowRight, ShieldCheck, Zap, LogOut, LockKeyhole, Mail, UserRound, Package
 } from 'lucide-react';
 
