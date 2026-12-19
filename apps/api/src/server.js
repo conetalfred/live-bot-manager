@@ -5,6 +5,7 @@ import { checkDatabase, initializeDatabase, pool } from './db.js';
 import { hashPassword, verifyPassword, createToken, readToken } from './security.js';
 import { startLiveConnection, stopLiveConnection, getLiveRuntime } from './live.js';
 import { createUnityRouter } from './unity/mod-pipeline.js';
+import { createSocialRouter } from './social.js';
 import { randomUUID } from 'node:crypto';
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -179,6 +180,7 @@ app.use('/api/v1/admin/patch-manager', requireDatabase, authenticate, requireSup
   });
 
 app.use('/api/v1/unity', requireDatabase, authenticate, requireActiveSubscription, createUnityRouter());
+app.use('/api/v1/social', requireDatabase, createSocialRouter({ pool, authenticate, requireActiveSubscription }));
 
 app.get('/api/v1/admin/overview', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {
@@ -453,6 +455,7 @@ app.get('/api/v1', (_req, res) => res.json({
     { id: 'devices-lab', name: 'Laboratorio Android', status: 'planned' },
     { id: 'live-manager', name: 'Gestión de LIVE', status: 'foundation' },
     { id: 'live-clipper', name: 'LIVE Clipper', status: 'planned' },
+    { id: 'social-distributor', name: 'A SOCIAL DISTRIBUTOR', status: 'oauth-foundation' },
     { id: 'user-management', name: 'Gestión de usuarios', status: 'foundation' }
   ],
   deployment: 'railway'

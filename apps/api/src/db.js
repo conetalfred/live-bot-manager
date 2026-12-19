@@ -59,6 +59,29 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS subscriptions_user_status_idx ON subscriptions(user_id, status, ends_at);
+    CREATE TABLE IF NOT EXISTS social_oauth_states (
+      state_hash CHAR(64) PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      provider VARCHAR(20) NOT NULL CHECK (provider IN ('tiktok','meta','youtube')),
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS social_oauth_states_expiry_idx ON social_oauth_states(expires_at);
+    CREATE TABLE IF NOT EXISTS social_accounts (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      provider VARCHAR(20) NOT NULL CHECK (provider IN ('tiktok','meta','youtube')),
+      provider_account_id TEXT NOT NULL,
+      account_name VARCHAR(255) NOT NULL,
+      secret_ciphertext TEXT NOT NULL,
+      scopes TEXT[] NOT NULL DEFAULT '{}',
+      status VARCHAR(20) NOT NULL DEFAULT 'connected' CHECK (status IN ('connected','expired','error','disconnected')),
+      connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (user_id, provider, provider_account_id)
+    );
+    CREATE INDEX IF NOT EXISTS social_accounts_user_idx ON social_accounts(user_id, provider);
+    DELETE FROM social_oauth_states WHERE expires_at <= NOW();
     CREATE TABLE IF NOT EXISTS live_connections (
       id BIGSERIAL PRIMARY KEY,
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
