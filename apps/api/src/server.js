@@ -455,6 +455,7 @@ app.get('/api/v1', (_req, res) => res.json({
     { id: 'devices-lab', name: 'Laboratorio Android', status: 'planned' },
     { id: 'live-manager', name: 'Gestión de LIVE', status: 'foundation' },
     { id: 'live-clipper', name: 'LIVE Clipper', status: 'planned' },
+    { id: 'social-distributor', name: 'A SOCIAL DISTRIBUTOR', status: 'oauth-foundation' },
     { id: 'user-management', name: 'Gestión de usuarios', status: 'foundation' }
   ],
   deployment: 'railway'
