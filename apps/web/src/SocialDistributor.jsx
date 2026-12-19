@@ -1,6 +1,6 @@
 import './social-distributor.css';
 import React from 'react';
-import { Upload, Video, Instagram, Youtube, Facebook, Music2, MessageCircle, Clock3, Share2, ShieldCheck, AlertTriangle, X } from 'lucide-react';
+import { Upload, Video, Instagram, Youtube, Facebook, Music2, MessageCircle, Clock3, Share2, ShieldCheck, AlertTriangle } from 'lucide-react';
 
 const NETWORKS = [
   { id: 'tiktok', label: 'TikTok', Icon: Music2 },
@@ -10,7 +10,7 @@ const NETWORKS = [
   { id: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle }
 ];
 
-export default function SocialDistributor() {
+export default function SocialDistributor({ API, token }) {
   const [file, setFile] = React.useState(null);
   const [title, setTitle] = React.useState('');
   const [description, setDescription] = React.useState('');
@@ -19,6 +19,47 @@ export default function SocialDistributor() {
   const [schedule, setSchedule] = React.useState('');
   const [notice, setNotice] = React.useState('');
   const [previewUrl, setPreviewUrl] = React.useState('');
+  const [accounts, setAccounts] = React.useState([]);
+  const [providerStatus, setProviderStatus] = React.useState({});
+  const [connecting, setConnecting] = React.useState('');
+  const [connectionError, setConnectionError] = React.useState('');
+
+  const authHeaders = React.useMemo(() => ({ Authorization: 'Bearer ' + token }), [token]);
+  const refreshConnections = React.useCallback(async () => {
+    try {
+      const [accountResponse, statusResponse] = await Promise.all([
+        fetch(API + '/api/v1/social/accounts', { headers: authHeaders }),
+        fetch(API + '/api/v1/social/status')
+      ]);
+      if (accountResponse.ok) setAccounts((await accountResponse.json()).accounts || []);
+      if (statusResponse.ok) {
+        const data = await statusResponse.json();
+        setProviderStatus(Object.fromEntries((data.providers || []).map(item => [item.provider, item])));
+      }
+    } catch { setConnectionError('No se pudo consultar el estado de las conexiones.'); }
+  }, [API, authHeaders]);
+
+  React.useEffect(() => { refreshConnections(); }, [refreshConnections]);
+
+  async function connectProvider(provider) {
+    setConnecting(provider); setConnectionError('');
+    try {
+      const response = await fetch(API + '/api/v1/social/connect/' + provider, { method: 'POST', headers: authHeaders });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'No se pudo iniciar la conexión.');
+      window.location.assign(data.authorizationUrl);
+    } catch (error) { setConnectionError(error.message || 'Error de conexión.'); setConnecting(''); }
+  }
+
+  async function disconnectAccount(id) {
+    setConnectionError('');
+    try {
+      const response = await fetch(API + '/api/v1/social/accounts/' + id, { method: 'DELETE', headers: authHeaders });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'No se pudo desconectar la cuenta.');
+      await refreshConnections();
+    } catch (error) { setConnectionError(error.message || 'No se pudo desconectar.'); }
+  }
 
   React.useEffect(() => {
     if (!file) { setPreviewUrl(''); return; }
@@ -77,9 +118,24 @@ export default function SocialDistributor() {
         {notice && <div className="admin-feedback">{notice}</div>}
       </section>
       <aside className="panel social-status">
-        <div className="clip-section-title"><ShieldCheck size={20}/><div><h3>Estado de las integraciones</h3><p className="muted">Conexión oficial por autorizar.</p></div></div>
-        {NETWORKS.map(({id,label,Icon})=><div className="social-status-row" key={id}><Icon size={19}/><b>{label}</b><span className="state-pill">Pendiente</span></div>)}
-        <div className="social-warning"><AlertTriangle size={18}/><p>La publicación automática y la programación todavía no están activas. Cada red requiere conectar y autorizar su cuenta mediante sus APIs oficiales. No se enviará ninguna publicación ni se cobrará por esta función hasta validar las integraciones.</p></div>
+        <div className="clip-section-title"><ShieldCheck size={20}/><div><h3>Conecta tus cuentas</h3><p className="muted">Autoriza cada servicio desde su página oficial.</p></div></div>
+        {[
+          {id:'tiktok',label:'TikTok',Icon:Music2},
+          {id:'youtube',label:'YouTube',Icon:Youtube},
+          {id:'meta',label:'Facebook + Instagram',Icon:Facebook}
+        ].map(({id,label,Icon})=>{
+          const connected=accounts.filter(account=>account.provider===id);
+          const configured=providerStatus[id]?.configured;
+          return <div className="social-connect-row" key={id}>
+            <div className="social-connect-heading"><Icon size={19}/><b>{label}</b><span className={'state-pill '+(connected.length?'is-active':'')}>{connected.length?'Conectada':configured?'Disponible':'Falta configurar'}</span></div>
+            {connected.map(account=><div className="social-account" key={account.id}><span>{account.account_name}</span><button type="button" onClick={()=>disconnectAccount(account.id)}>Desconectar</button></div>)}
+            {!connected.length && <button type="button" className="refresh-button" disabled={!configured||connecting===id} onClick={()=>connectProvider(id)}>{connecting===id?'Abriendo autorización…':'Conectar '+label}</button>}
+          </div>;
+        })}
+        <div className="social-status-row"><MessageCircle size={19}/><b>WhatsApp Status</b><span className="state-pill">Manual</span></div>
+        {connectionError && <div className="auth-error">{connectionError}</div>}
+        <button type="button" className="refresh-button" onClick={refreshConnections}>Actualizar conexiones</button>
+        <div className="social-warning"><AlertTriangle size={18}/><p>Conectar una cuenta no significa que ya pueda publicar. La publicación automática requiere completar los permisos, revisión de las aplicaciones y las funciones de subida de cada plataforma.</p></div>
         <div className="social-warning"><MessageCircle size={18}/><p>WhatsApp Status se compartirá manualmente desde el menú del teléfono; la API oficial de WhatsApp no ofrece una función general para publicar estados.</p></div>
         {schedule && <p className="muted">Fecha elegida: {new Date(schedule).toLocaleString()}</p>}
       </aside>
