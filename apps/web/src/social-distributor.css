@@ -24,3 +24,10 @@
 .social-warning p{margin:0;font-size:10px;line-height:1.6;color:#d1b887}
 @media(max-width:850px){.social-distributor .social-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.social-networks{grid-template-columns:1fr}.social-preview{max-height:260px}}
+
+.social-connect-row{display:grid;gap:9px;padding:12px 0;border-bottom:1px solid #1b2c45}
+.social-connect-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.social-connect-heading b{flex:1;font-size:12px}
+.social-account{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #29405d;border-radius:8px;background:#0b1828}
+.social-account span{font-size:11px;overflow-wrap:anywhere}
+.social-account button{border:0;background:transparent;color:#f39a9a;font-size:10px;cursor:pointer}
