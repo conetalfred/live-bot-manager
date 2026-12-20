@@ -725,7 +725,7 @@ app.delete('/api/v1/live/connections/:id', requireDatabase, authenticate, requir
 
 app.get('/api/v1/plans', requireDatabase, async (_req, res, next) => {
   try {
-    const result = await pool.query('SELECT code, name, billing_period, price_usd, max_live_connections, max_stored_events, active FROM plans WHERE active = TRUE AND price_usd > 0 ORDER BY price_usd ASC');
+    const result = await pool.query('SELECT code, name, billing_period, price_usd, max_live_connections, max_stored_events, unity_enabled, active FROM plans WHERE active = TRUE AND price_usd > 0 ORDER BY price_usd ASC');
     res.json({ currency: 'USD', freeTrial: false, plans: result.rows });
   } catch (error) { next(error); }
 });
@@ -842,8 +842,8 @@ app.post('/api/v1/admin/nex-poxy/sales', requireDatabase, authenticate, requireS
 });
 app.get('/api/v1/store/nex-poxy', requireDatabase, async (_req,res,next)=>{
   try {
-    const result=await pool.query('SELECT id,media_kind,caption FROM nex_poxy_media WHERE active=TRUE ORDER BY sort_order,id');
-    const media=await Promise.all(result.rows.map(async item=>({...item,url:await freeFireReadUrl((await pool.query('SELECT media_key FROM nex_poxy_media WHERE id=$1',[item.id])).rows[0]?.media_key)})));
+    const result=await pool.query('SELECT id,media_key,media_kind,caption FROM nex_poxy_media WHERE active=TRUE ORDER BY sort_order,id');
+    const media=await Promise.all(result.rows.map(async item=>({id:item.id,media_kind:item.media_kind,caption:item.caption,url:await freeFireReadUrl(item.media_key)})));
     res.json({media:media.filter(item=>item.url)});
   } catch(error){next(error);}
 });
@@ -954,7 +954,7 @@ app.patch('/api/v1/admin/free-fire-products/:id', requireDatabase, authenticate,
     const previewKeys = Array.isArray(req.body?.preview_keys) ? req.body.preview_keys : [];
     if (!Number.isSafeInteger(id) || id < 1 || name.length < 2 || name.length > 120 || description.length > 1000 ||
         !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean' ||
-        (fileKey && !validFreeFireKey(fileKey)) || previewKeys.length > 5 || previewKeys.some(key => !validFreeFireKey(key)) ||
+        (fileKey && !validFreeFireKey(fileKey)) || previewKeys.length > 5 || previewKeys.some(item => !item || !validFreeFireKey(typeof item === 'string' ? item : item.key) || !['image','video'].includes(typeof item === 'string' ? 'image' : item.kind)) ||
         (fileSize !== null && (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 800 * 1024 * 1024))) {
       return res.status(400).json({ error: 'invalid_product', message: 'Revisa los datos y archivos del producto.' });
     }
