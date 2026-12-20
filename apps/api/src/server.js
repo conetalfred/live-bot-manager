@@ -259,13 +259,14 @@ app.patch('/api/v1/admin/plans/:code', requireDatabase, authenticate, requireSup
     const price = Number(req.body?.price_usd);
     const active = req.body?.active;
     const maxLiveConnections = Number(req.body?.max_live_connections);
-    const maxStoredEvents = Number(req.body?.max_stored_events);\n    const unityEnabled = req.body?.unity_enabled === true;
+    const maxStoredEvents = Number(req.body?.max_stored_events);
+    const unityEnabled = req.body?.unity_enabled === true;
     if (name.length < 2 || name.length > 100 || !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean' || (active && price <= 0) || !Number.isInteger(maxLiveConnections) || maxLiveConnections < 1 || maxLiveConnections > 100 || !Number.isInteger(maxStoredEvents) || maxStoredEvents < 50 || maxStoredEvents > 10000) {
       return res.status(400).json({ error: 'invalid_plan', message: 'Revisa el nombre, precio en USD, estado y límites: conexiones LIVE de 1 a 100 e historial de 50 a 10,000 eventos.' });
     }
     const result = await pool.query(
-      'UPDATE plans SET name = $1, price_usd = $2, active = $3, max_live_connections = $4, max_stored_events = $5 WHERE code = $6 RETURNING id, code, name, billing_period, price_usd, max_live_connections, max_stored_events, active',
-      [name, price, active, maxLiveConnections, maxStoredEvents, req.params.code]
+      'UPDATE plans SET name = $1, price_usd = $2, active = $3, max_live_connections = $4, max_stored_events = $5, unity_enabled = $6 WHERE code = $7 RETURNING id, code, name, billing_period, price_usd, max_live_connections, max_stored_events, unity_enabled, active',
+      [name, price, active, maxLiveConnections, maxStoredEvents, unityEnabled, req.params.code]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'plan_not_found', message: 'No se encontró ese plan.' });
     res.json({ plan: result.rows[0] });
