@@ -221,7 +221,7 @@ function AdminSection({ section, token }) {
       <div className="panel admin-table-wrap"><h3>Solicitudes y suscripciones</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Usuario</th><th>Plan</th><th>Referencia / nota</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody>{subscriptions.map(s=><tr key={s.id}><td><b>{s.user_name}</b><br/><small>{s.user_email}</small></td><td>{s.plan_name}<br/><small>US$ {Number(s.price_usd).toFixed(2)}</small><br/><small>{s.billing_period==='yearly'?'Anual':'Mensual'}</small></td><td><small>{s.provider_reference || 'Sin referencia'}</small>{s.request_note && <p className="muted">{s.request_note}</p>}{s.reviewed_by_name && <small>Revisó: {s.reviewed_by_name}</small>}</td><td><span className={'state-pill '+(s.status==='active'?'is-active':'')}>{s.status==='pending'?'Pendiente':s.status==='active'?'Activa':s.status==='rejected'?'Rechazada':s.status==='cancelled'?'Cancelada':s.status}</span></td><td>{s.ends_at?new Date(s.ends_at).toLocaleDateString():'Sin fecha'}</td><td className="subscription-actions">{s.status==='pending' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'approve')}>Aprobar</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'reject')}>Rechazar</button></> : s.status==='active' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'extend',30)}>+30 días</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'cancel')}>Cancelar</button></> : ['expired','cancelled'].includes(s.status) ? <button disabled={busy} onClick={()=>updateSubscription(s.id,'activate',30)}>Reactivar 30 días</button> : <span>—</span>}</td></tr>)}</tbody></table></div></div>
       <form className="panel assign-form" onSubmit={activateSubscription}><h3>Activar suscripción manualmente</h3><p className="muted">Asigna acceso a un usuario después de verificar su pago.</p>
         <label>Correo del usuario<input type="email" required value={assign.email} onChange={e=>setAssign(a=>({...a,email:e.target.value}))} placeholder="usuario@correo.com"/></label>
-        <label>Plan<select required disabled={!data.plans.some(p=>p.active && Number(p.price_usd)>0)} value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.filter(p=>p.active && Number(p.price_usd)>0).map(p=><option key={p.code} value={p.code}>{p.name} · US$ {Number(p.price_usd).toFixed(2)}</option>)}</select></label>
+        <label>Plan<select required disabled={!data.plans.some(p=>p.active && Number(p.price_usd)>0)} value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.filter(p=>p.active && Number(p.price_usd)>0).map(p=><option key={p.code} value={p.code}>{p.name} · US$ {Number(p.price_usd).toFixed(2)}{p.unity_enabled?' · Unity Workspace':''}</option>)}</select></label>
         {!data.plans.some(p=>p.active && Number(p.price_usd)>0) && <p className="muted">No hay planes pagados habilitados. Activa y configura un plan antes de asignar una suscripción.</p>}
         <label>Duración en días<input type="number" min="1" max="3660" value={assign.days} onChange={e=>setAssign(a=>({...a,days:Number(e.target.value)}))}/></label>
         <button className="auth-submit" disabled={busy || !data.plans.some(p=>p.active && Number(p.price_usd)>0)}>Activar suscripción</button>
@@ -490,7 +490,7 @@ function SubscriptionSection({ session, token, onSessionChange }) {
     <div className="panel">
       <h3>Tu acceso actual</h3>
       <div className="plan-row"><span>Estado</span><b>{session.access ? 'Activo' : 'Sin suscripción activa'}</b></div>
-      <div className="plan-row"><span>Plan</span><b>{current?.plan_name || (session.user?.role === 'superadmin' ? 'Acceso de propietario' : 'Ninguno')}</b></div>
+      <div className="plan-row"><span>Plan</span><b>{current?.plan_name || (session.user?.role === 'superadmin' ? 'Acceso de propietario' : 'Ninguno')}</b></div><div className="plan-row"><span>Unity Workspace</span><b>{session.user?.role==='superadmin'?'Acceso completo':current?.unity_enabled?'Incluido en el plan':'No incluido'}</b></div>
       <div className="plan-row"><span>Facturación</span><b>{current?.billing_period === 'yearly' ? 'Anual' : current?.billing_period === 'monthly' ? 'Mensual' : '—'}</b></div>
       <div className="plan-row"><span>Vencimiento</span><b>{current?.ends_at ? new Date(current.ends_at).toLocaleDateString() : (session.user?.role === 'superadmin' ? 'Sin vencimiento' : '—')}</b></div>
     </div>
@@ -501,7 +501,7 @@ function SubscriptionSection({ session, token, onSessionChange }) {
     {!!plans.length && <div className="admin-plan-grid">
       {plans.map(plan => <article className="panel admin-plan" key={plan.code}>
         <div className="plan-period">{plan.billing_period === 'monthly' ? 'MENSUAL' : 'ANUAL'}</div>
-        <h3>{plan.name}</h3>
+        <h3>{plan.name}</h3>{plan.unity_enabled&&<span className="state-pill is-active">INCLUYE UNITY WORKSPACE</span>}
         <strong>US$ {Number(plan.price_usd).toFixed(2)}</strong>
         <div className="plan-row"><span>Conexiones LIVE</span><b>{plan.max_live_connections}</b></div>
         <div className="plan-row"><span>Historial de eventos</span><b>{Number(plan.max_stored_events).toLocaleString()}</b></div>
