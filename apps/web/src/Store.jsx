@@ -63,12 +63,23 @@ export function FreeFireStore({ api }) {
 
 const NEX_PRICES = { 7: import.meta.env.VITE_NEXPOXY_PRICE_7, 15: import.meta.env.VITE_NEXPOXY_PRICE_15, 30: import.meta.env.VITE_NEXPOXY_PRICE_30 };
 
-export function NexPoxyStore() {
+export function NexPoxyStore({ api }) {
   const [days, setDays] = React.useState(30);
   const [imgFailed, setImgFailed] = React.useState(false);
+  const [media, setMedia] = React.useState([]);
+  const [mediaError, setMediaError] = React.useState('');
   const price = NEX_PRICES[days];
+  React.useEffect(() => {
+    if(!api)return;
+    let alive=true;
+    fetch(api+'/api/v1/store/nex-poxy').then(async r=>{const body=await r.json().catch(()=>({}));if(!r.ok)throw new Error(body.message||'No se pudieron cargar los medios.');if(alive)setMedia(body.media||[]);})
+      .catch(e=>{if(alive)setMediaError(e.message);});
+    return()=>{alive=false;};
+  },[api]);
   return <div className="store">
     <div className="store-head"><div><span className="hero-tag">NEX POXY · COMBO COMPLETO</span><h2>Ventas Nex Poxy</h2><p>Elige cuántos días quieres y recibe tu acceso con IPA y KEY individual.</p></div></div>
+    {media.length>0&&<div className="store-grid nex-media-gallery">{media.map(item=><article className="store-card" key={item.id}><div className="store-thumb">{item.media_kind==='video'?<video className="store-media" src={item.url} controls playsInline preload="metadata"/>:<img className="store-media" src={item.url} alt={item.caption||'Nex Poxy'} loading="lazy"/>}</div>{item.caption&&<div className="store-body"><h3>{item.caption}</h3></div>}</article>)}</div>}
+    {mediaError&&<p className="muted">{mediaError}</p>}
     <div className="nex-layout">
       <div className="nex-combo">{imgFailed
         ? <div className="nex-fallback"><img src="/assets/alfred_ios/icons/nex_poxy_logo.webp" alt="Nex Poxy"/><b>Combo completo</b><span>IPA + KEY individual</span></div>
