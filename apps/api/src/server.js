@@ -371,7 +371,7 @@ app.get('/api/v1/subscriptions/me', requireDatabase, authenticate, async (req, r
     const result = await pool.query(
       `SELECT s.id, s.status, s.starts_at, s.ends_at, s.created_at,
               s.provider_reference, s.request_note, s.reviewed_at,
-              p.code AS plan_code, p.name AS plan_name, p.billing_period, p.price_usd,
+              p.code AS plan_code, p.name AS plan_name, p.billing_period, p.price_usd, p.unity_enabled,
               reviewer.name AS reviewed_by_name
        FROM subscriptions s
        JOIN plans p ON p.id = s.plan_id
