@@ -357,8 +357,8 @@ app.patch('/api/v1/admin/subscriptions/:id', requireDatabase, authenticate, requ
     }
     const user = await pool.query('SELECT id FROM users WHERE email = $1 AND role = $2', [email, 'user']);
     if (!user.rowCount) return res.status(404).json({ error: 'user_not_found', message: 'No existe un usuario con ese correo.' });
-    const plan = await pool.query('SELECT id FROM plans WHERE code = $1 AND active = TRUE AND price_usd > 0', [planCode]);
-    if (!plan.rowCount) return res.status(409).json({ error: 'plan_not_sellable', message: 'Ese plan está desactivado o no tiene un precio válido. Habilita un plan pagado antes de asignarlo.' });
+    const plan = await pool.query('SELECT id FROM plans WHERE code = $1 AND unity_enabled = TRUE AND price_usd > 0', [planCode]);
+    if (!plan.rowCount) return res.status(409).json({ error: 'plan_not_sellable', message: 'Ese plan no incluye Unity Workspace o no tiene un precio válido. Selecciona un plan Unity configurado.' });
     const result = await pool.query(
       "INSERT INTO subscriptions (user_id, plan_id, status, starts_at, ends_at) VALUES ($1, $2, 'active', NOW(), NOW() + ($3 * INTERVAL '1 day')) RETURNING id, status, starts_at, ends_at",
       [user.rows[0].id, plan.rows[0].id, days]
