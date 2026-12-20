@@ -317,13 +317,16 @@ function SalesSection({ section, token }) {
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
-  async function saveProduct(product) {
+  async function saveProduct(product, addedMedia = []) {
     setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch(API + '/api/v1/admin/free-fire-products/' + product.id, { method: 'PATCH', headers, body: JSON.stringify({ name: product.name, description: product.description || '', price: Number(product.price), active: product.active, file_key: product.file_key || null, file_name: product.file_name || null, file_type: product.file_type || null, file_size: product.file_size || null, preview_keys: product.preview_keys || [] }) });
+      const previewKeys=[...(product.preview_keys||[])];
+      if(previewKeys.length+addedMedia.length>5)throw new Error('Cada producto puede tener hasta 5 imágenes o videos de muestra.');
+      for(const media of addedMedia)previewKeys.push({key:await uploadFreeFireAsset(media,media.type.startsWith('video/')?'video':'image'),kind:media.type.startsWith('video/')?'video':'image'});
+      const response = await fetch(API + '/api/v1/admin/free-fire-products/' + product.id, { method: 'PATCH', headers, body: JSON.stringify({ name: product.name, description: product.description || '', price: Number(product.price), active: product.active, file_key: product.file_key || null, file_name: product.file_name || null, file_type: product.file_type || null, file_size: product.file_size || null, preview_keys: previewKeys }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'No se pudo actualizar el producto.');
-      setMessage('Producto actualizado.');
+      setMessage('Producto actualizado con sus imágenes y videos.');
       await load();
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -394,15 +397,25 @@ function SalesSection({ section, token }) {
       {productPreviews.length>0 && <p className="muted">{productPreviews.length} archivo(s) de muestra seleccionados. Imágenes: 15 MB máx.; videos: 200 MB máx. cada uno.</p>}
       <button className="auth-submit" disabled={busy}>{busy ? 'Subiendo archivos…' : 'Publicar producto en mi tienda'}</button>
     </form>
-    <div className="panel admin-table-wrap"><h3>Catálogo Free Fire</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Producto</th><th>Descripción</th><th>Precio</th><th>Visible</th><th></th></tr></thead><tbody>{products.map(p=><ProductAdminRow key={p.id} product={p} busy={busy} onSave={saveProduct}/>)}</tbody></table></div></div>
+    <div className="panel admin-table-wrap"><h3>Catálogo Free Fire</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Producto</th><th>Descripción</th><th>Precio</th><th>Visible</th><th>Imágenes / videos</th><th></th></tr></thead><tbody>{products.map(p=><ProductAdminRow key={p.id} product={p} busy={busy} onSave={saveProduct}/>)}</tbody></table></div></div>
     <p className="muted">Esta primera parte administra el catálogo. La carga del archivo descargable y el cobro al cliente se integrarán como siguiente paso, cuando definamos el método de entrega y pago.</p>
   </div>;
 }
 
 function ProductAdminRow({ product, busy, onSave }) {
   const [value, setValue] = React.useState({ ...product });
-  React.useEffect(() => setValue({ ...product }), [product]);
-  return <tr><td><input value={value.name} onChange={e=>setValue(v=>({...v,name:e.target.value}))}/></td><td><input value={value.description || ''} onChange={e=>setValue(v=>({...v,description:e.target.value}))}/></td><td><input type="number" min="0" step="0.01" value={value.price} onChange={e=>setValue(v=>({...v,price:e.target.value}))}/></td><td><input type="checkbox" checked={value.active} onChange={e=>setValue(v=>({...v,active:e.target.checked}))}/></td><td><button className="refresh-button" disabled={busy} onClick={()=>onSave(value)}>Guardar</button></td></tr>;
+  const [newMedia,setNewMedia]=React.useState([]);
+  React.useEffect(() => { setValue({ ...product }); setNewMedia([]); }, [product]);
+  const currentMedia=value.preview_media||[];
+  const maxReached=(value.preview_keys||[]).length+newMedia.length>=5;
+  return <tr>
+    <td><input value={value.name} onChange={e=>setValue(v=>({...v,name:e.target.value}))}/></td>
+    <td><input value={value.description || ''} onChange={e=>setValue(v=>({...v,description:e.target.value}))}/></td>
+    <td><input type="number" min="0" step="0.01" value={value.price} onChange={e=>setValue(v=>({...v,price:e.target.value}))}/></td>
+    <td><input type="checkbox" checked={value.active} onChange={e=>setValue(v=>({...v,active:e.target.checked}))}/></td>
+    <td><small>{(value.preview_keys||[]).length} de 5 publicados</small><input type="file" accept="image/*,video/*" multiple disabled={busy||maxReached} onChange={e=>setNewMedia(Array.from(e.target.files||[]).slice(0,Math.max(0,5-(value.preview_keys||[]).length)))}/>{newMedia.length>0&&<small>{newMedia.length} nuevos seleccionados</small>}</td>
+    <td><button className="refresh-button" disabled={busy} onClick={()=>onSave(value,newMedia)}>Guardar</button></td>
+  </tr>;
 }
 
 function SubscriptionSection({ session, token, onSessionChange }) {
