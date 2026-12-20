@@ -1690,6 +1690,10 @@ function App() {
   const [active, setActive] = React.useState('Panel principal');
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [apiState, setApiState] = React.useState('checking');
+  const [unityAccess, setUnityAccess] = React.useState(false);
+  const [notifications, setNotifications] = React.useState([]);
+  const [notificationOpen, setNotificationOpen] = React.useState(false);
+  const [notificationError, setNotificationError] = React.useState('');
 
   React.useEffect(() => {
     let cancelled = false;
@@ -1723,6 +1727,38 @@ function App() {
     fetch(API + '/health').then(r => r.json()).then(d => setApiState(d.status === 'ok' ? 'online' : 'error')).catch(() => setApiState('error'));
   }, []);
 
+  React.useEffect(() => {
+    if (!session) { setUnityAccess(false); setNotifications([]); return; }
+    const token=localStorage.getItem('lbm_token')||'';
+    let alive=true;
+    const load=async()=>{
+      try {
+        const [accessResponse,notificationResponse]=await Promise.all([
+          fetch(API+'/api/v1/unity/access',{headers:{Authorization:'Bearer '+token},cache:'no-store'}),
+          fetch(API+'/api/v1/notifications',{headers:{Authorization:'Bearer '+token},cache:'no-store'})
+        ]);
+        const access=await accessResponse.json().catch(()=>({}));
+        const notice=await notificationResponse.json().catch(()=>({}));
+        if(!alive)return;
+        setUnityAccess(accessResponse.ok&&access.enabled===true);
+        if(notificationResponse.ok)setNotifications(notice.notifications||[]);
+        else setNotificationError(notice.message||'No se pudieron cargar las notificaciones.');
+      } catch(e){if(alive)setNotificationError(e.message||'No se pudieron cargar las notificaciones.');}
+    };
+    load();
+    const timer=window.setInterval(load,30000);
+    return()=>{alive=false;window.clearInterval(timer);};
+  },[session]);
+  async function markNotificationRead(item) {
+    const token=localStorage.getItem('lbm_token')||'';
+    try {
+      const response=await fetch(API+'/api/v1/notifications/'+encodeURIComponent(item.key)+'/read',{method:'POST',headers:{Authorization:'Bearer '+token}});
+      if(!response.ok)throw new Error('No se pudo marcar como leída.');
+      setNotifications(current=>current.map(n=>n.key===item.key?{...n,read:true}:n));
+      if(item.href)setActive(item.href);
+      setNotificationOpen(false);
+    } catch(e){setNotificationError(e.message);}
+  }
   function logout() { localStorage.removeItem('lbm_token'); setSession(null); setActive('Panel principal'); }
 
   if (window.location.pathname.replace(/\/$/, '') === '/tienda') return <FreeFireStorefront/>;
@@ -1741,11 +1777,11 @@ function App() {
       <div className="sidebar-bottom"><div className="profile"><div className="avatar">{initials}</div><div><b>{user.name || 'Usuario'}</b><small>{user.role==='superadmin'?'Superadministrador':'Cuenta personal'}</small></div></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Abrir menú"><span className="atlas-icon atlas-1"/></button><div className="breadcrumb"><span className="header-a atlas-icon atlas-0"/><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div><div className="top-actions"><button className="icon-button notification-button" aria-label="Notificaciones"><span className="atlas-icon atlas-4"/><i>3</i></button><button className="avatar small account-avatar" onClick={()=>{setActive('Mi suscripción');setMenuOpen(false);}} title="Mi cuenta"><span className="atlas-icon atlas-5"/></button><button className="icon-button logout-button" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></header>
+      <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Abrir menú"><span className="atlas-icon atlas-1"/></button><div className="breadcrumb"><span className="header-a atlas-icon atlas-0"/><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div><div className="top-actions" style={{position:'relative'}}><button className="icon-button notification-button" aria-label="Notificaciones" aria-expanded={notificationOpen} onClick={()=>setNotificationOpen(v=>!v)}><Bell size={19}/>{notifications.some(n=>!n.read)&&<i>{notifications.filter(n=>!n.read).length>99?'99+':notifications.filter(n=>!n.read).length}</i>}</button>{notificationOpen&&<div className="notification-panel" style={{position:'absolute',right:0,top:'calc(100% + 10px)',width:'min(360px, calc(100vw - 28px))',maxHeight:'min(70vh,520px)',overflowY:'auto',zIndex:1000,background:'#fff',color:'#172033',border:'1px solid #e2e8f0',borderRadius:'14px',boxShadow:'0 18px 48px rgba(15,23,42,.18)',padding:'12px'}}><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'8px',padding:'4px 4px 10px'}}><b>Notificaciones</b><span className="muted">{notifications.filter(n=>!n.read).length} sin leer</span></div>{notificationError&&<p className="auth-error">{notificationError}</p>}{notifications.length===0?<p className="muted" style={{padding:'12px 4px'}}>No tienes notificaciones nuevas.</p>:notifications.map(item=><button type="button" key={item.key} onClick={()=>markNotificationRead(item)} style={{display:'block',width:'100%',textAlign:'left',padding:'11px 9px',border:0,borderTop:'1px solid #edf0f4',background:item.read?'#fff':'#f5f8ff',color:'#172033',cursor:'pointer',borderRadius:'8px'}}><span style={{display:'flex',justifyContent:'space-between',gap:'8px'}}><b style={{fontSize:'13px'}}>{item.title}</b>{!item.read&&<i style={{width:7,height:7,borderRadius:'50%',background:'#e11d48',flex:'0 0 auto',marginTop:5}}/>}</span><span style={{display:'block',fontSize:'12px',color:'#64748b',marginTop:4,lineHeight:1.45}}>{item.message}</span><small style={{display:'block',color:'#94a3b8',marginTop:5}}>{new Date(item.created_at).toLocaleString()}</small></button>)}</div>}<button className="avatar small account-avatar" onClick={()=>{setActive('Mi suscripción');setMenuOpen(false);}} title="Mi cuenta"><span className="atlas-icon atlas-5"/></button><button className="icon-button logout-button" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></header>
       <section className="content">
         <div className="welcome-row dashboard-welcome"><div><p className="eyebrow">{user.role==='superadmin'?'CENTRO DE CONTROL':'MI ESPACIO'}</p><h1>{user.role!=='superadmin' && active==='VENTAS FREE FIRE' ? 'Venta de Archivos' : user.role!=='superadmin' && active==='VENTAS NEX POXY' ? 'Ventas Nex Poxy' : active}</h1></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'Sistema conectado':apiState==='checking'?'Comprobando sistema…':'Sistema sin conexión'}</div></div>
         {!hasAccess && active!=='Panel principal' && active!=='VENTAS FREE FIRE' && active!=='VENTAS NEX POXY' && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='PATCH MANAGER' && user.role==='superadmin' ? <PatchManagerAdmin API={API} token={localStorage.getItem('lbm_token') || ''}/> : active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore/>) : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? (hasAccess ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
+        {active==='PATCH MANAGER' && user.role==='superadmin' ? <PatchManagerAdmin API={API} token={localStorage.getItem('lbm_token') || ''}/> : active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore api={API}/>) : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? ((user.role==='superadmin'||unityAccess) ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
           <section className="alfred-hero" id="dashboard-hero">
             <div className="alfred-hero-copy">
               <span className="hero-tag"><i className="red-pulse"/> SISTEMA CONECTADO</span>
