@@ -332,11 +332,14 @@ function SalesSection({ section, token }) {
     finally { setBusy(false); }
   }
   async function uploadFreeFireAsset(file, kind) {
-    const response = await fetch(API + '/api/v1/admin/free-fire-products/upload-url', { method: 'POST', headers, body: JSON.stringify({ kind, fileName: file.name, contentType: file.type || 'application/octet-stream', size: file.size }) });
+    const response = await fetch(API + '/api/v1/admin/free-fire-products/upload', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': file.type || 'application/octet-stream', 'X-Upload-Kind': kind, 'X-Upload-Filename': encodeURIComponent(file.name) },
+      body: file
+    });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.message || 'No se pudo preparar la carga del archivo.');
-    const uploaded = await fetch(body.url, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
-    if (!uploaded.ok) throw new Error('No se pudo subir ' + file.name + '. Inténtalo nuevamente.');
+    if (!response.ok) throw new Error(body.message || 'No se pudo subir ' + file.name + '.');
+    if (!body.key) throw new Error('El servidor no confirmó el guardado de ' + file.name + '.');
     return body.key;
   }
   async function addProduct(e) {
