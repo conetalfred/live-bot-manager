@@ -413,7 +413,7 @@ function ProductAdminRow({ product, busy, onSave }) {
     <td><input value={value.description || ''} onChange={e=>setValue(v=>({...v,description:e.target.value}))}/></td>
     <td><input type="number" min="0" step="0.01" value={value.price} onChange={e=>setValue(v=>({...v,price:e.target.value}))}/></td>
     <td><input type="checkbox" checked={value.active} onChange={e=>setValue(v=>({...v,active:e.target.checked}))}/></td>
-    <td><small>{(value.preview_keys||[]).length} de 5 publicados</small><input type="file" accept="image/*,video/*" multiple disabled={busy||maxReached} onChange={e=>setNewMedia(Array.from(e.target.files||[]).slice(0,Math.max(0,5-(value.preview_keys||[]).length)))}/>{newMedia.length>0&&<small>{newMedia.length} nuevos seleccionados</small>}</td>
+    <td><small>{(value.preview_keys||[]).length} de 5 publicados</small><div style={{display:"flex",gap:4,flexWrap:"wrap",margin:"5px 0"}}>{currentMedia.map((m,i)=>m.kind==="video"?<video key={i} src={m.url} muted playsInline style={{width:42,height:42,objectFit:"cover",borderRadius:5}}/>:<img key={i} src={m.url} alt="" style={{width:42,height:42,objectFit:"cover",borderRadius:5}}/>)}</div><input type="file" accept="image/*,video/*" multiple disabled={busy||maxReached} onChange={e=>setNewMedia(Array.from(e.target.files||[]).slice(0,Math.max(0,5-(value.preview_keys||[]).length)))}/>{newMedia.length>0&&<small>{newMedia.length} nuevos seleccionados</small>}</td>
     <td><button className="refresh-button" disabled={busy} onClick={()=>onSave(value,newMedia)}>Guardar</button></td>
   </tr>;
 }
