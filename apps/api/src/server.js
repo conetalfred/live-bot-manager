@@ -178,7 +178,28 @@ app.use('/api/v1/admin/patch-manager', requireDatabase, authenticate, requireSup
     }
   });
 
-app.use('/api/v1/unity', requireDatabase, authenticate, requireActiveSubscription, createUnityRouter());
+async function requireUnitySubscription(req, res, next) {
+  if (req.user?.role === 'superadmin') return next();
+  try {
+    const result = await pool.query(
+      "SELECT 1 FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.user_id = $1 AND s.status = 'active' AND p.price_usd > 0 AND p.unity_enabled = TRUE AND (s.ends_at IS NULL OR s.ends_at > NOW()) LIMIT 1",
+      [req.user.id]
+    );
+    if (!result.rowCount) return res.status(403).json({ error: 'unity_plan_required', message: 'Necesitas un plan activo que incluya Unity Workspace. Solicita al administrador que active tu plan.' });
+    next();
+  } catch (error) { next(error); }
+}
+app.get('/api/v1/unity/access', requireDatabase, authenticate, async (req, res, next) => {
+  if (req.user?.role === 'superadmin') return res.json({ enabled: true, source: 'owner' });
+  try {
+    const result = await pool.query(
+      "SELECT p.name, s.ends_at FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.user_id = $1 AND s.status = 'active' AND p.price_usd > 0 AND p.unity_enabled = TRUE AND (s.ends_at IS NULL OR s.ends_at > NOW()) ORDER BY s.ends_at DESC NULLS LAST LIMIT 1",
+      [req.user.id]
+    );
+    res.json({ enabled: !!result.rowCount, plan: result.rows[0]?.name || null, ends_at: result.rows[0]?.ends_at || null });
+  } catch (error) { next(error); }
+});
+app.use('/api/v1/unity', requireDatabase, authenticate, requireUnitySubscription, createUnityRouter());
 
 app.get('/api/v1/admin/overview', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {
@@ -215,9 +236,21 @@ app.get('/api/v1/admin/users', requireDatabase, authenticate, requireSuperadmin,
 
 app.get('/api/v1/admin/plans', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {
-    const result = await pool.query('SELECT id, code, name, billing_period, price_usd, max_live_connections, max_stored_events, active FROM plans ORDER BY billing_period, id');
+    const result = await pool.query('SELECT id, code, name, billing_period, price_usd, max_live_connections, max_stored_events, unity_enabled, active FROM plans ORDER BY billing_period, id');
     res.json({ currency: 'USD', plans: result.rows });
   } catch (error) { next(error); }
+});
+
+app.post('/api/v1/admin/plans', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
+  try {
+    const code=String(req.body?.code||'').trim().toLowerCase(), name=String(req.body?.name||'').trim();
+    const period=String(req.body?.billing_period||''), price=Number(req.body?.price_usd);
+    const maxLive=Number(req.body?.max_live_connections??1), maxEvents=Number(req.body?.max_stored_events??300);
+    const unityEnabled=req.body?.unity_enabled===true, active=req.body?.active===true;
+    if(!/^[a-z0-9_-]{2,40}$/.test(code)||name.length<2||name.length>100||!['monthly','yearly'].includes(period)||!Number.isFinite(price)||price<0||price>100000||(active&&price<=0)||!Number.isInteger(maxLive)||maxLive<1||maxLive>100||!Number.isInteger(maxEvents)||maxEvents<50||maxEvents>10000) return res.status(400).json({error:'invalid_plan',message:'Revisa el código, nombre, período, precio y límites del plan.'});
+    const result=await pool.query('INSERT INTO plans(code,name,billing_period,price_usd,max_live_connections,max_stored_events,unity_enabled,active) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,code,name,billing_period,price_usd,max_live_connections,max_stored_events,unity_enabled,active',[code,name,period,price,maxLive,maxEvents,unityEnabled,active]);
+    res.status(201).json({plan:result.rows[0]});
+  } catch(error){ if(error.code==='23505')return res.status(409).json({error:'plan_exists',message:'Ya existe un plan con ese código.'}); next(error); }
 });
 
 app.patch('/api/v1/admin/plans/:code', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
@@ -226,7 +259,7 @@ app.patch('/api/v1/admin/plans/:code', requireDatabase, authenticate, requireSup
     const price = Number(req.body?.price_usd);
     const active = req.body?.active;
     const maxLiveConnections = Number(req.body?.max_live_connections);
-    const maxStoredEvents = Number(req.body?.max_stored_events);
+    const maxStoredEvents = Number(req.body?.max_stored_events);\n    const unityEnabled = req.body?.unity_enabled === true;
     if (name.length < 2 || name.length > 100 || !Number.isFinite(price) || price < 0 || price > 100000 || typeof active !== 'boolean' || (active && price <= 0) || !Number.isInteger(maxLiveConnections) || maxLiveConnections < 1 || maxLiveConnections > 100 || !Number.isInteger(maxStoredEvents) || maxStoredEvents < 50 || maxStoredEvents > 10000) {
       return res.status(400).json({ error: 'invalid_plan', message: 'Revisa el nombre, precio en USD, estado y límites: conexiones LIVE de 1 a 100 e historial de 50 a 10,000 eventos.' });
     }
@@ -698,6 +731,45 @@ app.get('/api/v1/plans', requireDatabase, async (_req, res, next) => {
 });
 
 
+// In-app notifications: actionable subscription and sales events, with per-user read state.
+app.get('/api/v1/notifications', requireDatabase, authenticate, async (req, res, next) => {
+  try {
+    let items = [];
+    if (req.user.role === 'superadmin') {
+      const [pending, sales] = await Promise.all([
+        pool.query(`SELECT s.id, u.name AS user_name, p.name AS plan_name, s.created_at
+          FROM subscriptions s JOIN users u ON u.id=s.user_id JOIN plans p ON p.id=s.plan_id
+          WHERE s.status='pending' ORDER BY s.created_at DESC LIMIT 30`),
+        pool.query(`SELECT s.id, c.name AS customer_name, s.sale_type, s.ends_at, s.created_at
+          FROM nex_poxy_sales s JOIN nex_poxy_customers c ON c.id=s.customer_id
+          WHERE s.created_at > NOW() - INTERVAL '30 days' ORDER BY s.created_at DESC LIMIT 30`)
+      ]);
+      items = [
+        ...pending.rows.map(x=>({ key:'subscription-pending-'+x.id, title:'Solicitud de suscripción', message:x.user_name+' solicitó el plan '+x.plan_name+'.', created_at:x.created_at, href:'Planes y suscripciones' })),
+        ...sales.rows.map(x=>({ key:'nexpoxy-sale-'+x.id, title:x.sale_type==='renewal'?'Renovación Nex Poxy':'Nueva venta Nex Poxy', message:x.customer_name+' · vence '+new Date(x.ends_at).toLocaleDateString('es-ES')+'.', created_at:x.created_at, href:'VENTAS NEX POXY' }))
+      ];
+    } else {
+      const result = await pool.query(`SELECT s.id, s.status, s.ends_at, p.name AS plan_name, s.created_at
+        FROM subscriptions s JOIN plans p ON p.id=s.plan_id
+        WHERE s.user_id=$1 ORDER BY s.created_at DESC LIMIT 20`,[req.user.id]);
+      items = result.rows.map(x=>({ key:'my-subscription-'+x.id+'-'+x.status, title:x.status==='active'?'Suscripción activa':x.status==='pending'?'Solicitud pendiente':'Estado de suscripción', message:x.status==='active'?'Tu plan '+x.plan_name+' está activo hasta '+(x.ends_at?new Date(x.ends_at).toLocaleDateString('es-ES'):'nuevo aviso')+'.': 'Tu plan '+x.plan_name+' está '+x.status+'.', created_at:x.created_at, href:'Mi suscripción' }));
+    }
+    const reads = await pool.query('SELECT notification_key FROM notification_reads WHERE user_id=$1',[req.user.id]);
+    const readSet = new Set(reads.rows.map(x=>x.notification_key));
+    const notifications = items.map(x=>({...x, read:readSet.has(x.key)})).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+    res.set('Cache-Control','no-store');
+    res.json({ notifications, unread: notifications.filter(x=>!x.read).length });
+  } catch (error) { next(error); }
+});
+app.post('/api/v1/notifications/:key/read', requireDatabase, authenticate, async (req, res, next) => {
+  try {
+    const key=String(req.params.key||'');
+    if (!/^[a-z0-9-]{1,180}$/i.test(key)) return res.status(400).json({error:'invalid_notification',message:'Notificación no válida.'});
+    await pool.query('INSERT INTO notification_reads(user_id,notification_key) VALUES($1,$2) ON CONFLICT DO NOTHING',[req.user.id,key]);
+    res.json({read:true,key});
+  } catch(error){next(error);}
+});
+
 // Owner-only sales workspace: NEX POXY access keys and Free Fire product catalog.
 app.get('/api/v1/admin/nex-poxy', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {
@@ -708,7 +780,9 @@ app.get('/api/v1/admin/nex-poxy', requireDatabase, authenticate, requireSuperadm
         FROM nex_poxy_sales s JOIN nex_poxy_customers c ON c.id = s.customer_id
         ORDER BY s.created_at DESC LIMIT 1000`)
     ]);
-    res.json({ customers: customers.rows, sales: sales.rows });
+    const mediaResult=await pool.query('SELECT id,media_key,media_kind,caption,sort_order,active,created_at FROM nex_poxy_media ORDER BY sort_order,id');
+    const media=await Promise.all(mediaResult.rows.map(async item=>({...item,url:await freeFireReadUrl(item.media_key)})));
+    res.json({ customers: customers.rows, sales: sales.rows, media });
   } catch (error) { next(error); }
 });
 app.post('/api/v1/admin/nex-poxy/customers', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
@@ -766,6 +840,40 @@ app.post('/api/v1/admin/nex-poxy/sales', requireDatabase, authenticate, requireS
     next(error);
   } finally { client.release(); }
 });
+app.get('/api/v1/store/nex-poxy', requireDatabase, async (_req,res,next)=>{
+  try {
+    const result=await pool.query('SELECT id,media_kind,caption FROM nex_poxy_media WHERE active=TRUE ORDER BY sort_order,id');
+    const media=await Promise.all(result.rows.map(async item=>({...item,url:await freeFireReadUrl((await pool.query('SELECT media_key FROM nex_poxy_media WHERE id=$1',[item.id])).rows[0]?.media_key)})));
+    res.json({media:media.filter(item=>item.url)});
+  } catch(error){next(error);}
+});
+app.post('/api/v1/admin/nex-poxy/media/upload-url', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
+  try {
+    if(!freeFireStorage) return res.status(503).json({error:'storage_unavailable',message:'El almacenamiento multimedia no está configurado.'});
+    const kind=String(req.body?.kind||''), name=String(req.body?.fileName||'media').replace(/[\\/]/g,'_').slice(0,180);
+    const type=String(req.body?.contentType||'').toLowerCase(), size=Number(req.body?.size);
+    const max=kind==='image'?15*1024*1024:kind==='video'?200*1024*1024:0;
+    if(!max||!type.startsWith(kind+'/')||!Number.isSafeInteger(size)||size<1||size>max) return res.status(400).json({error:'invalid_upload',message:'Solo imágenes de hasta 15 MB y videos de hasta 200 MB.'});
+    const key='nex-poxy/media/'+randomUUID()+'-'+name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const url=await getSignedUrl(freeFireStorage,new PutObjectCommand({Bucket:freeFireBucket,Key:key,ContentType:type}),{expiresIn:900});
+    res.json({url,key});
+  } catch(error){next(error);}
+});
+app.post('/api/v1/admin/nex-poxy/media', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
+  try {
+    const key=String(req.body?.key||''),kind=String(req.body?.kind||''),caption=String(req.body?.caption||'').trim().slice(0,160);
+    if(!key.startsWith('nex-poxy/media/')||!['image','video'].includes(kind)) return res.status(400).json({error:'invalid_media',message:'Selecciona una imagen o video válido.'});
+    const result=await pool.query('INSERT INTO nex_poxy_media(media_key,media_kind,caption,sort_order) VALUES($1,$2,$3,(SELECT COALESCE(MAX(sort_order),0)+1 FROM nex_poxy_media)) RETURNING id,media_kind,caption',[key,kind,caption||null]);
+    res.status(201).json({media:result.rows[0]});
+  } catch(error){next(error);}
+});
+app.delete('/api/v1/admin/nex-poxy/media/:id', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
+  try { const id=Number(req.params.id); if(!Number.isSafeInteger(id)||id<1) return res.status(400).json({error:'invalid_media',message:'Elemento no válido.'}); const result=await pool.query('DELETE FROM nex_poxy_media WHERE id=$1 RETURNING id',[id]); if(!result.rowCount)return res.status(404).json({error:'media_not_found',message:'No se encontró el archivo.'}); res.json({deleted:true}); } catch(error){next(error);}
+});
+app.get('/api/v1/admin/nex-poxy/media', requireDatabase, authenticate, requireSuperadmin, async(_req,res,next)=>{
+  try { const result=await pool.query('SELECT id,media_key,media_kind,caption,sort_order,active,created_at FROM nex_poxy_media ORDER BY sort_order,id'); res.json({media:await Promise.all(result.rows.map(async item=>({...item,url:await freeFireReadUrl(item.media_key)})))}); } catch(error){next(error);}
+});
+
 app.get('/api/v1/store/free-fire', requireDatabase, async (_req, res, next) => {
   try {
     const result = await pool.query("SELECT id,name,description,price,preview_keys,file_name,file_size FROM free_fire_products WHERE active = TRUE ORDER BY name");
