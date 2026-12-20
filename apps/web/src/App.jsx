@@ -113,6 +113,7 @@ function AdminSection({ section, token }) {
   const [prices, setPrices] = React.useState({});
   const [assign, setAssign] = React.useState({ email: '', plan_code: 'monthly', days: 30 });
   const [subscriptions, setSubscriptions] = React.useState([]);
+  const [newPlan, setNewPlan] = React.useState({ code:'unity-monthly', name:'Unity mensual', billing_period:'monthly', price_usd:'', max_live_connections:1, max_stored_events:300, unity_enabled:true, active:false });
   const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
   const load = React.useCallback(async () => {
     setError('');
@@ -130,7 +131,7 @@ function AdminSection({ section, token }) {
       if (bodies[1]?.subscriptions) setSubscriptions(bodies[1].subscriptions);
       if (bodies[0].plans) {
         const activePaidPlans = bodies[0].plans.filter(p => p.active && Number(p.price_usd) > 0);
-        setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, max_live_connections: p.max_live_connections ?? 1, max_stored_events: p.max_stored_events ?? 300, active: p.active }])));
+        setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, max_live_connections: p.max_live_connections ?? 1, max_stored_events: p.max_stored_events ?? 300, unity_enabled: !!p.unity_enabled, active: p.active }])));
         setAssign(current => ({
           ...current,
           plan_code: activePaidPlans.some(p => p.code === current.plan_code) ? current.plan_code : (activePaidPlans[0]?.code || '')
@@ -139,6 +140,16 @@ function AdminSection({ section, token }) {
     } catch (e) { setError(e.message); }
   }, [section, token]);
   React.useEffect(() => { load(); }, [load]);
+  async function createPlan(e) {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const response=await fetch(API+'/api/v1/admin/plans',{method:'POST',headers,body:JSON.stringify({...newPlan,price_usd:Number(newPlan.price_usd)})});
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(body.message||'No se pudo crear el plan.');
+      setNewPlan({code:'',name:'',billing_period:'monthly',price_usd:'',max_live_connections:1,max_stored_events:300,unity_enabled:true,active:false});
+      await load();
+    } catch(e){setError(e.message);} finally{setBusy(false);}
+  }
   async function savePlan(code) {
     setBusy(true); setError('');
     try {
@@ -190,14 +201,27 @@ function AdminSection({ section, token }) {
         <label>Precio (USD)<input type="number" min="0" step="0.01" value={prices[plan.code]?.price_usd ?? plan.price_usd} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],price_usd:e.target.value}}))}/></label>
         <label>Conexiones LIVE permitidas<input type="number" min="1" max="100" step="1" value={prices[plan.code]?.max_live_connections ?? plan.max_live_connections ?? 1} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],max_live_connections:Number(e.target.value)}}))}/></label>
         <label>Eventos guardados en historial<input type="number" min="50" max="10000" step="50" value={prices[plan.code]?.max_stored_events ?? plan.max_stored_events ?? 300} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],max_stored_events:Number(e.target.value)}}))}/></label>
+        <label className="admin-toggle"><input type="checkbox" checked={prices[plan.code]?.unity_enabled ?? !!plan.unity_enabled} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],unity_enabled:e.target.checked}}))}/> Incluye acceso a Unity Workspace</label>
         <label className="admin-toggle"><input type="checkbox" checked={prices[plan.code]?.active ?? plan.active} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],active:e.target.checked}}))}/> Plan visible para compra</label>
         <button className="auth-submit" disabled={busy} onClick={()=>savePlan(plan.code)}>Guardar cambios</button>
       </article>)}</div>
 
+      <form className="panel assign-form" onSubmit={createPlan}>
+        <h3>Crear un nuevo plan</h3><p className="muted">Configura un plan mensual o anual. Marca Unity Workspace para que las suscripciones de este plan desbloqueen el editor.</p>
+        <div className="android-create-fields">
+          <label>Código único<input required pattern="[a-zA-Z0-9_-]{2,40}" value={newPlan.code} onChange={e=>setNewPlan(p=>({...p,code:e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g,'')}))} placeholder="unity-monthly"/></label>
+          <label>Nombre del plan<input required minLength="2" maxLength="100" value={newPlan.name} onChange={e=>setNewPlan(p=>({...p,name:e.target.value}))} placeholder="Unity mensual"/></label>
+          <label>Período<select value={newPlan.billing_period} onChange={e=>setNewPlan(p=>({...p,billing_period:e.target.value}))}><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></label>
+          <label>Precio (USD)<input required type="number" min="0.01" max="100000" step="0.01" value={newPlan.price_usd} onChange={e=>setNewPlan(p=>({...p,price_usd:e.target.value}))}/></label>
+        </div>
+        <label className="admin-toggle"><input type="checkbox" checked={newPlan.unity_enabled} onChange={e=>setNewPlan(p=>({...p,unity_enabled:e.target.checked}))}/> Incluye Unity Workspace</label>
+        <label className="admin-toggle"><input type="checkbox" checked={newPlan.active} onChange={e=>setNewPlan(p=>({...p,active:e.target.checked}))}/> Publicar plan para compra</label>
+        <button className="auth-submit" disabled={busy}>Crear plan</button>
+      </form>
       <div className="panel admin-table-wrap"><h3>Solicitudes y suscripciones</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Usuario</th><th>Plan</th><th>Referencia / nota</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody>{subscriptions.map(s=><tr key={s.id}><td><b>{s.user_name}</b><br/><small>{s.user_email}</small></td><td>{s.plan_name}<br/><small>US$ {Number(s.price_usd).toFixed(2)}</small><br/><small>{s.billing_period==='yearly'?'Anual':'Mensual'}</small></td><td><small>{s.provider_reference || 'Sin referencia'}</small>{s.request_note && <p className="muted">{s.request_note}</p>}{s.reviewed_by_name && <small>Revisó: {s.reviewed_by_name}</small>}</td><td><span className={'state-pill '+(s.status==='active'?'is-active':'')}>{s.status==='pending'?'Pendiente':s.status==='active'?'Activa':s.status==='rejected'?'Rechazada':s.status==='cancelled'?'Cancelada':s.status}</span></td><td>{s.ends_at?new Date(s.ends_at).toLocaleDateString():'Sin fecha'}</td><td className="subscription-actions">{s.status==='pending' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'approve')}>Aprobar</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'reject')}>Rechazar</button></> : s.status==='active' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'extend',30)}>+30 días</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'cancel')}>Cancelar</button></> : ['expired','cancelled'].includes(s.status) ? <button disabled={busy} onClick={()=>updateSubscription(s.id,'activate',30)}>Reactivar 30 días</button> : <span>—</span>}</td></tr>)}</tbody></table></div></div>
       <form className="panel assign-form" onSubmit={activateSubscription}><h3>Activar suscripción manualmente</h3><p className="muted">Asigna acceso a un usuario después de verificar su pago.</p>
         <label>Correo del usuario<input type="email" required value={assign.email} onChange={e=>setAssign(a=>({...a,email:e.target.value}))} placeholder="usuario@correo.com"/></label>
-        <label>Plan<select required disabled={!data.plans.some(p=>p.active && Number(p.price_usd)>0)} value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.filter(p=>p.active && Number(p.price_usd)>0).map(p=><option key={p.code} value={p.code}>{p.name} · US$ {Number(p.price_usd).toFixed(2)}</option>)}</select></label>
+        <label>Plan<select required disabled={!data.plans.some(p=>p.active && Number(p.price_usd)>0)} value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.filter(p=>p.active && Number(p.price_usd)>0).map(p=><option key={p.code} value={p.code}>{p.name} · US$ {Number(p.price_usd).toFixed(2)}{p.unity_enabled?' · Unity Workspace':''}</option>)}</select></label>
         {!data.plans.some(p=>p.active && Number(p.price_usd)>0) && <p className="muted">No hay planes pagados habilitados. Activa y configura un plan antes de asignar una suscripción.</p>}
         <label>Duración en días<input type="number" min="1" max="3660" value={assign.days} onChange={e=>setAssign(a=>({...a,days:Number(e.target.value)}))}/></label>
         <button className="auth-submit" disabled={busy || !data.plans.some(p=>p.active && Number(p.price_usd)>0)}>Activar suscripción</button>
@@ -217,6 +241,8 @@ function SalesSection({ section, token }) {
   const [productForm, setProductForm] = React.useState({ name: '', description: '', price: 0 });
   const [productFile, setProductFile] = React.useState(null);
   const [productPreviews, setProductPreviews] = React.useState([]);
+  const [nexMedia, setNexMedia] = React.useState([]);
+  const [nexMediaFiles, setNexMediaFiles] = React.useState([]);
   const [error, setError] = React.useState('');
   const [message, setMessage] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -230,6 +256,7 @@ function SalesSection({ section, token }) {
         if (!response.ok) throw new Error(body.message || 'No se pudieron cargar los clientes y las ventas.');
         setCustomers(body.customers || []);
         setSales(body.sales || []);
+        setNexMedia(body.media || []);
         setSaleForm(current => ({ ...current, customer_id: current.customer_id || String(body.customers?.[0]?.id || '') }));
       } else {
         const response = await fetch(API + '/api/v1/admin/free-fire-products', { headers });
@@ -241,6 +268,30 @@ function SalesSection({ section, token }) {
   }, [section, token]);
   React.useEffect(() => { load(); }, [load]);
 
+  async function addNexPoxyMedia(e) {
+    e.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      for(const file of nexMediaFiles) {
+        const kind=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':'';
+        if(!kind)throw new Error('Solo puedes seleccionar imágenes o videos.');
+        const response=await fetch(API+'/api/v1/admin/nex-poxy/media/upload-url',{method:'POST',headers,body:JSON.stringify({kind,fileName:file.name,contentType:file.type,size:file.size})});
+        const body=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(body.message||'No se pudo preparar la carga.');
+        const uploaded=await fetch(body.url,{method:'PUT',headers:{'Content-Type':file.type},body:file});
+        if(!uploaded.ok)throw new Error('No se pudo subir '+file.name+'.');
+        const saved=await fetch(API+'/api/v1/admin/nex-poxy/media',{method:'POST',headers,body:JSON.stringify({key:body.key,kind,caption:file.name})});
+        const savedBody=await saved.json().catch(()=>({}));
+        if(!saved.ok)throw new Error(savedBody.message||'No se pudo guardar el medio.');
+      }
+      setNexMediaFiles([]);const input=document.getElementById('nex-poxy-media-input');if(input)input.value='';
+      setMessage('Imágenes y videos de Nex Poxy publicados.');await load();
+    } catch(e){setError(e.message);} finally{setBusy(false);}
+  }
+  async function deleteNexPoxyMedia(id) {
+    setBusy(true);setError('');
+    try {const response=await fetch(API+'/api/v1/admin/nex-poxy/media/'+id,{method:'DELETE',headers});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.message||'No se pudo eliminar el medio.');await load();}
+    catch(e){setError(e.message);}finally{setBusy(false);}
+  }
   async function createCustomer(e) {
     e.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
@@ -266,13 +317,16 @@ function SalesSection({ section, token }) {
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
-  async function saveProduct(product) {
+  async function saveProduct(product, addedMedia = []) {
     setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch(API + '/api/v1/admin/free-fire-products/' + product.id, { method: 'PATCH', headers, body: JSON.stringify({ name: product.name, description: product.description || '', price: Number(product.price), active: product.active, file_key: product.file_key || null, file_name: product.file_name || null, file_type: product.file_type || null, file_size: product.file_size || null, preview_keys: product.preview_keys || [] }) });
+      const previewKeys=[...(product.preview_keys||[])];
+      if(previewKeys.length+addedMedia.length>5)throw new Error('Cada producto puede tener hasta 5 imágenes o videos de muestra.');
+      for(const media of addedMedia)previewKeys.push({key:await uploadFreeFireAsset(media,media.type.startsWith('video/')?'video':'image'),kind:media.type.startsWith('video/')?'video':'image'});
+      const response = await fetch(API + '/api/v1/admin/free-fire-products/' + product.id, { method: 'PATCH', headers, body: JSON.stringify({ name: product.name, description: product.description || '', price: Number(product.price), active: product.active, file_key: product.file_key || null, file_name: product.file_name || null, file_type: product.file_type || null, file_size: product.file_size || null, preview_keys: previewKeys }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'No se pudo actualizar el producto.');
-      setMessage('Producto actualizado.');
+      setMessage('Producto actualizado con sus imágenes y videos.');
       await load();
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -307,6 +361,8 @@ function SalesSection({ section, token }) {
   if (section === 'VENTAS NEX POXY') return <div className="admin-section">
     <div className="admin-section-head"><div><span className="hero-tag">CONTROL DE ACCESOS · NEX POXY</span><h2>VENTAS NEX POXY</h2><p>Registra clientes, entrega una IPA compartida y asigna una KEY individual en cada venta. Las renovaciones usan una KEY nueva.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
     {error && <div className="auth-error">{error}</div>}{message && <div className="admin-feedback">{message}</div>}
+    <form className="panel assign-form" onSubmit={addNexPoxyMedia}><h3>Imágenes y videos de Nex Poxy</h3><p className="muted">Sube material promocional que se mostrará en la tienda pública. Imágenes: hasta 15 MB; videos: hasta 200 MB.</p><label>Seleccionar imágenes o videos<input id="nex-poxy-media-input" type="file" accept="image/*,video/*" multiple onChange={e=>setNexMediaFiles(Array.from(e.target.files||[]))}/></label>{nexMediaFiles.length>0&&<p className="muted">{nexMediaFiles.length} archivo(s) seleccionados.</p>}<button className="auth-submit" disabled={busy||!nexMediaFiles.length}>{busy?'Subiendo…':'Publicar medios Nex Poxy'}</button></form>
+    {nexMedia.length>0&&<div className="panel"><h3>Medios publicados</h3><div className="module-grid">{nexMedia.map(item=><article className="module-card" key={item.id}>{item.media_kind==='video'?<video src={item.url} controls playsInline style={{width:'100%',maxHeight:'180px',objectFit:'cover'}}/>:<img src={item.url} alt={item.caption||'Nex Poxy'} style={{width:'100%',maxHeight:'180px',objectFit:'cover'}}/>}<p>{item.caption}</p><button className="refresh-button" type="button" disabled={busy} onClick={()=>deleteNexPoxyMedia(item.id)}>Eliminar</button></article>)}</div></div>}
     <div className="bottom-grid">
       <form className="panel assign-form" onSubmit={createCustomer}><h3>Registrar cliente</h3>
         <label>Nombre del cliente<input required minLength="2" maxLength="120" value={customerForm.name} onChange={e=>setCustomerForm(v=>({...v,name:e.target.value}))} placeholder="Nombre"/></label>
@@ -341,15 +397,25 @@ function SalesSection({ section, token }) {
       {productPreviews.length>0 && <p className="muted">{productPreviews.length} archivo(s) de muestra seleccionados. Imágenes: 15 MB máx.; videos: 200 MB máx. cada uno.</p>}
       <button className="auth-submit" disabled={busy}>{busy ? 'Subiendo archivos…' : 'Publicar producto en mi tienda'}</button>
     </form>
-    <div className="panel admin-table-wrap"><h3>Catálogo Free Fire</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Producto</th><th>Descripción</th><th>Precio</th><th>Visible</th><th></th></tr></thead><tbody>{products.map(p=><ProductAdminRow key={p.id} product={p} busy={busy} onSave={saveProduct}/>)}</tbody></table></div></div>
+    <div className="panel admin-table-wrap"><h3>Catálogo Free Fire</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Producto</th><th>Descripción</th><th>Precio</th><th>Visible</th><th>Imágenes / videos</th><th></th></tr></thead><tbody>{products.map(p=><ProductAdminRow key={p.id} product={p} busy={busy} onSave={saveProduct}/>)}</tbody></table></div></div>
     <p className="muted">Esta primera parte administra el catálogo. La carga del archivo descargable y el cobro al cliente se integrarán como siguiente paso, cuando definamos el método de entrega y pago.</p>
   </div>;
 }
 
 function ProductAdminRow({ product, busy, onSave }) {
   const [value, setValue] = React.useState({ ...product });
-  React.useEffect(() => setValue({ ...product }), [product]);
-  return <tr><td><input value={value.name} onChange={e=>setValue(v=>({...v,name:e.target.value}))}/></td><td><input value={value.description || ''} onChange={e=>setValue(v=>({...v,description:e.target.value}))}/></td><td><input type="number" min="0" step="0.01" value={value.price} onChange={e=>setValue(v=>({...v,price:e.target.value}))}/></td><td><input type="checkbox" checked={value.active} onChange={e=>setValue(v=>({...v,active:e.target.checked}))}/></td><td><button className="refresh-button" disabled={busy} onClick={()=>onSave(value)}>Guardar</button></td></tr>;
+  const [newMedia,setNewMedia]=React.useState([]);
+  React.useEffect(() => { setValue({ ...product }); setNewMedia([]); }, [product]);
+  const currentMedia=value.preview_media||[];
+  const maxReached=(value.preview_keys||[]).length+newMedia.length>=5;
+  return <tr>
+    <td><input value={value.name} onChange={e=>setValue(v=>({...v,name:e.target.value}))}/></td>
+    <td><input value={value.description || ''} onChange={e=>setValue(v=>({...v,description:e.target.value}))}/></td>
+    <td><input type="number" min="0" step="0.01" value={value.price} onChange={e=>setValue(v=>({...v,price:e.target.value}))}/></td>
+    <td><input type="checkbox" checked={value.active} onChange={e=>setValue(v=>({...v,active:e.target.checked}))}/></td>
+    <td><small>{(value.preview_keys||[]).length} de 5 publicados</small><div style={{display:"flex",gap:4,flexWrap:"wrap",margin:"5px 0"}}>{currentMedia.map((m,i)=>m.kind==="video"?<video key={i} src={m.url} muted playsInline style={{width:42,height:42,objectFit:"cover",borderRadius:5}}/>:<img key={i} src={m.url} alt="" style={{width:42,height:42,objectFit:"cover",borderRadius:5}}/>)}</div><input type="file" accept="image/*,video/*" multiple disabled={busy||maxReached} onChange={e=>setNewMedia(Array.from(e.target.files||[]).slice(0,Math.max(0,5-(value.preview_keys||[]).length)))}/>{newMedia.length>0&&<small>{newMedia.length} nuevos seleccionados</small>}</td>
+    <td><button className="refresh-button" disabled={busy} onClick={()=>onSave(value,newMedia)}>Guardar</button></td>
+  </tr>;
 }
 
 function SubscriptionSection({ session, token, onSessionChange }) {
@@ -437,7 +503,7 @@ function SubscriptionSection({ session, token, onSessionChange }) {
     <div className="panel">
       <h3>Tu acceso actual</h3>
       <div className="plan-row"><span>Estado</span><b>{session.access ? 'Activo' : 'Sin suscripción activa'}</b></div>
-      <div className="plan-row"><span>Plan</span><b>{current?.plan_name || (session.user?.role === 'superadmin' ? 'Acceso de propietario' : 'Ninguno')}</b></div>
+      <div className="plan-row"><span>Plan</span><b>{current?.plan_name || (session.user?.role === 'superadmin' ? 'Acceso de propietario' : 'Ninguno')}</b></div><div className="plan-row"><span>Unity Workspace</span><b>{session.user?.role==='superadmin'?'Acceso completo':current?.unity_enabled?'Incluido en el plan':'No incluido'}</b></div>
       <div className="plan-row"><span>Facturación</span><b>{current?.billing_period === 'yearly' ? 'Anual' : current?.billing_period === 'monthly' ? 'Mensual' : '—'}</b></div>
       <div className="plan-row"><span>Vencimiento</span><b>{current?.ends_at ? new Date(current.ends_at).toLocaleDateString() : (session.user?.role === 'superadmin' ? 'Sin vencimiento' : '—')}</b></div>
     </div>
@@ -448,7 +514,7 @@ function SubscriptionSection({ session, token, onSessionChange }) {
     {!!plans.length && <div className="admin-plan-grid">
       {plans.map(plan => <article className="panel admin-plan" key={plan.code}>
         <div className="plan-period">{plan.billing_period === 'monthly' ? 'MENSUAL' : 'ANUAL'}</div>
-        <h3>{plan.name}</h3>
+        <h3>{plan.name}</h3>{plan.unity_enabled&&<span className="state-pill is-active">INCLUYE UNITY WORKSPACE</span>}
         <strong>US$ {Number(plan.price_usd).toFixed(2)}</strong>
         <div className="plan-row"><span>Conexiones LIVE</span><b>{plan.max_live_connections}</b></div>
         <div className="plan-row"><span>Historial de eventos</span><b>{Number(plan.max_stored_events).toLocaleString()}</b></div>
@@ -1637,6 +1703,10 @@ function App() {
   const [active, setActive] = React.useState('Panel principal');
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [apiState, setApiState] = React.useState('checking');
+  const [unityAccess, setUnityAccess] = React.useState(false);
+  const [notifications, setNotifications] = React.useState([]);
+  const [notificationOpen, setNotificationOpen] = React.useState(false);
+  const [notificationError, setNotificationError] = React.useState('');
 
   React.useEffect(() => {
     let cancelled = false;
@@ -1670,6 +1740,38 @@ function App() {
     fetch(API + '/health').then(r => r.json()).then(d => setApiState(d.status === 'ok' ? 'online' : 'error')).catch(() => setApiState('error'));
   }, []);
 
+  React.useEffect(() => {
+    if (!session) { setUnityAccess(false); setNotifications([]); return; }
+    const token=localStorage.getItem('lbm_token')||'';
+    let alive=true;
+    const load=async()=>{
+      try {
+        const [accessResponse,notificationResponse]=await Promise.all([
+          fetch(API+'/api/v1/unity/access',{headers:{Authorization:'Bearer '+token},cache:'no-store'}),
+          fetch(API+'/api/v1/notifications',{headers:{Authorization:'Bearer '+token},cache:'no-store'})
+        ]);
+        const access=await accessResponse.json().catch(()=>({}));
+        const notice=await notificationResponse.json().catch(()=>({}));
+        if(!alive)return;
+        setUnityAccess(accessResponse.ok&&access.enabled===true);
+        if(notificationResponse.ok)setNotifications(notice.notifications||[]);
+        else setNotificationError(notice.message||'No se pudieron cargar las notificaciones.');
+      } catch(e){if(alive)setNotificationError(e.message||'No se pudieron cargar las notificaciones.');}
+    };
+    load();
+    const timer=window.setInterval(load,30000);
+    return()=>{alive=false;window.clearInterval(timer);};
+  },[session]);
+  async function markNotificationRead(item) {
+    const token=localStorage.getItem('lbm_token')||'';
+    try {
+      const response=await fetch(API+'/api/v1/notifications/'+encodeURIComponent(item.key)+'/read',{method:'POST',headers:{Authorization:'Bearer '+token}});
+      if(!response.ok)throw new Error('No se pudo marcar como leída.');
+      setNotifications(current=>current.map(n=>n.key===item.key?{...n,read:true}:n));
+      if(item.href)setActive(item.href);
+      setNotificationOpen(false);
+    } catch(e){setNotificationError(e.message);}
+  }
   function logout() { localStorage.removeItem('lbm_token'); setSession(null); setActive('Panel principal'); }
 
   if (window.location.pathname.replace(/\/$/, '') === '/tienda') return <FreeFireStorefront/>;
@@ -1688,11 +1790,11 @@ function App() {
       <div className="sidebar-bottom"><div className="profile"><div className="avatar">{initials}</div><div><b>{user.name || 'Usuario'}</b><small>{user.role==='superadmin'?'Superadministrador':'Cuenta personal'}</small></div></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Abrir menú"><span className="atlas-icon atlas-1"/></button><div className="breadcrumb"><span className="header-a atlas-icon atlas-0"/><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div><div className="top-actions"><button className="icon-button notification-button" aria-label="Notificaciones"><span className="atlas-icon atlas-4"/><i>3</i></button><button className="avatar small account-avatar" onClick={()=>{setActive('Mi suscripción');setMenuOpen(false);}} title="Mi cuenta"><span className="atlas-icon atlas-5"/></button><button className="icon-button logout-button" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></header>
+      <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Abrir menú"><span className="atlas-icon atlas-1"/></button><div className="breadcrumb"><span className="header-a atlas-icon atlas-0"/><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div><div className="top-actions" style={{position:'relative'}}><button className="icon-button notification-button" aria-label="Notificaciones" aria-expanded={notificationOpen} onClick={()=>setNotificationOpen(v=>!v)}><Bell size={19}/>{notifications.some(n=>!n.read)&&<i>{notifications.filter(n=>!n.read).length>99?'99+':notifications.filter(n=>!n.read).length}</i>}</button>{notificationOpen&&<div className="notification-panel" style={{position:'absolute',right:0,top:'calc(100% + 10px)',width:'min(360px, calc(100vw - 28px))',maxHeight:'min(70vh,520px)',overflowY:'auto',zIndex:1000,background:'#fff',color:'#172033',border:'1px solid #e2e8f0',borderRadius:'14px',boxShadow:'0 18px 48px rgba(15,23,42,.18)',padding:'12px'}}><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'8px',padding:'4px 4px 10px'}}><b>Notificaciones</b><span className="muted">{notifications.filter(n=>!n.read).length} sin leer</span></div>{notificationError&&<p className="auth-error">{notificationError}</p>}{notifications.length===0?<p className="muted" style={{padding:'12px 4px'}}>No tienes notificaciones nuevas.</p>:notifications.map(item=><button type="button" key={item.key} onClick={()=>markNotificationRead(item)} style={{display:'block',width:'100%',textAlign:'left',padding:'11px 9px',border:0,borderTop:'1px solid #edf0f4',background:item.read?'#fff':'#f5f8ff',color:'#172033',cursor:'pointer',borderRadius:'8px'}}><span style={{display:'flex',justifyContent:'space-between',gap:'8px'}}><b style={{fontSize:'13px'}}>{item.title}</b>{!item.read&&<i style={{width:7,height:7,borderRadius:'50%',background:'#e11d48',flex:'0 0 auto',marginTop:5}}/>}</span><span style={{display:'block',fontSize:'12px',color:'#64748b',marginTop:4,lineHeight:1.45}}>{item.message}</span><small style={{display:'block',color:'#94a3b8',marginTop:5}}>{new Date(item.created_at).toLocaleString()}</small></button>)}</div>}<button className="avatar small account-avatar" onClick={()=>{setActive('Mi suscripción');setMenuOpen(false);}} title="Mi cuenta"><span className="atlas-icon atlas-5"/></button><button className="icon-button logout-button" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></header>
       <section className="content">
         <div className="welcome-row dashboard-welcome"><div><p className="eyebrow">{user.role==='superadmin'?'CENTRO DE CONTROL':'MI ESPACIO'}</p><h1>{user.role!=='superadmin' && active==='VENTAS FREE FIRE' ? 'Venta de Archivos' : user.role!=='superadmin' && active==='VENTAS NEX POXY' ? 'Ventas Nex Poxy' : active}</h1></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'Sistema conectado':apiState==='checking'?'Comprobando sistema…':'Sistema sin conexión'}</div></div>
         {!hasAccess && active!=='Panel principal' && active!=='VENTAS FREE FIRE' && active!=='VENTAS NEX POXY' && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='PATCH MANAGER' && user.role==='superadmin' ? <PatchManagerAdmin API={API} token={localStorage.getItem('lbm_token') || ''}/> : active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore/>) : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? (hasAccess ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
+        {active==='PATCH MANAGER' && user.role==='superadmin' ? <PatchManagerAdmin API={API} token={localStorage.getItem('lbm_token') || ''}/> : active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore api={API}/>) : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? ((user.role==='superadmin'||unityAccess) ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
           <section className="alfred-hero" id="dashboard-hero">
             <div className="alfred-hero-copy">
               <span className="hero-tag"><i className="red-pulse"/> SISTEMA CONECTADO</span>

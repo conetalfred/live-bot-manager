@@ -179,5 +179,24 @@ export async function initializeDatabase() {
       ('GLOBAL'), ('TRASPASA GLOO')
     ON CONFLICT (name) DO NOTHING;
   `);
+  await pool.query(`
+    ALTER TABLE plans ADD COLUMN IF NOT EXISTS unity_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE TABLE IF NOT EXISTS notification_reads (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      notification_key VARCHAR(180) NOT NULL,
+      read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, notification_key)
+    );
+    CREATE TABLE IF NOT EXISTS nex_poxy_media (
+      id BIGSERIAL PRIMARY KEY,
+      media_key TEXT NOT NULL,
+      media_kind VARCHAR(10) NOT NULL CHECK (media_kind IN ('image','video')),
+      caption VARCHAR(160),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS nex_poxy_media_active_idx ON nex_poxy_media(active, sort_order, id);
+  `);
   return true;
 }
