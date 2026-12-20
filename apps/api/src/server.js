@@ -899,7 +899,7 @@ app.post('/api/v1/admin/free-fire-products/upload', requireDatabase, authenticat
     const size = Number(req.headers['content-length']);
     const maxSize = kind === 'file' ? 800 * 1024 * 1024 : kind === 'image' ? 15 * 1024 * 1024 : kind === 'video' ? 200 * 1024 * 1024 : 0;
     const allowed = kind === 'file'
-      ? /^[a-z0-9.+-]+\\/[a-z0-9.+-]+$/.test(contentType)
+      ? /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(contentType)
       : kind === 'image' ? contentType.startsWith('image/') : kind === 'video' ? contentType.startsWith('video/') : false;
     if (!fileName || !maxSize || !Number.isSafeInteger(size) || size < 1 || size > maxSize || !allowed) {
       return res.status(400).json({ error: 'invalid_upload', message: 'Tipo o tamaño no válido. Archivo de venta: máximo 800 MB; imagen: 15 MB; video: 200 MB.' });
