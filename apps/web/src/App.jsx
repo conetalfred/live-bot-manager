@@ -241,6 +241,8 @@ function SalesSection({ section, token }) {
   const [productForm, setProductForm] = React.useState({ name: '', description: '', price: 0 });
   const [productFile, setProductFile] = React.useState(null);
   const [productPreviews, setProductPreviews] = React.useState([]);
+  const [nexMedia, setNexMedia] = React.useState([]);
+  const [nexMediaFiles, setNexMediaFiles] = React.useState([]);
   const [error, setError] = React.useState('');
   const [message, setMessage] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -254,6 +256,7 @@ function SalesSection({ section, token }) {
         if (!response.ok) throw new Error(body.message || 'No se pudieron cargar los clientes y las ventas.');
         setCustomers(body.customers || []);
         setSales(body.sales || []);
+        setNexMedia(body.media || []);
         setSaleForm(current => ({ ...current, customer_id: current.customer_id || String(body.customers?.[0]?.id || '') }));
       } else {
         const response = await fetch(API + '/api/v1/admin/free-fire-products', { headers });
@@ -265,6 +268,30 @@ function SalesSection({ section, token }) {
   }, [section, token]);
   React.useEffect(() => { load(); }, [load]);
 
+  async function addNexPoxyMedia(e) {
+    e.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      for(const file of nexMediaFiles) {
+        const kind=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':'';
+        if(!kind)throw new Error('Solo puedes seleccionar imágenes o videos.');
+        const response=await fetch(API+'/api/v1/admin/nex-poxy/media/upload-url',{method:'POST',headers,body:JSON.stringify({kind,fileName:file.name,contentType:file.type,size:file.size})});
+        const body=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(body.message||'No se pudo preparar la carga.');
+        const uploaded=await fetch(body.url,{method:'PUT',headers:{'Content-Type':file.type},body:file});
+        if(!uploaded.ok)throw new Error('No se pudo subir '+file.name+'.');
+        const saved=await fetch(API+'/api/v1/admin/nex-poxy/media',{method:'POST',headers,body:JSON.stringify({key:body.key,kind,caption:file.name})});
+        const savedBody=await saved.json().catch(()=>({}));
+        if(!saved.ok)throw new Error(savedBody.message||'No se pudo guardar el medio.');
+      }
+      setNexMediaFiles([]);const input=document.getElementById('nex-poxy-media-input');if(input)input.value='';
+      setMessage('Imágenes y videos de Nex Poxy publicados.');await load();
+    } catch(e){setError(e.message);} finally{setBusy(false);}
+  }
+  async function deleteNexPoxyMedia(id) {
+    setBusy(true);setError('');
+    try {const response=await fetch(API+'/api/v1/admin/nex-poxy/media/'+id,{method:'DELETE',headers});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.message||'No se pudo eliminar el medio.');await load();}
+    catch(e){setError(e.message);}finally{setBusy(false);}
+  }
   async function createCustomer(e) {
     e.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
@@ -331,6 +358,8 @@ function SalesSection({ section, token }) {
   if (section === 'VENTAS NEX POXY') return <div className="admin-section">
     <div className="admin-section-head"><div><span className="hero-tag">CONTROL DE ACCESOS · NEX POXY</span><h2>VENTAS NEX POXY</h2><p>Registra clientes, entrega una IPA compartida y asigna una KEY individual en cada venta. Las renovaciones usan una KEY nueva.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
     {error && <div className="auth-error">{error}</div>}{message && <div className="admin-feedback">{message}</div>}
+    <form className="panel assign-form" onSubmit={addNexPoxyMedia}><h3>Imágenes y videos de Nex Poxy</h3><p className="muted">Sube material promocional que se mostrará en la tienda pública. Imágenes: hasta 15 MB; videos: hasta 200 MB.</p><label>Seleccionar imágenes o videos<input id="nex-poxy-media-input" type="file" accept="image/*,video/*" multiple onChange={e=>setNexMediaFiles(Array.from(e.target.files||[]))}/></label>{nexMediaFiles.length>0&&<p className="muted">{nexMediaFiles.length} archivo(s) seleccionados.</p>}<button className="auth-submit" disabled={busy||!nexMediaFiles.length}>{busy?'Subiendo…':'Publicar medios Nex Poxy'}</button></form>
+    {nexMedia.length>0&&<div className="panel"><h3>Medios publicados</h3><div className="module-grid">{nexMedia.map(item=><article className="module-card" key={item.id}>{item.media_kind==='video'?<video src={item.url} controls playsInline style={{width:'100%',maxHeight:'180px',objectFit:'cover'}}/>:<img src={item.url} alt={item.caption||'Nex Poxy'} style={{width:'100%',maxHeight:'180px',objectFit:'cover'}}/>}<p>{item.caption}</p><button className="refresh-button" type="button" disabled={busy} onClick={()=>deleteNexPoxyMedia(item.id)}>Eliminar</button></article>)}</div></div>}
     <div className="bottom-grid">
       <form className="panel assign-form" onSubmit={createCustomer}><h3>Registrar cliente</h3>
         <label>Nombre del cliente<input required minLength="2" maxLength="120" value={customerForm.name} onChange={e=>setCustomerForm(v=>({...v,name:e.target.value}))} placeholder="Nombre"/></label>
