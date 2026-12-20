@@ -222,9 +222,9 @@ function AdminSection({ section, token }) {
       <form className="panel assign-form" onSubmit={activateSubscription}><h3>Activar Unity Workspace manualmente</h3><p className="muted">Asigna un plan Unity aunque esté oculto para la compra pública. El acceso se activa por los días que indiques.</p>
         <label>Correo del usuario<input type="email" required value={assign.email} onChange={e=>setAssign(a=>({...a,email:e.target.value}))} placeholder="usuario@correo.com"/></label>
         <label>Plan<select required disabled={!data.plans.some(p=>p.unity_enabled && Number(p.price_usd)>0)} value={assign.plan_code} onChange={e=>setAssign(a=>({...a,plan_code:e.target.value}))}>{data.plans.filter(p=>p.unity_enabled && Number(p.price_usd)>0).map(p=><option key={p.code} value={p.code}>{p.name} · US$ {Number(p.price_usd).toFixed(2)}{p.unity_enabled?' · Unity Workspace':''}</option>)}</select></label>
-        {!data.plans.some(p=>p.active && Number(p.price_usd)>0) && <p className="muted">No hay planes Unity configurados con precio. Crea uno y marca “Incluye acceso a Unity Workspace”; puedes dejarlo oculto para compra.</p>}
+        {!data.plans.some(p=>p.unity_enabled && Number(p.price_usd)>0) && <p className="muted">No hay planes Unity configurados con precio. Crea uno y marca “Incluye acceso a Unity Workspace”; puedes dejarlo oculto para compra.</p>}
         <label>Duración en días<input type="number" min="1" max="3660" value={assign.days} onChange={e=>setAssign(a=>({...a,days:Number(e.target.value)}))}/></label>
-        <button className="auth-submit" disabled={busy || !data.plans.some(p=>p.active && Number(p.price_usd)>0)}>Activar suscripción</button>
+        <button className="auth-submit" disabled={busy || !data.plans.some(p=>p.unity_enabled && Number(p.price_usd)>0)}>Activar Unity Workspace</button>
       </form>
     </>}
   </div>;
