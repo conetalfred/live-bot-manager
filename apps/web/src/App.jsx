@@ -113,6 +113,7 @@ function AdminSection({ section, token }) {
   const [prices, setPrices] = React.useState({});
   const [assign, setAssign] = React.useState({ email: '', plan_code: 'monthly', days: 30 });
   const [subscriptions, setSubscriptions] = React.useState([]);
+  const [newPlan, setNewPlan] = React.useState({ code:'unity-monthly', name:'Unity mensual', billing_period:'monthly', price_usd:'', max_live_connections:1, max_stored_events:300, unity_enabled:true, active:false });
   const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
   const load = React.useCallback(async () => {
     setError('');
@@ -130,7 +131,7 @@ function AdminSection({ section, token }) {
       if (bodies[1]?.subscriptions) setSubscriptions(bodies[1].subscriptions);
       if (bodies[0].plans) {
         const activePaidPlans = bodies[0].plans.filter(p => p.active && Number(p.price_usd) > 0);
-        setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, max_live_connections: p.max_live_connections ?? 1, max_stored_events: p.max_stored_events ?? 300, active: p.active }])));
+        setPrices(Object.fromEntries(bodies[0].plans.map(p => [p.code, { name: p.name, price_usd: p.price_usd, max_live_connections: p.max_live_connections ?? 1, max_stored_events: p.max_stored_events ?? 300, unity_enabled: !!p.unity_enabled, active: p.active }])));
         setAssign(current => ({
           ...current,
           plan_code: activePaidPlans.some(p => p.code === current.plan_code) ? current.plan_code : (activePaidPlans[0]?.code || '')
@@ -139,6 +140,16 @@ function AdminSection({ section, token }) {
     } catch (e) { setError(e.message); }
   }, [section, token]);
   React.useEffect(() => { load(); }, [load]);
+  async function createPlan(e) {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const response=await fetch(API+'/api/v1/admin/plans',{method:'POST',headers,body:JSON.stringify({...newPlan,price_usd:Number(newPlan.price_usd)})});
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(body.message||'No se pudo crear el plan.');
+      setNewPlan({code:'',name:'',billing_period:'monthly',price_usd:'',max_live_connections:1,max_stored_events:300,unity_enabled:true,active:false});
+      await load();
+    } catch(e){setError(e.message);} finally{setBusy(false);}
+  }
   async function savePlan(code) {
     setBusy(true); setError('');
     try {
@@ -190,10 +201,23 @@ function AdminSection({ section, token }) {
         <label>Precio (USD)<input type="number" min="0" step="0.01" value={prices[plan.code]?.price_usd ?? plan.price_usd} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],price_usd:e.target.value}}))}/></label>
         <label>Conexiones LIVE permitidas<input type="number" min="1" max="100" step="1" value={prices[plan.code]?.max_live_connections ?? plan.max_live_connections ?? 1} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],max_live_connections:Number(e.target.value)}}))}/></label>
         <label>Eventos guardados en historial<input type="number" min="50" max="10000" step="50" value={prices[plan.code]?.max_stored_events ?? plan.max_stored_events ?? 300} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],max_stored_events:Number(e.target.value)}}))}/></label>
+        <label className="admin-toggle"><input type="checkbox" checked={prices[plan.code]?.unity_enabled ?? !!plan.unity_enabled} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],unity_enabled:e.target.checked}}))}/> Incluye acceso a Unity Workspace</label>
         <label className="admin-toggle"><input type="checkbox" checked={prices[plan.code]?.active ?? plan.active} onChange={e=>setPrices(p=>({...p,[plan.code]:{...p[plan.code],active:e.target.checked}}))}/> Plan visible para compra</label>
         <button className="auth-submit" disabled={busy} onClick={()=>savePlan(plan.code)}>Guardar cambios</button>
       </article>)}</div>
 
+      <form className="panel assign-form" onSubmit={createPlan}>
+        <h3>Crear un nuevo plan</h3><p className="muted">Configura un plan mensual o anual. Marca Unity Workspace para que las suscripciones de este plan desbloqueen el editor.</p>
+        <div className="android-create-fields">
+          <label>Código único<input required pattern="[a-zA-Z0-9_-]{2,40}" value={newPlan.code} onChange={e=>setNewPlan(p=>({...p,code:e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g,'')}))} placeholder="unity-monthly"/></label>
+          <label>Nombre del plan<input required minLength="2" maxLength="100" value={newPlan.name} onChange={e=>setNewPlan(p=>({...p,name:e.target.value}))} placeholder="Unity mensual"/></label>
+          <label>Período<select value={newPlan.billing_period} onChange={e=>setNewPlan(p=>({...p,billing_period:e.target.value}))}><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></label>
+          <label>Precio (USD)<input required type="number" min="0.01" max="100000" step="0.01" value={newPlan.price_usd} onChange={e=>setNewPlan(p=>({...p,price_usd:e.target.value}))}/></label>
+        </div>
+        <label className="admin-toggle"><input type="checkbox" checked={newPlan.unity_enabled} onChange={e=>setNewPlan(p=>({...p,unity_enabled:e.target.checked}))}/> Incluye Unity Workspace</label>
+        <label className="admin-toggle"><input type="checkbox" checked={newPlan.active} onChange={e=>setNewPlan(p=>({...p,active:e.target.checked}))}/> Publicar plan para compra</label>
+        <button className="auth-submit" disabled={busy}>Crear plan</button>
+      </form>
       <div className="panel admin-table-wrap"><h3>Solicitudes y suscripciones</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Usuario</th><th>Plan</th><th>Referencia / nota</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody>{subscriptions.map(s=><tr key={s.id}><td><b>{s.user_name}</b><br/><small>{s.user_email}</small></td><td>{s.plan_name}<br/><small>US$ {Number(s.price_usd).toFixed(2)}</small><br/><small>{s.billing_period==='yearly'?'Anual':'Mensual'}</small></td><td><small>{s.provider_reference || 'Sin referencia'}</small>{s.request_note && <p className="muted">{s.request_note}</p>}{s.reviewed_by_name && <small>Revisó: {s.reviewed_by_name}</small>}</td><td><span className={'state-pill '+(s.status==='active'?'is-active':'')}>{s.status==='pending'?'Pendiente':s.status==='active'?'Activa':s.status==='rejected'?'Rechazada':s.status==='cancelled'?'Cancelada':s.status}</span></td><td>{s.ends_at?new Date(s.ends_at).toLocaleDateString():'Sin fecha'}</td><td className="subscription-actions">{s.status==='pending' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'approve')}>Aprobar</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'reject')}>Rechazar</button></> : s.status==='active' ? <><button disabled={busy} onClick={()=>updateSubscription(s.id,'extend',30)}>+30 días</button><button disabled={busy} onClick={()=>updateSubscription(s.id,'cancel')}>Cancelar</button></> : ['expired','cancelled'].includes(s.status) ? <button disabled={busy} onClick={()=>updateSubscription(s.id,'activate',30)}>Reactivar 30 días</button> : <span>—</span>}</td></tr>)}</tbody></table></div></div>
       <form className="panel assign-form" onSubmit={activateSubscription}><h3>Activar suscripción manualmente</h3><p className="muted">Asigna acceso a un usuario después de verificar su pago.</p>
         <label>Correo del usuario<input type="email" required value={assign.email} onChange={e=>setAssign(a=>({...a,email:e.target.value}))} placeholder="usuario@correo.com"/></label>
