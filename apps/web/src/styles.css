@@ -1411,3 +1411,13 @@ footer button{color:#d96a72}
 .shell.theme-light .alfred-stats article{background:#fff!important;color:#172033!important;border-color:#e2e8f0!important}
 .shell.theme-light .alfred-stats article b,.shell.theme-light .alfred-stats article strong{color:#172033!important}
 .shell.theme-light .alfred-stats article span,.shell.theme-light .alfred-stats article small{color:#64748b!important}
+
+
+/* Keep the Alfred wordmark readable in the light-mode top header. */
+.shell.theme-light .topbar .breadcrumb,
+.shell.theme-light .topbar .breadcrumb > div,
+.shell.theme-light .topbar .breadcrumb b,
+.shell.theme-light .topbar .breadcrumb b em,
+.shell.theme-light .topbar .breadcrumb span {
+  color:#000!important;
+}
