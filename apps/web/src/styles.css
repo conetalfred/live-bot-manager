@@ -1311,3 +1311,64 @@ footer button{color:#d96a72}
 .shell:not(.theme-light) .bottom-grid .plan-row{border-color:#26364f}
 .shell:not(.theme-light) .mobile-dock{background:rgba(11,18,33,.97);border-color:#26364f;color:#dce6f5}
 .shell:not(.theme-light) .empty-panel{background:#101b2d;color:#edf3ff;border-color:#26364f}
+
+
+/* Complete light theme: override dark surfaces across every workspace module. */
+.shell.theme-light{background:#f5f7fb!important;color:#172033!important;color-scheme:light}
+.shell.theme-light .main,.shell.theme-light .content{background:transparent!important;color:#172033!important}
+.shell.theme-light .sidebar,.shell.theme-light .topbar,.shell.theme-light .mobile-dock{background:#fff!important;color:#172033!important;border-color:#e2e8f0!important}
+.shell.theme-light .sidebar{box-shadow:0 8px 30px rgba(15,23,42,.05)}
+.shell.theme-light .nav-item{color:#475569!important}
+.shell.theme-light .nav-item:hover,.shell.theme-light .nav-item.active{background:#fff1f2!important;color:#be123c!important}
+.shell.theme-light .panel,.shell.theme-light .module-card,.shell.theme-light .empty-panel,.shell.theme-light .sales-card,.shell.theme-light .admin-section .panel,.shell.theme-light .admin-section .sales-card,
+.shell.theme-light [class*="-card"],.shell.theme-light [class*="-panel"],.shell.theme-light [class*="-modal"],.shell.theme-light [class*="-drawer"],.shell.theme-light [class*="-popover"],.shell.theme-light [class*="-dropdown"],.shell.theme-light [class*="-sheet"]{
+  background-color:#fff!important;color:#172033!important;border-color:#e2e8f0!important;box-shadow:0 5px 22px rgba(15,23,42,.045)
+}
+.shell.theme-light .hero{background:linear-gradient(115deg,#eff6ff,#f8fafc 72%)!important;border-color:#dbeafe!important}
+.shell.theme-light .hero h2,.shell.theme-light .hero h2 em,.shell.theme-light .hero p{color:#172033!important}
+.shell.theme-light .hero-tag{color:#2563eb!important}
+.shell.theme-light .hero-art{color:#2563eb!important}
+.shell.theme-light .orb,.shell.theme-light .orb-two{border-color:#93c5fd}
+.shell.theme-light h1,.shell.theme-light h2,.shell.theme-light h3,.shell.theme-light h4,.shell.theme-light h5,.shell.theme-light strong,.shell.theme-light b{color:#172033}
+.shell.theme-light p,.shell.theme-light li,.shell.theme-light label,.shell.theme-light small,.shell.theme-light .note,.shell.theme-light footer{color:#475569}
+.shell.theme-light .eyebrow,.shell.theme-light .section-heading span,.shell.theme-light .coming{color:#64748b}
+.shell.theme-light .module-card p,.shell.theme-light .empty-panel p{color:#64748b}
+.shell.theme-light input:not([type=checkbox]):not([type=file]),.shell.theme-light select,.shell.theme-light textarea,
+.shell.theme-light [class*="form"] input:not([type=checkbox]):not([type=file]),.shell.theme-light [class*="form"] select,.shell.theme-light [class*="form"] textarea{
+ background:#fff!important;color:#172033!important;border-color:#cbd5e1!important;color-scheme:light
+}
+.shell.theme-light input::placeholder,.shell.theme-light textarea::placeholder{color:#94a3b8!important}
+.shell.theme-light button:not(.auth-submit):not(.nav-item):not(.theme-toggle):not(.icon-button){color:#334155}
+.shell.theme-light .auth-submit,.shell.theme-light .sales-console .auth-submit{background:#172033!important;color:#fff!important}
+.shell.theme-light .refresh-button,.shell.theme-light .secondary-button,.shell.theme-light .subscription-actions button{background:#f8fafc!important;color:#334155!important;border-color:#cbd5e1!important}
+.shell.theme-light .admin-stats article{background:#fff!important;border-color:#e2e8f0!important}
+.shell.theme-light .admin-stats small,.shell.theme-light .admin-plan label,.shell.theme-light .assign-form label{color:#64748b!important}
+.shell.theme-light .admin-stats strong,.shell.theme-light .android-status-grid strong{color:#172033!important}
+.shell.theme-light .admin-table th{background:#f1f5f9!important;color:#475569!important;border-color:#e2e8f0!important}
+.shell.theme-light .admin-table td{background:#fff!important;color:#334155!important;border-color:#e2e8f0!important}
+.shell.theme-light .admin-table tr:hover td{background:#f8fafc!important}
+.shell.theme-light .admin-table input:not([type=checkbox]){background:#fff!important;color:#172033!important}
+.shell.theme-light .plan-row{border-color:#e2e8f0!important;color:#64748b!important}
+.shell.theme-light .plan-row b{color:#172033!important}
+.shell.theme-light .device-pills span{background:#f1f5f9!important;color:#475569!important}
+.shell.theme-light .field-wrap{background:#fff!important;border-color:#cbd5e1!important;color:#64748b!important}
+.shell.theme-light .field-wrap input{background:transparent!important;color:#172033!important}
+.shell.theme-light .notification-panel,.shell.theme-light .notification-panel button{background:#fff!important;color:#172033!important;border-color:#e2e8f0!important}
+.shell.theme-light .notification-panel button:hover{background:#f8fafc!important}
+.shell.theme-light .notification-panel button small,.shell.theme-light .notification-panel button span span{color:#64748b!important}
+.shell.theme-light .subscription-notice{background:#fff7ed!important;color:#9a3412!important;border-color:#fed7aa!important}
+.shell.theme-light .subscription-notice p{color:#9a3412!important}
+.shell.theme-light .admin-feedback{background:#ecfdf5!important;color:#166534!important;border-color:#bbf7d0!important}
+.shell.theme-light .auth-error{background:#fef2f2!important;color:#b91c1c!important;border-color:#fecaca!important}
+.shell.theme-light .state-pill{background:#f1f5f9!important;color:#475569!important}
+.shell.theme-light .state-pill.is-active{background:#dcfce7!important;color:#166534!important}
+.shell.theme-light .patch-new-key code,.shell.theme-light .patch-key-card code{background:#f8fafc!important;color:#1d4ed8!important;border-color:#dbe2eb!important}
+.shell.theme-light .patch-admin-name h3,.shell.theme-light .patch-key-card b,.shell.theme-light .patch-edit-modal h3{color:#172033!important}
+.shell.theme-light .patch-admin-meta{border-color:#e2e8f0!important}
+.shell.theme-light .patch-admin-meta span,.shell.theme-light .patch-admin-meta b{color:#475569!important}
+.shell.theme-light .patch-admin-actions>button,.shell.theme-light .patch-key-card>button{background:#f8fafc!important;color:#334155!important;border-color:#cbd5e1!important}
+.shell.theme-light .patch-admin-actions button.danger,.shell.theme-light .patch-key-card button.danger{background:#fff1f2!important;color:#be123c!important;border-color:#fecdd3!important}
+.shell.theme-light .patch-edit-backdrop{background:rgba(15,23,42,.45)!important}
+.shell.theme-light .sales-media-item{background:#f8fafc!important;border-color:#e2e8f0!important}
+.shell.theme-light .sales-media-item p{color:#64748b!important}
+.shell.theme-light .mobile-dock{box-shadow:0 -6px 25px rgba(15,23,42,.08)}
