@@ -6,6 +6,7 @@ export default function IpaSigner({ api, token, isAdmin }) {
   const [plans, setPlans] = React.useState([]);
   const [codes, setCodes] = React.useState([]);
   const [activations, setActivations] = React.useState([]);
+  const [adminActivations, setAdminActivations] = React.useState([]);
   const [draft, setDraft] = React.useState(emptyPlan);
   const [email, setEmail] = React.useState('');
   const [planId, setPlanId] = React.useState('');
@@ -21,14 +22,14 @@ export default function IpaSigner({ api, token, isAdmin }) {
     setError('');
     try {
       const endpoints = isAdmin
-        ? ['/api/v1/ipa-signer/admin/plans', '/api/v1/ipa-signer/admin/codes']
+        ? ['/api/v1/ipa-signer/admin/plans', '/api/v1/ipa-signer/admin/codes', '/api/v1/ipa-signer/admin/activations']
         : ['/api/v1/ipa-signer/plans', '/api/v1/ipa-signer/status'];
       const responses = await Promise.all(endpoints.map(path => fetch(api + path, { headers })));
       const bodies = await Promise.all(responses.map(response => response.json().catch(() => ({}))));
       const failed = responses.findIndex(response => !response.ok);
       if (failed >= 0) throw new Error(bodies[failed].message || 'No se pudo cargar ALFRED IPA SIGNER.');
       setPlans(bodies[0].plans || []);
-      if (isAdmin) setCodes(bodies[1].codes || []);
+      if (isAdmin) { setCodes(bodies[1].codes || []); setAdminActivations(bodies[2].activations || []); }
       else setActivations(bodies[1].activations || []);
     } catch (e) { setError(e.message); }
   }
