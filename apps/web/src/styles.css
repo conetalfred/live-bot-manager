@@ -1440,3 +1440,13 @@ footer button{color:#d96a72}
  }
  .shell.theme-light .mobile-dock button.selected .atlas-icon{filter:drop-shadow(0 0 5px rgba(225,29,72,.35))!important}
 }
+
+
+/* Use the clean standard Alfred mark in the large dashboard hero.
+   The dedicated hero_logo.webp contains stray fragments at its top edge. */
+.hero-ring .atlas-icon.atlas-0{
+ background-image:url('/assets/alfred_ios/icons/logo.webp')!important;
+ background-size:contain!important;
+ background-position:center!important;
+ background-repeat:no-repeat!important;
+}
