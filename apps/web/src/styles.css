@@ -1532,3 +1532,28 @@ footer button{color:#d96a72}
  .shell .mobile-dock.menu-open{display:none!important}
  .shell .topbar{position:relative;z-index:40}
 }
+
+
+/* Alfred mobile dock: quick access and searchable module launcher. */
+@media(max-width:620px){
+ .shell .mobile-dock{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .shell .mobile-dock>button{position:relative;min-width:0;gap:5px}
+ .shell .mobile-dock>button>svg{width:22px;height:22px;flex:0 0 22px}
+ .shell .mobile-dock .dock-notification-dot{position:absolute;top:5px;right:calc(50% - 17px);width:7px;height:7px;border-radius:50%;background:#ff4057;box-shadow:0 0 0 2px var(--dock-bg,#080b13)}
+ .shell .dock-search-panel{
+  position:fixed;z-index:105;left:14px;right:14px;bottom:calc(94px + env(safe-area-inset-bottom));
+  max-height:min(55vh,430px);overflow:hidden;border:1px solid var(--border,#26364f);
+  border-radius:18px;background:var(--panel,#101a2b);color:var(--text,#eef3fb);
+  box-shadow:0 18px 55px rgba(0,0,0,.32);padding:12px;
+ }
+ .shell .dock-search-field{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border,#34445d);border-radius:12px}
+ .shell .dock-search-field input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:inherit;font:inherit}
+ .shell .dock-search-field button{border:0;background:transparent;color:inherit;font-size:24px;line-height:1;padding:0 4px}
+ .shell .dock-search-results{overflow-y:auto;max-height:calc(min(55vh,430px) - 76px);padding-top:7px}
+ .shell .dock-search-results>button{display:flex;align-items:center;gap:11px;width:100%;padding:12px 9px;border:0;border-radius:10px;background:transparent;color:inherit;text-align:left}
+ .shell .dock-search-results>button span{flex:1}
+ .shell .dock-search-results>button:active{background:rgba(127,145,170,.16)}
+ .shell .dock-search-results>p{padding:12px;color:var(--muted,#9aa9bf)}
+ .shell.theme-light .dock-search-panel{background:#fff;color:#172033;border-color:#dce3ed}
+ .shell.theme-light .dock-search-field{border-color:#dce3ed}
+}
