@@ -1557,3 +1557,24 @@ footer button{color:#d96a72}
  .shell.theme-light .dock-search-panel{background:#fff;color:#172033;border-color:#dce3ed}
  .shell.theme-light .dock-search-field{border-color:#dce3ed}
 }
+
+
+/* ALFRED IPA SIGNER: adapt the entire GBox-inspired screen to the selected theme. */
+.shell:not(.theme-light) .ipa-gbox-shell{background:#05070b!important;color:#f3f5f9!important;border-color:#202a39!important;box-shadow:0 14px 42px rgba(0,0,0,.32)!important}
+.shell:not(.theme-light) .ipa-gbox-header{background:#080c14!important;border-color:#202a39!important}
+.shell:not(.theme-light) .ipa-gbox-brand strong,.shell:not(.theme-light) .ipa-gbox-content h1,.shell:not(.theme-light) .ipa-gbox-plans h2,.shell:not(.theme-light) .ipa-gbox-form h2,.shell:not(.theme-light) .ipa-gbox-history h2{color:#f5f7fb!important}
+.shell:not(.theme-light) .ipa-gbox-brand small,.shell:not(.theme-light) .ipa-gbox-muted,.shell:not(.theme-light) .ipa-gbox-plan small,.shell:not(.theme-light) .ipa-gbox-plan>span{color:#aab5c5!important}
+.shell:not(.theme-light) .ipa-gbox-intro{color:#ff8966!important}
+.shell:not(.theme-light) .ipa-gbox-plans,.shell:not(.theme-light) .ipa-gbox-form,.shell:not(.theme-light) .ipa-gbox-history{background:#0b111c!important;border-color:#263448!important}
+.shell:not(.theme-light) .ipa-gbox-plan{background:#101a29!important;border-color:#2a3a52!important}
+.shell:not(.theme-light) .ipa-gbox-plan strong{color:#f4f6fa!important}
+.shell:not(.theme-light) .ipa-gbox-form label{color:#69c8ff!important}
+.shell:not(.theme-light) .ipa-gbox-form input{background:#080d16!important;color:#f5f7fb!important;border-color:#3a4a60!important}
+.shell:not(.theme-light) .ipa-gbox-form input::placeholder{color:#8793a5!important}
+.shell:not(.theme-light) .ipa-gbox-form input:focus{border-color:#38b6ef!important}
+.shell:not(.theme-light) .ipa-gbox-note{background:#21130f!important;border-left-color:#ff594e!important}
+.shell:not(.theme-light) .ipa-gbox-note strong{color:#ff9a83!important}
+.shell:not(.theme-light) .ipa-gbox-note p{color:#d0bdb7!important}
+.shell:not(.theme-light) .ipa-gbox-pill{background:#111d30!important;border-color:#344b6b!important;color:#8fc9ff!important}
+.shell.theme-light .ipa-gbox-shell{background:#fff!important;color:#202938!important}
+.shell.theme-light .ipa-gbox-header{background:#fff!important}
