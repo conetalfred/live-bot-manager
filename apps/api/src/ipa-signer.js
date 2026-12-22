@@ -142,5 +142,34 @@ export function createIpaSignerRouter({ authenticate, requireSuperadmin }) {
     } catch (error) { next(error); }
   });
 
+  router.get('/admin/activations', authenticate, requireSuperadmin, async (_req, res, next) => {
+    try {
+      const result = await pool.query('SELECT a.id, a.udid, a.status, a.starts_at, a.ends_at, a.created_at, u.email AS user_email, p.name AS plan_name FROM ipa_signer_activations a JOIN users u ON u.id = a.user_id JOIN ipa_signer_plans p ON p.id = a.plan_id ORDER BY a.created_at DESC LIMIT 500');
+      res.set('Cache-Control', 'no-store');
+      res.json({ activations: result.rows });
+    } catch (error) { next(error); }
+  });
+
+  router.patch('/admin/codes/:id/revoke', authenticate, requireSuperadmin, async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'invalid_code', message: 'Código no válido.' });
+      const result = await pool.query("UPDATE ipa_signer_activation_codes SET status='revoked' WHERE id=$1 AND status='available' RETURNING id", [id]);
+      if (!result.rowCount) return res.status(409).json({ error: 'code_not_available', message: 'El código no existe o ya fue utilizado/revocado.' });
+      res.json({ revoked: true });
+    } catch (error) { next(error); }
+  });
+
+  router.patch('/admin/activations/:id/status', authenticate, requireSuperadmin, async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      const status = String(req.body?.status || '');
+      if (!Number.isSafeInteger(id) || id < 1 || !['active','suspended'].includes(status)) return res.status(400).json({ error: 'invalid_activation_status', message: 'Estado de activación no válido.' });
+      const result = await pool.query("UPDATE ipa_signer_activations SET status=$1 WHERE id=$2 AND (status <> 'expired') AND (ends_at > NOW() OR $1='suspended') RETURNING id,status,ends_at", [status,id]);
+      if (!result.rowCount) return res.status(404).json({ error: 'activation_not_found', message: 'No se encontró una activación vigente que pueda modificarse.' });
+      res.json({ activation: result.rows[0] });
+    } catch (error) { next(error); }
+  });
+
   return router;
 }
