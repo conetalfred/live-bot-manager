@@ -85,9 +85,36 @@ export default function IpaSigner({ api, token, isAdmin }) {
       <form className="panel assign-form" onSubmit={issueCode}><h3>Generar código de cliente</h3><label>Plan<select required value={planId} onChange={e=>setPlanId(e.target.value)}><option value="">Selecciona un plan</option>{plans.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} · {p.duration_days} días · US$ {Number(p.price_usd).toFixed(2)}</option>)}</select></label><label>Correo del cliente (opcional)<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="cliente@correo.com"/></label><button className="auth-submit" disabled={busy || !planId}>Generar código</button><p className="muted">El envío por correo se conectará cuando configuremos el servicio de email. Por ahora copia el código y entrégalo manualmente.</p></form>
       <div className="panel admin-table-wrap"><h3>Códigos generados</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Plan</th><th>Correo</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>{codes.map(item=><tr key={item.id}><td>{item.plan_name} · {item.duration_days} días</td><td>{item.user_email || 'Sin asignar'}</td><td>{item.status}</td><td>{new Date(item.created_at).toLocaleDateString()}</td></tr>)}</tbody></table></div></div>
     </> : <>
-      <div className="panel"><h3>Activa tu plan</h3><p className="muted">Introduce el código recibido y el UDID de tu dispositivo iPhone o iPad.</p><form className="assign-form" onSubmit={activate}><label>Código de activación<input required value={code} onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="ALF-XXXXXXXX"/></label><label>UDID del dispositivo<input required value={udid} onChange={e=>setUdid(e.target.value)} placeholder="UDID de tu iPhone"/></label><button className="auth-submit" disabled={busy}>Registrar dispositivo</button></form></div>
-      <div className="panel admin-table-wrap"><h3>Mis activaciones</h3><div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Plan</th><th>UDID</th><th>Estado</th><th>Vence</th></tr></thead><tbody>{activations.map(item=><tr key={item.id}><td>{item.plan_name}</td><td>{item.udid}</td><td>{item.status}</td><td>{new Date(item.ends_at).toLocaleDateString()}</td></tr>)}</tbody></table></div></div>
-    </>}
+      <section className="ipa-gbox-shell">
+        <header className="ipa-gbox-header">
+          <div className="ipa-gbox-brand"><span className="ipa-gbox-mark">A</span><div><strong>ALFRED <em>IPA SIGNER</em></strong><small>LIVE BOT MANAGER</small></div></div>
+          <span className="ipa-gbox-pill">FIRMA Y ACTIVACIÓN</span>
+        </header>
+        <div className="ipa-gbox-content">
+          <h1>Activación personalizada de ALFRED IPA SIGNER</h1>
+          <p className="ipa-gbox-intro">Administra la activación de tu dispositivo iPhone o iPad con un código individual. Selecciona un plan disponible y registra el UDID de tu dispositivo para validar tu acceso.</p>
+          <div className="ipa-gbox-links">
+            <a href="#ipa-plans">➜ Ver planes disponibles</a>
+            <a href="#ipa-activation">➜ Activar mi dispositivo</a>
+          </div>
+          <section className="ipa-gbox-plans" id="ipa-plans">
+            <h2>Planes disponibles</h2>
+            {plans.filter(p=>p.active).length ? <div className="ipa-gbox-plan-list">{plans.filter(p=>p.active).map(p=><article className="ipa-gbox-plan" key={p.id}><div><strong>{p.name}</strong><small>{p.description || 'Acceso a ALFRED IPA SIGNER'}</small></div><b>US$ {Number(p.price_usd).toFixed(2)}</b><span>{p.duration_days} días</span></article>)}</div> : <p className="ipa-gbox-muted">No hay planes publicados en este momento.</p>}
+            <p className="ipa-gbox-muted">Adquiere tu código mediante el canal de venta indicado por el administrador. El pago en línea todavía no está conectado.</p>
+          </section>
+          <form className="ipa-gbox-form" id="ipa-activation" onSubmit={activate}>
+            <h2>Registrar dispositivo</h2>
+            <label htmlFor="ipa-udid">UDID del iPhone o iPad</label>
+            <input id="ipa-udid" required value={udid} onChange={e=>setUdid(e.target.value.trim())} placeholder="Introduce el UDID de tu dispositivo" autoCapitalize="characters"/>
+            <label htmlFor="ipa-code">Código de autorización</label>
+            <input id="ipa-code" required value={code} onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="Introduce tu código de activación" autoCapitalize="characters"/>
+            <button className="ipa-gbox-submit" disabled={busy}>{busy?'Validando…':'Comenzar activación'}</button>
+          </form>
+          <div className="ipa-gbox-note"><strong>Importante</strong><p>La activación valida tu código y registra el UDID. La firma e instalación de archivos IPA requiere una integración adicional con credenciales de distribución autorizadas de Apple.</p></div>
+          <section className="ipa-gbox-history"><h2>Mis activaciones</h2>{activations.length ? <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Plan</th><th>UDID</th><th>Estado</th><th>Vence</th></tr></thead><tbody>{activations.map(item=><tr key={item.id}><td>{item.plan_name}</td><td>{item.udid}</td><td>{item.status}</td><td>{item.ends_at?new Date(item.ends_at).toLocaleDateString():'—'}</td></tr>)}</tbody></table></div> : <p className="ipa-gbox-muted">Todavía no tienes dispositivos activados.</p>}</section>
+        </div>
+      </section>
+    </>
     <div className="panel"><h3>Estado de la firma</h3><p className="muted">Esta primera fase administra planes, códigos y dispositivos. La firma e instalación de IPA se conectará con credenciales de distribución autorizadas; no se comparten certificados empresariales ni se promete instalación universal.</p></div>
   </div>;
 }
