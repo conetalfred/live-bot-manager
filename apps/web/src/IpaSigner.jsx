@@ -114,7 +114,7 @@ export default function IpaSigner({ api, token, isAdmin }) {
           <section className="ipa-gbox-history"><h2>Mis activaciones</h2>{activations.length ? <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Plan</th><th>UDID</th><th>Estado</th><th>Vence</th></tr></thead><tbody>{activations.map(item=><tr key={item.id}><td>{item.plan_name}</td><td>{item.udid}</td><td>{item.status}</td><td>{item.ends_at?new Date(item.ends_at).toLocaleDateString():'—'}</td></tr>)}</tbody></table></div> : <p className="ipa-gbox-muted">Todavía no tienes dispositivos activados.</p>}</section>
         </div>
       </section>
-    </>
+    </>}
     <div className="panel"><h3>Estado de la firma</h3><p className="muted">Esta primera fase administra planes, códigos y dispositivos. La firma e instalación de IPA se conectará con credenciales de distribución autorizadas; no se comparten certificados empresariales ni se promete instalación universal.</p></div>
   </div>;
 }
