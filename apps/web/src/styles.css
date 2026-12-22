@@ -1279,3 +1279,35 @@ footer button{color:#d96a72}
 .shell.theme-light .auth-error{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
 .shell.theme-light .admin-feedback{background:#ecfdf5;color:#166534;border-color:#bbf7d0}
 @media(max-width:820px){.shell.theme-light .sidebar{box-shadow:12px 0 35px rgba(15,23,42,.12)}}
+
+
+/* Complete dark theme: keep every workspace surface in the dark palette. */
+.shell:not(.theme-light){background:#080d18;color:#edf3ff;color-scheme:dark}
+.shell:not(.theme-light) .main,.shell:not(.theme-light) .content{background:transparent;color:#edf3ff}
+.shell:not(.theme-light) .sidebar{background:#0b1221!important;color:#edf3ff;border-color:#1b2940}
+.shell:not(.theme-light) .topbar{background:rgba(8,13,24,.96)!important;border-color:#1b2940}
+.shell:not(.theme-light) .brand b,.shell:not(.theme-light) .breadcrumb,.shell:not(.theme-light) .profile b,.shell:not(.theme-light) h1,.shell:not(.theme-light) h2,.shell:not(.theme-light) h3,.shell:not(.theme-light) h4,.shell:not(.theme-light) .admin-section-head h2{color:#edf3ff}
+.shell:not(.theme-light) .brand span,.shell:not(.theme-light) .profile small,.shell:not(.theme-light) .workspace,.shell:not(.theme-light) .muted,.shell:not(.theme-light) .admin-section .muted,.shell:not(.theme-light) .admin-section-head p{color:#91a2bb}
+.shell:not(.theme-light) .nav-item{color:#b8c5d8}
+.shell:not(.theme-light) .nav-item:hover,.shell:not(.theme-light) .nav-item.active{background:#19263b;color:#fff}
+.shell:not(.theme-light) .panel,.shell:not(.theme-light) .module-card,.shell:not(.theme-light) .admin-section .panel,.shell:not(.theme-light) .admin-section .sales-card,.shell:not(.theme-light) .sales-card{background:#101b2d!important;color:#edf3ff!important;border-color:#26364f!important;box-shadow:0 8px 26px rgba(0,0,0,.22)}
+.shell:not(.theme-light) .admin-section .panel h3,.shell:not(.theme-light) .admin-section .sales-card h3{color:#edf3ff}
+.shell:not(.theme-light) input:not([type=checkbox]):not([type=file]),.shell:not(.theme-light) select,.shell:not(.theme-light) textarea,.shell:not(.theme-light) .sales-console .assign-form input:not([type=checkbox]),.shell:not(.theme-light) .sales-console .assign-form select,.shell:not(.theme-light) .sales-console .assign-form textarea,.shell:not(.theme-light) .admin-table input:not([type=checkbox]){background:#0b1526!important;color:#edf3ff!important;border-color:#2a3b56!important;color-scheme:dark}
+.shell:not(.theme-light) input::placeholder,.shell:not(.theme-light) textarea::placeholder{color:#8192aa}
+.shell:not(.theme-light) .admin-table th,.shell:not(.theme-light) .sales-console .admin-table th{background:#17243a!important;color:#b9c8dc!important;border-color:#2a3b56!important}
+.shell:not(.theme-light) .admin-table td,.shell:not(.theme-light) .sales-console .admin-table td{background:#101b2d;color:#dce6f5;border-color:#26364f}
+.shell:not(.theme-light) .admin-table tr:hover td{background:#17243a}
+.shell:not(.theme-light) .refresh-button,.shell:not(.theme-light) .secondary-button,.shell:not(.theme-light) .sales-console .refresh-button{background:#17243a!important;color:#e5edf9!important;border-color:#30425d!important}
+.shell:not(.theme-light) .sales-media-item{background:#0b1526!important;border-color:#2a3b56!important}
+.shell:not(.theme-light) .sales-media-item p{color:#aab9cd}
+.shell:not(.theme-light) .sales-console .duration-chips .chip{background:#17243a;color:#dce6f5;border-color:#30425d}
+.shell:not(.theme-light) .sales-console .duration-chips .chip.active{background:#4b1424;color:#ffdbe2;border-color:#e11d48}
+.shell:not(.theme-light) .notification-panel{background:#101b2d!important;color:#edf3ff!important;border-color:#2a3b56!important}
+.shell:not(.theme-light) .notification-panel button{background:#101b2d!important;color:#edf3ff!important;border-top-color:#26364f!important}
+.shell:not(.theme-light) .notification-panel button:hover{background:#19263b!important}
+.shell:not(.theme-light) .notification-panel button span span,.shell:not(.theme-light) .notification-panel button small{color:#91a2bb!important}
+.shell:not(.theme-light) .status{background:#142238;color:#dce6f5;border-color:#30425d}
+.shell:not(.theme-light) .subscription-notice{background:#2b2115;color:#ffdca8;border-color:#68451d}
+.shell:not(.theme-light) .bottom-grid .plan-row{border-color:#26364f}
+.shell:not(.theme-light) .mobile-dock{background:rgba(11,18,33,.97);border-color:#26364f;color:#dce6f5}
+.shell:not(.theme-light) .empty-panel{background:#101b2d;color:#edf3ff;border-color:#26364f}
