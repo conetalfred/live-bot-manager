@@ -1454,3 +1454,32 @@ footer button{color:#d96a72}
 
 /* Keep the large Alfred A clean; remove the heavy black highlight. */
 .hero-ring .atlas-icon.atlas-0{filter:none!important;}
+
+
+/* ALFRED IPA SIGNER — clean GBox-inspired customer screen */
+.ipa-gbox-shell{width:100%;max-width:980px;margin:0 auto;background:#fff;color:#202938;border:1px solid #e7eaf0;border-radius:24px;overflow:hidden;box-shadow:0 12px 38px rgba(18,31,55,.07)}
+.ipa-gbox-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 28px;border-bottom:1px solid #edf0f4;background:#fff}
+.ipa-gbox-brand{display:flex;align-items:center;gap:13px;min-width:0}
+.ipa-gbox-mark{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#ff253d,#bd001e);color:white;font-size:34px;font-weight:900;font-style:italic;box-shadow:0 5px 14px rgba(220,20,50,.2)}
+.ipa-gbox-brand strong{display:block;color:#151b28;font-size:18px;letter-spacing:-.5px}.ipa-gbox-brand em{color:#e51b39;font-style:normal}.ipa-gbox-brand small{display:block;margin-top:3px;color:#697386;font-size:10px;letter-spacing:2.3px}
+.ipa-gbox-pill{padding:8px 13px;border:1px solid #dbe5f1;border-radius:999px;color:#2563eb;font-size:11px;font-weight:800;letter-spacing:.5px;white-space:nowrap}
+.ipa-gbox-content{max-width:800px;margin:0 auto;padding:34px 34px 42px}
+.ipa-gbox-content h1{max-width:720px;margin:0 auto 24px;text-align:center;color:#252b35;font-size:clamp(25px,4vw,36px);line-height:1.25;letter-spacing:-1px}
+.ipa-gbox-intro{margin:0 auto 25px;color:#f0784d;font-size:17px;line-height:1.65;font-weight:650}
+.ipa-gbox-links{display:flex;flex-wrap:wrap;gap:13px 24px;margin:0 0 30px}
+.ipa-gbox-links a{color:#0787c8;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.ipa-gbox-plans,.ipa-gbox-form,.ipa-gbox-history{margin-top:24px;padding:22px;border:1px solid #e4e9f0;border-radius:17px;background:#fff}
+.ipa-gbox-plans h2,.ipa-gbox-form h2,.ipa-gbox-history h2{margin:0 0 17px;color:#202938;font-size:20px}
+.ipa-gbox-plan-list{display:grid;gap:10px}
+.ipa-gbox-plan{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:14px 15px;border:1px solid #e7ebf1;border-radius:12px;background:#fbfcfe}
+.ipa-gbox-plan strong,.ipa-gbox-plan small{display:block}.ipa-gbox-plan strong{color:#202938}.ipa-gbox-plan small{margin-top:4px;color:#6b7280}.ipa-gbox-plan>b{color:#e64b32}.ipa-gbox-plan>span{color:#596579;font-size:13px}
+.ipa-gbox-muted{color:#778196;font-size:13px;line-height:1.55}
+.ipa-gbox-form{display:grid;gap:11px}
+.ipa-gbox-form label{margin-top:5px;color:#0787c8;font-weight:750}
+.ipa-gbox-form input{width:100%;min-height:52px;padding:12px 15px;border:1px solid #cbd5e1;border-radius:3px;background:#fff;color:#202938;font-size:16px;outline:none}
+.ipa-gbox-form input:focus{border-color:#2eaae8;box-shadow:0 0 0 3px rgba(46,170,232,.12)}
+.ipa-gbox-submit{justify-self:center;min-width:210px;margin-top:15px;padding:14px 24px;border:0;border-radius:999px;background:#35afe8;color:white;font-size:17px;font-weight:750;cursor:pointer}
+.ipa-gbox-submit:disabled{opacity:.6;cursor:wait}
+.ipa-gbox-note{margin-top:22px;padding:15px 17px;border-left:3px solid #e84b38;background:#fff7f4;border-radius:5px}.ipa-gbox-note strong{color:#c63c2b}.ipa-gbox-note p{margin:5px 0 0;color:#626b79;font-size:13px;line-height:1.55}
+.ipa-gbox-history{overflow:hidden}
+@media(max-width:620px){.ipa-gbox-shell{border-radius:17px}.ipa-gbox-header{padding:15px 14px}.ipa-gbox-mark{width:42px;height:42px;font-size:30px}.ipa-gbox-brand strong{font-size:14px}.ipa-gbox-brand small{font-size:8px;letter-spacing:1.5px}.ipa-gbox-pill{padding:7px 9px;font-size:9px}.ipa-gbox-content{padding:25px 15px 30px}.ipa-gbox-content h1{font-size:25px;margin-bottom:19px}.ipa-gbox-intro{font-size:15px;line-height:1.55}.ipa-gbox-plan{grid-template-columns:1fr auto;gap:8px}.ipa-gbox-plan>span{grid-column:1/-1}.ipa-gbox-plans,.ipa-gbox-form,.ipa-gbox-history{padding:16px}.ipa-gbox-submit{width:100%}}
