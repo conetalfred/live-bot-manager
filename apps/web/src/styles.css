@@ -1421,3 +1421,22 @@ footer button{color:#d96a72}
 .shell.theme-light .topbar .breadcrumb span {
   color:#000!important;
 }
+
+
+/* Mobile light-theme header logo and bottom navigation legibility. */
+@media(max-width:820px){
+ .shell.theme-light .topbar .header-a{
+  width:62px!important;height:62px!important;flex:0 0 62px!important;
+  background-size:contain!important;background-position:center!important;
+  filter:drop-shadow(0 2px 3px rgba(15,23,42,.18));
+ }
+ .shell.theme-light .mobile-dock button{
+  color:#475569!important;font-size:11px!important;font-weight:600!important;
+  letter-spacing:.1px!important;opacity:1!important;
+ }
+ .shell.theme-light .mobile-dock button.selected{color:#e11d48!important}
+ .shell.theme-light .mobile-dock button:not(.selected) .atlas-icon{
+  opacity:1!important;filter:contrast(1.25) saturate(1.15)!important;
+ }
+ .shell.theme-light .mobile-dock button.selected .atlas-icon{filter:drop-shadow(0 0 5px rgba(225,29,72,.35))!important}
+}
