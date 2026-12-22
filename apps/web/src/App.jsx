@@ -1,6 +1,7 @@
 import React from 'react';
 import LiveClipper from './LiveClipper.jsx';
 import PatchManagerAdmin from './PatchManagerAdmin.jsx';
+import IpaSigner from './IpaSigner.jsx';
 import { ChevronRight,
   Activity, LayoutDashboard, Smartphone, RadioTower, Scissors, Users, FolderOpen,
   CreditCard, Settings, Menu, Bell, CircleHelp, Monitor, Eye, EyeOff, Home,
@@ -20,7 +21,8 @@ const navigation = [
   [FolderOpen, 'UNITY WORKSPACE'],
   [RadioTower, 'Gestión de LIVE'],
   [Scissors, 'LIVE Clipper'],
-  [CreditCard, 'Mi suscripción']
+  [CreditCard, 'Mi suscripción'],
+  [Smartphone, 'ALFRED IPA SIGNER']
 ];
 
 function AuthScreen({ onAuthenticated }) {
@@ -1799,7 +1801,7 @@ function App() {
       <section className="content">
         <div className="welcome-row dashboard-welcome"><div><p className="eyebrow">{user.role==='superadmin'?'CENTRO DE CONTROL':'MI ESPACIO'}</p><h1>{user.role!=='superadmin' && active==='VENTAS FREE FIRE' ? 'Venta de Archivos' : user.role!=='superadmin' && active==='VENTAS NEX POXY' ? 'Ventas Nex Poxy' : active}</h1></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'Sistema conectado':apiState==='checking'?'Comprobando sistema…':'Sistema sin conexión'}</div></div>
         {!hasAccess && active!=='Panel principal' && active!=='VENTAS FREE FIRE' && active!=='VENTAS NEX POXY' && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='PATCH MANAGER' && user.role==='superadmin' ? <PatchManagerAdmin API={API} token={localStorage.getItem('lbm_token') || ''}/> : active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore api={API}/>) : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? ((user.role==='superadmin'||unityAccess) ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='Panel principal'?<>
+        {active==='PATCH MANAGER' && user.role==='superadmin' ? <PatchManagerAdmin API={API} token={localStorage.getItem('lbm_token') || ''}/> : active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore api={API}/>) : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? ((user.role==='superadmin'||unityAccess) ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='ALFRED IPA SIGNER' ? <IpaSigner api={API} token={localStorage.getItem('lbm_token') || ''} isAdmin={user.role==='superadmin'}/> : active==='Panel principal'?<>
           <section className="alfred-hero" id="dashboard-hero">
             <div className="alfred-hero-copy">
               <span className="hero-tag"><i className="red-pulse"/> SISTEMA CONECTADO</span>

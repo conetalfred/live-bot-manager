@@ -5,6 +5,7 @@ import { checkDatabase, initializeDatabase, pool } from './db.js';
 import { hashPassword, verifyPassword, createToken, readToken } from './security.js';
 import { startLiveConnection, stopLiveConnection, getLiveRuntime } from './live.js';
 import { createUnityRouter } from './unity/mod-pipeline.js';
+import { createIpaSignerRouter } from './ipa-signer.js';
 import { randomUUID } from 'node:crypto';
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -200,6 +201,7 @@ app.get('/api/v1/unity/access', requireDatabase, authenticate, async (req, res, 
   } catch (error) { next(error); }
 });
 app.use('/api/v1/unity', requireDatabase, authenticate, requireUnitySubscription, createUnityRouter());
+app.use('/api/v1/ipa-signer', requireDatabase, createIpaSignerRouter({ authenticate, requireSuperadmin }));
 
 app.get('/api/v1/admin/overview', requireDatabase, authenticate, requireSuperadmin, async (_req, res, next) => {
   try {

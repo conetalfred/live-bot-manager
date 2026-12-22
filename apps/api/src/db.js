@@ -198,5 +198,44 @@ export async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS nex_poxy_media_active_idx ON nex_poxy_media(active, sort_order, id);
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS ipa_signer_plans (
+      id BIGSERIAL PRIMARY KEY,
+      code VARCHAR(40) NOT NULL UNIQUE,
+      name VARCHAR(100) NOT NULL,
+      description VARCHAR(1000),
+      duration_days INTEGER NOT NULL CHECK (duration_days BETWEEN 1 AND 3660),
+      price_usd NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (price_usd >= 0),
+      active BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS ipa_signer_activation_codes (
+      id BIGSERIAL PRIMARY KEY,
+      plan_id BIGINT NOT NULL REFERENCES ipa_signer_plans(id),
+      code_hash CHAR(64) NOT NULL UNIQUE,
+      user_email VARCHAR(255),
+      status VARCHAR(20) NOT NULL DEFAULT 'available' CHECK (status IN ('available','used','revoked')),
+      created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+      used_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+      used_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS ipa_signer_codes_status_idx ON ipa_signer_activation_codes(status, created_at DESC);
+    CREATE TABLE IF NOT EXISTS ipa_signer_activations (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      plan_id BIGINT NOT NULL REFERENCES ipa_signer_plans(id),
+      activation_code_id BIGINT NOT NULL UNIQUE REFERENCES ipa_signer_activation_codes(id),
+      udid VARCHAR(64) NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active','expired','suspended')),
+      starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ends_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS ipa_signer_activations_user_idx ON ipa_signer_activations(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS ipa_signer_activations_udid_idx ON ipa_signer_activations(udid, status, ends_at);
+  `);
   return true;
 }
