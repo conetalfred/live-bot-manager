@@ -1703,7 +1703,7 @@ function FreeFireStorefront() {
 }
 
 function App() {
-  const [theme, setTheme] = React.useState(() => { try { return localStorage.getItem('lbm_theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } });
+  const [theme, setTheme] = React.useState(() => { try { return localStorage.getItem('lbm_theme') || 'light'; } catch { return 'light'; } });
   const toggleTheme = () => setTheme(current => { const next = current === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('lbm_theme', next); } catch {} return next; });
   const [session, setSession] = React.useState(null);
   const [checkingSession, setCheckingSession] = React.useState(true);
@@ -1812,11 +1812,12 @@ function App() {
             <div className="alfred-hero-mark"><div className="hero-ring"><span className="atlas-icon atlas-0"/></div></div>
             
           </section>
-          <div id="dashboard-modules" className="section-heading alfred-section-heading"><div><h3>Ventas y Herramientas</h3></div><span className="section-count">03 Herramientas</span></div>
+          <div id="dashboard-modules" className="section-heading alfred-section-heading"><div><h3>Ventas y Herramientas</h3></div><span className="section-count">04 Herramientas</span></div>
           <div className="module-grid alfred-module-grid alfred-primary-grid">
             <article className="module-card alfred-module red-edge"><div className="module-icon red asset-icon"><img src="/assets/alfred_ios/icons/file_sales.webp" alt="Venta de archivos"/></div><div className="module-copy"><h4>Venta de Archivos</h4><p>Publica tus archivos de Free Fire, añade imágenes o videos de muestra y administra tus productos.</p><span className="state-pill is-active">TIENDA DIGITAL</span></div><button className="module-open" onClick={()=>setActive('VENTAS FREE FIRE')} aria-label="Abrir Venta de archivos"><ChevronRight/></button></article>
             <article className="module-card alfred-module gold-edge"><div className="module-icon gold asset-icon"><img src="/assets/alfred_ios/icons/nex_poxy_logo.webp" alt="NEX POXY"/></div><div className="module-copy"><h4>Ventas Nex Poxy</h4><p>Registra clientes, entrega IPA y KEY individuales, y controla ventas, renovaciones y duración del acceso.</p><span className="state-pill is-active">GESTIÓN DE KEY</span></div><button className="module-open" onClick={()=>setActive('VENTAS NEX POXY')} aria-label="Abrir Ventas NEX POXY"><ChevronRight/></button></article>
             <article className="module-card alfred-module silver-edge"><div className="module-icon silver asset-icon"><img src="/assets/alfred_ios/icons/unity.webp" alt="Unity"/></div><div className="module-copy"><h4>Unity Workspace</h4><p>Integra, compara, extrae y edita archivos de Unity desde el navegador.</p><span className="state-pill">UABEA WORKSPACE</span></div><button className="module-open" onClick={()=>setActive('UNITY WORKSPACE')} aria-label="Abrir Unity Workspace"><ChevronRight/></button></article>
+            <article className="module-card alfred-module violet-edge"><div className="module-icon violet asset-icon"><Smartphone size={25}/></div><div className="module-copy"><h4>ALFRED IPA SIGNER</h4><p>Firma y administra tus archivos IPA con las credenciales de distribución autorizadas.</p><span className="state-pill">IPA SIGNER</span></div><button className="module-open" onClick={()=>setActive('ALFRED IPA SIGNER')} aria-label="Abrir ALFRED IPA SIGNER"><ChevronRight/></button></article>
           </div>
           <div className="section-heading alfred-section-heading" style={{marginTop:'28px'}}><div><h3>Otros Módulos</h3></div><span className="section-count">04 Herramientas</span></div>
           <div className="module-grid alfred-module-grid alfred-secondary-grid">
