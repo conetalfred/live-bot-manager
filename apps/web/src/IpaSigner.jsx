@@ -62,6 +62,23 @@ export default function IpaSigner({ api, token, isAdmin }) {
       setNotice(result.message); setCode(''); await load();
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
+  async function changeActivation(item, status) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await request('/api/v1/ipa-signer/admin/activations/' + item.id + '/status', 'PATCH', { status });
+      setNotice(status === 'suspended' ? 'Activación suspendida.' : 'Activación reactivada.');
+      await load();
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+  async function revokeCode(item) {
+    if (!window.confirm('¿Revocar este código?')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await request('/api/v1/ipa-signer/admin/codes/' + item.id + '/revoke', 'PATCH', {});
+      setNotice('Código revocado.'); await load();
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+
   async function togglePlan(plan) {
     setBusy(true); setError(''); setNotice('');
     try {
