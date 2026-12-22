@@ -1703,7 +1703,7 @@ function FreeFireStorefront() {
 }
 
 function App() {
-  const [theme, setTheme] = React.useState(() => { try { return localStorage.getItem('lbm_theme') || 'light'; } catch { return 'light'; } });
+  const [theme, setTheme] = React.useState(() => { try { return localStorage.getItem('lbm_theme') || 'dark'; } catch { return 'dark'; } });
   const toggleTheme = () => setTheme(current => { const next = current === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('lbm_theme', next); } catch {} return next; });
   const [session, setSession] = React.useState(null);
   const [checkingSession, setCheckingSession] = React.useState(true);
