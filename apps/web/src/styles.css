@@ -1928,3 +1928,37 @@ footer button{color:#d96a72}
   filter:drop-shadow(0 3px 12px rgba(0,0,0,.65))!important;
  }
 }
+
+
+/* Registration storefront preview — real published products, compact and responsive */
+.auth-catalog{
+ width:100%;max-width:430px;margin:0 auto 18px;padding:16px;
+ box-sizing:border-box;border:1px solid rgba(255,105,128,.16);
+ border-radius:19px;background:linear-gradient(150deg,rgba(23,16,22,.94),rgba(12,11,16,.96));
+ box-shadow:0 14px 38px rgba(0,0,0,.2);
+}
+.auth-catalog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.auth-catalog-heading>div>span{font-size:8px;font-weight:800;letter-spacing:.2em;color:#ff7184}
+.auth-catalog-heading h2{margin:5px 0 4px;font-size:17px;line-height:1.2;letter-spacing:-.025em;color:#fff}
+.auth-catalog-heading p{margin:0;font-size:10px;line-height:1.5;color:#a69ba5}
+.auth-catalog-heading>b{flex:0 0 auto;padding:5px 8px;border:1px solid rgba(255,105,128,.18);border-radius:999px;color:#ff91a0;font-size:8px}
+.auth-catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.auth-catalog-item{min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#0a090d}
+.auth-catalog-media{height:82px;display:grid;place-items:center;overflow:hidden;background:#030303}
+.auth-catalog-media img,.auth-catalog-media video{width:100%;height:100%;object-fit:cover;display:block}
+.auth-catalog-media img[src*="logo.webp"]{width:52px;height:52px;object-fit:contain}
+.auth-catalog-info{display:grid;gap:5px;padding:9px}
+.auth-catalog-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f4edf2;font-size:10px}
+.auth-catalog-info span{color:#ff8797;font-size:9px;font-weight:700}
+.auth-catalog-more{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:11px;padding:9px;border:1px solid rgba(255,105,128,.2);border-radius:10px;background:rgba(198,24,56,.08);color:#ff8797;font-size:10px;font-weight:700}
+.auth-catalog-note{margin:10px 0 0;text-align:center;color:#928791;font-size:9px}
+@media(max-width:760px){
+ .auth-catalog{max-width:430px;margin:0 auto 15px;padding:13px;border-radius:17px}
+ .auth-catalog-heading h2{font-size:15px}
+ .auth-catalog-heading p{font-size:9px}
+ .auth-catalog-media{height:70px}
+ .auth-catalog-info{padding:8px}
+ .auth-catalog-info strong{font-size:9px}
+ .auth-catalog-info span{font-size:8px}
+ .auth-catalog-note{font-size:8px}
+}
