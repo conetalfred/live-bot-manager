@@ -80,7 +80,7 @@ function AuthScreen({ onAuthenticated }) {
     <div className="auth-side">
       <div className="auth-side-top"><span className={apiStatus === 'online' ? 'api-indicator online' : 'api-indicator'} /> {apiStatus === 'online' ? 'SISTEMA CONECTADO' : apiStatus === 'checking' ? 'CONECTANDO…' : 'SERVIDOR NO DISPONIBLE'}</div>
       <div className="auth-card">
-        <div className="auth-mobile-brand"><div className="brand-mark"><Activity /></div><b>Alfred <em>iOS</em></b></div>
+        <div className="auth-mobile-brand"><div className="brand-mark"><b>A</b></div><div><b>Alfred <em>iOS</em></b><small>LIVE BOT MANAGER</small></div></div>
         <div className="auth-overline">{mode === 'login' ? 'BIENVENIDO DE NUEVO' : 'EMPIEZA AHORA'}</div>
         <h2>{mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
         <p className="auth-subtitle">{mode === 'login' ? 'Ingresa tus datos para continuar.' : 'Regístrate para acceder a tu espacio de trabajo.'}</p>
