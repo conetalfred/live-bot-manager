@@ -38,6 +38,13 @@ function AuthScreen({ onAuthenticated }) {
   const [catalogExpanded, setCatalogExpanded] = React.useState(false);
   const [catalogLoading, setCatalogLoading] = React.useState(true);
   const [catalogError, setCatalogError] = React.useState(false);
+  const [catalogSlide, setCatalogSlide] = React.useState(0);
+
+  React.useEffect(() => {
+    if (previewProducts.length < 2) return;
+    const timer = setInterval(() => setCatalogSlide(current => (current + 1) % previewProducts.length), 3200);
+    return () => clearInterval(timer);
+  }, [previewProducts.length]);
 
   React.useEffect(() => {
     let alive = true;
@@ -96,20 +103,29 @@ function AuthScreen({ onAuthenticated }) {
       <div className="auth-mobile-hero"><div className="auth-mobile-emblem"><img src="/assets/alfred_ios/icons/logo.webp" alt="Logo oficial Alfred"/></div><div className="auth-mobile-eyebrow">ALFRED · TU CENTRO DE CONTROL</div><h1>Tu mundo digital.<br/><em>Bajo tu control.</em></h1><p>Tus herramientas, servicios y espacios de trabajo. Todo conectado en una sola plataforma.</p></div>
       <section className="auth-catalog" aria-label="Catálogo de productos">
         <div className="auth-catalog-heading"><div><span>ALFRED STORE</span><h2>Descubre nuestros productos</h2><p>Explora lo que tenemos disponible antes de crear tu cuenta.</p></div><b>{catalogLoading ? 'Cargando…' : `${previewProducts.length} ${previewProducts.length === 1 ? 'producto' : 'productos'}`}</b></div>
-        {catalogLoading ? <p className="auth-catalog-empty">Cargando catálogo…</p> : catalogError ? <p className="auth-catalog-empty">No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.</p> : previewProducts.length === 0 ? <p className="auth-catalog-empty">Próximamente encontrarás aquí nuestros productos.</p> : <div className={catalogExpanded ? 'auth-catalog-grid expanded' : 'auth-catalog-grid'}>
-          {(catalogExpanded ? previewProducts : previewProducts.slice(0, 4)).map(product => {
-            const preview = product.previews?.find(item => item?.url);
-            return <article className="auth-catalog-item" key={product.id}>
-              <div className="auth-catalog-media">
-                {preview?.kind === 'video'
-                  ? <video src={preview.url} muted playsInline preload="metadata"/>
-                  : preview?.url
-                    ? <img src={preview.url} alt={product.name} loading="lazy"/>
-                    : <img src="/assets/alfred_ios/icons/logo.webp" alt="" />}
-              </div>
-              <div className="auth-catalog-info"><strong>{product.name}</strong><span>{Number(product.price) > 0 ? 'US$ ' + Number(product.price).toFixed(2) : 'Consultar precio'}</span></div>
-            </article>;
-          })}
+        {catalogLoading ? <p className="auth-catalog-empty">Cargando catálogo…</p> : catalogError ? <p className="auth-catalog-empty">No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.</p> : previewProducts.length === 0 ? <p className="auth-catalog-empty">Próximamente encontrarás aquí nuestros productos.</p> : <div className="auth-carousel">
+          <div className="auth-carousel-window">
+            <div className="auth-carousel-track" style={{transform: `translateX(-${catalogSlide * 100}%)`}}>
+              {previewProducts.map(product => {
+                const preview = product.previews?.find(item => item?.url);
+                return <article className="auth-catalog-item auth-carousel-card" key={product.id}>
+                  <div className="auth-catalog-media">
+                    {preview?.kind === 'video'
+                      ? <video src={preview.url} muted playsInline autoPlay loop preload="metadata"/>
+                      : preview?.url
+                        ? <img src={preview.url} alt={product.name} loading="lazy"/>
+                        : <img src="/assets/alfred_ios/icons/logo.webp" alt="" />}
+                  </div>
+                  <div className="auth-catalog-info"><strong>{product.name}</strong><span>{Number(product.price) > 0 ? 'US$ ' + Number(product.price).toFixed(2) : 'Consultar precio'}</span></div>
+                </article>;
+              })}
+            </div>
+          </div>
+          {previewProducts.length > 1 && <div className="auth-carousel-controls">
+            <button type="button" aria-label="Producto anterior" onClick={() => setCatalogSlide(current => (current - 1 + previewProducts.length) % previewProducts.length)}>‹</button>
+            <div>{previewProducts.map((product,index) => <button type="button" key={product.id} aria-label={`Ver producto ${index+1}`} className={index === catalogSlide ? 'active' : ''} onClick={() => setCatalogSlide(index)}/>)}</div>
+            <button type="button" aria-label="Producto siguiente" onClick={() => setCatalogSlide(current => (current + 1) % previewProducts.length)}>›</button>
+          </div>}
         </div>}
         {previewProducts.length > 4 && <button type="button" className="auth-catalog-more" onClick={() => setCatalogExpanded(value => !value)}>{catalogExpanded ? 'Mostrar menos' : 'Ver todos los productos'} <ArrowRight size={14}/></button>}
         <p className="auth-catalog-note">Crea tu cuenta para continuar con tus compras.</p>
