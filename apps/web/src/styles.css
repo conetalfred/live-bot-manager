@@ -2051,3 +2051,38 @@ footer button{color:#d96a72}
  .dashboard-store-info strong{font-size:14px}
  .dashboard-store-info span{font-size:9px}
 }
+
+
+/* Store carousel integrated into the right side of the Alfred welcome hero */
+.alfred-hero .alfred-hero-mark{
+ position:absolute!important;right:3%!important;top:50%!important;transform:translateY(-50%)!important;
+ width:40%!important;min-width:0!important;height:78%!important;max-height:190px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ z-index:2!important;opacity:1!important;overflow:hidden!important;
+}
+.dashboard-store-hero{width:100%;height:100%;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.dashboard-store-hero-window{width:100%;height:100%;min-height:0;overflow:hidden;border-radius:13px}
+.dashboard-store-hero-track{display:flex;width:100%;height:100%;transition:transform .65s cubic-bezier(.22,.75,.25,1)}
+.dashboard-store-hero-slide{flex:0 0 100%;width:100%;height:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:5px;box-sizing:border-box}
+.dashboard-store-hero-media{width:100%;height:calc(100% - 27px);min-height:0;overflow:hidden;border-radius:12px;background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.12);box-shadow:0 5px 18px rgba(0,0,0,.25)}
+.dashboard-store-hero-media img,.dashboard-store-hero-media video{display:block;width:100%;height:100%;object-fit:contain}
+.dashboard-store-hero-slide strong{display:block;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:#fff;font-size:clamp(10px,1.3vw,14px);font-weight:750;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.dashboard-store-hero-controls{display:flex;align-items:center;justify-content:center;gap:12px;height:22px;color:#ffd4da;font-size:9px}
+.dashboard-store-hero-controls button{width:22px;height:22px;padding:0;border:1px solid rgba(255,90,112,.55);border-radius:50%;background:rgba(8,8,12,.78);color:#fff;font-size:16px;line-height:18px}
+.dashboard-store-hero-message{display:grid;place-items:center;width:100%;height:100%;color:#ffd4da;text-align:center;font-size:11px}
+@media(max-width:620px){
+ .alfred-hero .alfred-hero-mark{right:3%!important;top:50%!important;width:42%!important;height:72%!important;max-height:135px!important;min-width:0!important;transform:translateY(-50%)!important}
+ .dashboard-store-hero{gap:3px}
+ .dashboard-store-hero-window{border-radius:9px}
+ .dashboard-store-hero-slide{gap:4px;padding:2px}
+ .dashboard-store-hero-media{height:calc(100% - 20px);border-radius:8px}
+ .dashboard-store-hero-slide strong{font-size:9px;line-height:1.1}
+ .dashboard-store-hero-controls{height:17px;gap:7px;font-size:8px}
+ .dashboard-store-hero-controls button{width:17px;height:17px;font-size:13px;line-height:14px}
+}
+@media(max-width:380px){
+ .alfred-hero .alfred-hero-mark{width:39%!important;right:2%!important}
+ .alfred-hero-copy{max-width:62%!important}
+ .dashboard-store-hero-slide strong{font-size:8px}
+}
+.shell.theme-light .dashboard-store-hero-slide strong{color:#fff!important}
