@@ -116,7 +116,7 @@ function AuthScreen({ onAuthenticated }) {
                         ? <img src={preview.url} alt={product.name} loading="lazy"/>
                         : <img src="/assets/alfred_ios/icons/logo.webp" alt="" />}
                   </div>
-                  <div className="auth-catalog-info"><strong>{product.name}</strong><span>{Number(product.price) > 0 ? 'US$ ' + Number(product.price).toFixed(2) : 'Consultar precio'}</span></div>
+                  <div className="auth-catalog-info"><strong>{product.name}</strong></div>
                 </article>;
               })}
             </div>
