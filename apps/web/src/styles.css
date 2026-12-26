@@ -1765,3 +1765,96 @@ footer button{color:#d96a72}
  .auth-card{padding:23px 17px}
  .auth-card h2{font-size:26px}
 }
+
+
+/* ALFRED SIGN-IN — official brand mark and cinematic mobile welcome */
+.auth-logo-image{
+ width:54px;height:54px;flex:0 0 54px;object-fit:contain;
+ filter:drop-shadow(0 8px 22px rgba(239,35,67,.28));
+}
+.auth-brand{display:flex;align-items:center;gap:15px}
+.auth-mobile-hero{display:none}
+@media(max-width:760px){
+ .auth-shell{position:relative;overflow:hidden}
+ .auth-side{
+  position:relative;isolation:isolate;
+  justify-content:flex-start!important;
+  padding:86px 18px calc(68px + env(safe-area-inset-bottom))!important;
+  background:
+   radial-gradient(ellipse at 50% 13%,rgba(239,32,63,.24),transparent 34%),
+   radial-gradient(ellipse at 0% 52%,rgba(102,14,38,.13),transparent 40%),
+   linear-gradient(180deg,#10090e 0%,#09080c 62%,#07070a 100%)!important;
+ }
+ .auth-side:before{
+  content:"";position:absolute;z-index:-1;top:42px;left:50%;
+  width:310px;height:310px;transform:translateX(-50%);
+  border-radius:50%;border:1px solid rgba(255,75,99,.10);
+  box-shadow:0 0 0 28px rgba(255,75,99,.025),0 0 0 58px rgba(255,75,99,.018),0 0 95px rgba(229,22,57,.13);
+  pointer-events:none;
+ }
+ .auth-side-top{top:18px!important;right:16px!important;z-index:2}
+ .auth-mobile-hero{
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  width:100%;max-width:440px;margin:0 auto 26px;
+  animation:alfredIntro .75s cubic-bezier(.2,.75,.25,1) both;
+ }
+ .auth-mobile-emblem{
+  display:grid;place-items:center;width:106px;height:106px;margin:0 auto 17px;
+  border:1px solid rgba(255,100,120,.28);border-radius:31px;
+  background:linear-gradient(145deg,rgba(255,59,83,.16),rgba(31,12,20,.72));
+  box-shadow:0 16px 48px rgba(212,17,52,.2),inset 0 1px rgba(255,255,255,.1);
+ }
+ .auth-mobile-emblem img{
+  display:block;width:82px;height:82px;object-fit:contain;
+  filter:drop-shadow(0 8px 20px rgba(239,35,67,.3));
+ }
+ .auth-mobile-eyebrow{
+  margin:0 0 10px;color:#ff7587;font-size:9px;font-weight:800;
+  letter-spacing:.24em;
+ }
+ .auth-mobile-hero h1{
+  margin:0;color:#fff;font-size:clamp(31px,8vw,39px);
+  line-height:1.04;letter-spacing:-.055em;font-weight:800;
+ }
+ .auth-mobile-hero h1 em{font-style:normal;color:#ff536b}
+ .auth-mobile-hero p{
+  max-width:310px;margin:12px auto 0;color:#aaa0aa;
+  font-size:12px;line-height:1.65;
+ }
+ .auth-card{
+  position:relative;width:100%;max-width:440px;margin:0 auto;
+  padding:25px 22px 23px!important;border-radius:23px!important;
+  border:1px solid rgba(255,105,128,.19)!important;
+  background:linear-gradient(155deg,rgba(25,16,23,.97),rgba(12,11,16,.99))!important;
+  box-shadow:0 24px 70px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.045)!important;
+  animation:alfredCardIn .8s .08s cubic-bezier(.2,.75,.25,1) both;
+ }
+ .auth-card h2{font-size:30px!important}
+ .auth-overline{font-size:9px;letter-spacing:.2em}
+ .auth-subtitle{font-size:12px}
+ .field-label{font-size:12px}
+ .field-wrap{height:54px;border-radius:13px}
+ .field-wrap input{font-size:14px}
+ .auth-submit{min-height:56px;border-radius:13px;font-size:14px}
+ .auth-switch{font-size:12px}
+ .auth-bottom{position:static!important;margin:24px auto 0;text-align:center;line-height:1.7}
+}
+@media(max-width:390px){
+ .auth-side{padding-left:13px!important;padding-right:13px!important}
+ .auth-mobile-emblem{width:88px;height:88px;border-radius:26px;margin-bottom:14px}
+ .auth-mobile-emblem img{width:69px;height:69px}
+ .auth-mobile-hero h1{font-size:31px}
+ .auth-mobile-hero p{font-size:11px}
+ .auth-card{padding:22px 17px 20px!important}
+}
+@keyframes alfredIntro{
+ from{opacity:0;transform:translateY(18px) scale(.97)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes alfredCardIn{
+ from{opacity:0;transform:translateY(22px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){
+ .auth-mobile-hero,.auth-card{animation:none!important}
+}
