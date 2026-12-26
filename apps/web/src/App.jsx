@@ -1761,12 +1761,7 @@ function DashboardStoreCarousel() {
     let alive = true;
     fetch(API + '/api/v1/store/free-fire', { headers: { Accept: 'application/json' }, cache: 'no-store' })
       .then(response => response.ok ? response.json() : Promise.reject(new Error('catalog_unavailable')))
-      .then(data => {
-        if (alive) {
-          setProducts(Array.isArray(data.products) ? data.products : []);
-          setError(false);
-        }
-      })
+      .then(data => { if (alive) { setProducts(Array.isArray(data.products) ? data.products : []); setError(false); } })
       .catch(() => { if (alive) { setProducts([]); setError(true); } })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -1778,44 +1773,40 @@ function DashboardStoreCarousel() {
     return () => window.clearInterval(timer);
   }, [products.length]);
 
-  React.useEffect(() => {
-    if (slide >= products.length) setSlide(0);
-  }, [products.length, slide]);
+  React.useEffect(() => { if (slide >= products.length) setSlide(0); }, [products.length, slide]);
 
-  return <section className="dashboard-store" aria-label="Productos activos de Alfred Store">
-    <div className="dashboard-store-head">
-      <div><span>ALFRED STORE</span><h3>Productos destacados</h3></div>
-      {!loading && !error && <b>{products.length} {products.length === 1 ? 'producto activo' : 'productos activos'}</b>}
-    </div>
+  return <div className="dashboard-store-hero" aria-label="Productos activos de Alfred Store">
     {loading
-      ? <p className="dashboard-store-empty">Cargando productos…</p>
+      ? <span className="dashboard-store-hero-message">Cargando productos…</span>
       : error
-        ? <p className="dashboard-store-empty">No se pudo cargar el catálogo en este momento.</p>
+        ? <span className="dashboard-store-hero-message">Tienda no disponible</span>
         : products.length === 0
-          ? <p className="dashboard-store-empty">No hay productos activos publicados.</p>
-          : <div className="dashboard-store-window">
-              <div className="dashboard-store-track" style={{ transform: `translateX(-${slide * 100}%)` }}>
-                {products.map(product => {
-                  const preview = product.previews?.find(item => item?.url);
-                  return <article className="dashboard-store-card" key={product.id}>
-                    <div className="dashboard-store-media">
-                      {preview?.kind === 'video'
-                        ? <video src={preview.url} muted playsInline autoPlay loop preload="metadata"/>
-                        : preview?.url
-                          ? <img src={preview.url} alt={product.name} loading="lazy"/>
-                          : <img src="/assets/alfred_ios/icons/logo.webp" alt="Alfred Store"/>}
-                    </div>
-                    <div className="dashboard-store-info"><strong>{product.name}</strong><span>Disponible en Alfred Store</span></div>
-                  </article>;
-                })}
+          ? <span className="dashboard-store-hero-message">Próximamente</span>
+          : <>
+              <div className="dashboard-store-hero-window">
+                <div className="dashboard-store-hero-track" style={{ transform: `translateX(-${slide * 100}%)` }}>
+                  {products.map(product => {
+                    const preview = product.previews?.find(item => item?.url);
+                    return <article className="dashboard-store-hero-slide" key={product.id}>
+                      <div className="dashboard-store-hero-media">
+                        {preview?.kind === 'video'
+                          ? <video src={preview.url} muted playsInline autoPlay loop preload="metadata"/>
+                          : preview?.url
+                            ? <img src={preview.url} alt={product.name} loading="lazy"/>
+                            : <img src="/assets/alfred_ios/icons/logo.webp" alt="Alfred Store"/>}
+                      </div>
+                      <strong>{product.name}</strong>
+                    </article>;
+                  })}
+                </div>
               </div>
-              {products.length > 1 && <div className="dashboard-store-controls">
+              {products.length > 1 && <div className="dashboard-store-hero-controls">
                 <button type="button" aria-label="Producto anterior" onClick={() => setSlide(current => (current - 1 + products.length) % products.length)}>‹</button>
-                <div>{products.map((product,index) => <button type="button" key={product.id} aria-label={`Ver producto ${index + 1}`} className={index === slide ? 'active' : ''} onClick={() => setSlide(index)}/>)}</div>
+                <span>{slide + 1} / {products.length}</span>
                 <button type="button" aria-label="Producto siguiente" onClick={() => setSlide(current => (current + 1) % products.length)}>›</button>
               </div>}
-            </div>}
-  </section>;
+            </>}
+  </div>;
 }
 
 function App() {
@@ -1933,10 +1924,10 @@ function App() {
               <p>Tu centro de control para administrar tus herramientas.</p>
               <button className="explore-button" onClick={()=>document.getElementById('dashboard-modules')?.scrollIntoView({behavior:'smooth'})}>Explorar Módulos <ArrowRight size={18}/></button>
             </div>
-            <div className="alfred-hero-mark"><div className="hero-ring"><span className="atlas-icon atlas-0"/></div></div>
+            <div className="alfred-hero-mark"><DashboardStoreCarousel/></div>
             
           </section>
-          <DashboardStoreCarousel/>\n          <div id="dashboard-modules" className="section-heading alfred-section-heading"><div><h3>Ventas y Herramientas</h3></div><span className="section-count">04 Herramientas</span></div>
+          <div id="dashboard-modules" className="section-heading alfred-section-heading"><div><h3>Ventas y Herramientas</h3></div><span className="section-count">04 Herramientas</span></div>
           <div className="module-grid alfred-module-grid alfred-primary-grid">
             <article className="module-card alfred-module red-edge" role="button" tabIndex={0} onClick={()=>setActive('VENTAS FREE FIRE')} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setActive('VENTAS FREE FIRE');}}}><div className="module-icon red asset-icon"><img src="/assets/alfred_ios/icons/file_sales.webp" alt="Venta de archivos"/></div><div className="module-copy"><h4>Venta de Archivos</h4><p>Publica tus archivos de Free Fire, añade imágenes o videos de muestra y administra tus productos.</p><span className="state-pill is-active">TIENDA DIGITAL</span></div><button className="module-open" onClick={()=>setActive('VENTAS FREE FIRE')} aria-label="Abrir Venta de archivos"><ChevronRight/></button></article>
             <article className="module-card alfred-module gold-edge" role="button" tabIndex={0} onClick={()=>setActive('VENTAS NEX POXY')} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setActive('VENTAS NEX POXY');}}}><div className="module-icon gold asset-icon"><img src="/assets/alfred_ios/icons/nex_poxy_logo.webp" alt="NEX POXY"/></div><div className="module-copy"><h4>Ventas Nex Poxy</h4><p>Registra clientes, entrega IPA y KEY individuales, y controla ventas, renovaciones y duración del acceso.</p><span className="state-pill is-active">GESTIÓN DE KEY</span></div><button className="module-open" onClick={()=>setActive('VENTAS NEX POXY')} aria-label="Abrir Ventas NEX POXY"><ChevronRight/></button></article>
