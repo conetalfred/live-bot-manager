@@ -1751,61 +1751,77 @@ function FreeFireStorefront() {
   </div></main>;
 }
 
-function DashboardStoreCarousel() {
-  const [products, setProducts] = React.useState([]);
+function DashboardStoreCarousel({ onSelect }) {
+  const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState(false);
   const [slide, setSlide] = React.useState(0);
 
   React.useEffect(() => {
     let alive = true;
-    fetch(API + '/api/v1/store/free-fire', { headers: { Accept: 'application/json' }, cache: 'no-store' })
-      .then(response => response.ok ? response.json() : Promise.reject(new Error('catalog_unavailable')))
-      .then(data => { if (alive) { setProducts(Array.isArray(data.products) ? data.products : []); setError(false); } })
-      .catch(() => { if (alive) { setProducts([]); setError(true); } })
-      .finally(() => { if (alive) setLoading(false); });
+    const load = async () => {
+      const requests = [
+        fetch(API + '/api/v1/store/free-fire').then(r => r.ok ? r.json() : Promise.reject()),
+        fetch(API + '/api/v1/store/nex-poxy').then(r => r.ok ? r.json() : Promise.reject()),
+        fetch(API + '/api/v1/plans').then(r => r.ok ? r.json() : Promise.reject()),
+        fetch(API + '/api/v1/ipa-signer/plans').then(r => r.ok ? r.json() : Promise.reject())
+      ];
+      const results = await Promise.allSettled(requests);
+      if (!alive) return;
+      const next = [];
+      const freeFire = results[0].status === 'fulfilled' ? results[0].value.products || [] : [];
+      freeFire.forEach(product => {
+        const preview = product.previews?.find(item => item?.url);
+        next.push({ id:'file-'+product.id, title:product.name, type:preview?.kind || 'image', image:preview?.url || '', target:'VENTAS FREE FIRE', group:'VENTA DE ARCHIVOS' });
+      });
+      const nex = results[1].status === 'fulfilled' ? results[1].value.media || [] : [];
+      nex.forEach(media => next.push({ id:'nex-'+media.id, title:media.caption || 'NEX POXY · COMBO COMPLETO', type:media.media_kind, image:media.url, target:'VENTAS NEX POXY', group:'NEX POXY' }));
+      const unityPlans = results[2].status === 'fulfilled' ? results[2].value.plans || [] : [];
+      unityPlans.filter(plan => plan.unity_enabled).forEach(plan => next.push({ id:'unity-'+plan.code, title:plan.name, type:'unity', image:'', target:'UNITY WORKSPACE', group:'UNITY WORKSPACE' }));
+      const ipaPlans = results[3].status === 'fulfilled' ? results[3].value.plans || [] : [];
+      ipaPlans.forEach(plan => next.push({ id:'ipa-'+plan.id, title:plan.name, type:'ipa', image:'', target:'ALFRED IPA SIGNER', group:'ALFRED IPA SIGNER' }));
+      setItems(next);
+      setLoading(false);
+    };
+    load().catch(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);
 
   React.useEffect(() => {
-    if (products.length < 2) return;
-    const timer = window.setInterval(() => setSlide(current => (current + 1) % products.length), 3200);
+    if (items.length < 2) return;
+    const timer = window.setInterval(() => setSlide(current => (current + 1) % items.length), 3200);
     return () => window.clearInterval(timer);
-  }, [products.length]);
+  }, [items.length]);
+  React.useEffect(() => { if (slide >= items.length) setSlide(0); }, [items.length, slide]);
 
-  React.useEffect(() => { if (slide >= products.length) setSlide(0); }, [products.length, slide]);
-
-  return <div className="dashboard-store-hero" aria-label="Productos activos de Alfred Store">
+  const current = items[slide];
+  return <div className="dashboard-store-hero" aria-label="Productos y servicios activos de Alfred">
     {loading
-      ? <span className="dashboard-store-hero-message">Cargando productos…</span>
-      : error
-        ? <span className="dashboard-store-hero-message">Tienda no disponible</span>
-        : products.length === 0
-          ? <span className="dashboard-store-hero-message">Próximamente</span>
-          : <>
-              <div className="dashboard-store-hero-window">
-                <div className="dashboard-store-hero-track" style={{ transform: `translateX(-${slide * 100}%)` }}>
-                  {products.map(product => {
-                    const preview = product.previews?.find(item => item?.url);
-                    return <article className="dashboard-store-hero-slide" key={product.id}>
-                      <div className="dashboard-store-hero-media">
-                        {preview?.kind === 'video'
-                          ? <video src={preview.url} muted playsInline autoPlay loop preload="metadata"/>
-                          : preview?.url
-                            ? <img src={preview.url} alt={product.name} loading="lazy"/>
-                            : <img src="/assets/alfred_ios/icons/logo.webp" alt="Alfred Store"/>}
-                      </div>
-                      <strong>{product.name}</strong>
-                    </article>;
-                  })}
-                </div>
+      ? <span className="dashboard-store-hero-message">Cargando catálogo…</span>
+      : !items.length
+        ? <span className="dashboard-store-hero-message">Explora las herramientas Alfred</span>
+        : <>
+            <div className="dashboard-store-hero-window">
+              <div className="dashboard-store-hero-track" style={{ transform: `translateX(-${slide * 100}%)` }}>
+                {items.map(item => <button type="button" className="dashboard-store-hero-slide" key={item.id} onClick={() => onSelect?.(item.target)} aria-label={`Ver todos: ${item.group}`}>
+                  <div className="dashboard-store-hero-media">
+                    {item.type === 'video'
+                      ? <video src={item.image} muted playsInline autoPlay loop preload="metadata"/>
+                      : item.image
+                        ? <img src={item.image} alt={item.title} loading="lazy"/>
+                        : <span className={'dashboard-store-hero-fallback '+(item.type==='unity'?'unity':'service')}>{item.type==='unity'?'◆':item.type==='ipa'?'IPA':item.group==='NEX POXY'?'N':'A'}</span>}
+                  </div>
+                  <span className="dashboard-store-hero-group">{item.group}</span>
+                  <strong>{item.title}</strong>
+                </button>)}
               </div>
-              {products.length > 1 && <div className="dashboard-store-hero-controls">
-                <button type="button" aria-label="Producto anterior" onClick={() => setSlide(current => (current - 1 + products.length) % products.length)}>‹</button>
-                <span>{slide + 1} / {products.length}</span>
-                <button type="button" aria-label="Producto siguiente" onClick={() => setSlide(current => (current + 1) % products.length)}>›</button>
-              </div>}
-            </>}
+            </div>
+            {items.length > 1 && <div className="dashboard-store-hero-controls">
+              <button type="button" aria-label="Anterior" onClick={() => setSlide(current => (current - 1 + items.length) % items.length)}>‹</button>
+              <span>{slide + 1} / {items.length}</span>
+              <button type="button" aria-label="Siguiente" onClick={() => setSlide(current => (current + 1) % items.length)}>›</button>
+            </div>}
+            {current && <span className="dashboard-store-hero-hint">Toca para ver todos</span>}
+          </>}
   </div>;
 }
 
@@ -1924,7 +1940,7 @@ function App() {
               <p>Tu centro de control para administrar tus herramientas.</p>
               <button className="explore-button" onClick={()=>document.getElementById('dashboard-modules')?.scrollIntoView({behavior:'smooth'})}>Explorar Módulos <ArrowRight size={18}/></button>
             </div>
-            <div className="alfred-hero-mark"><DashboardStoreCarousel/></div>
+            <div className="alfred-hero-mark"><DashboardStoreCarousel onSelect={setActive}/></div>
             
           </section>
           <div id="dashboard-modules" className="section-heading alfred-section-heading"><div><h3>Ventas y Herramientas</h3></div><span className="section-count">04 Herramientas</span></div>
