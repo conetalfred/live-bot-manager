@@ -1858,3 +1858,60 @@ footer button{color:#d96a72}
 @media(prefers-reduced-motion:reduce){
  .auth-mobile-hero,.auth-card{animation:none!important}
 }
+
+
+/* ALFRED AUTH — premium compact composition refinement */
+@media(max-width:760px){
+ .auth-side{
+  padding-top:78px!important;
+  padding-bottom:calc(28px + env(safe-area-inset-bottom))!important;
+  background:
+   radial-gradient(ellipse at 50% 12%,rgba(195,20,49,.17),transparent 38%),
+   linear-gradient(180deg,#100a10 0%,#09080c 58%,#08070a 100%)!important;
+ }
+ .auth-side:before{
+  top:24px!important;width:250px!important;height:250px!important;
+  border-color:rgba(255,75,99,.075)!important;
+  box-shadow:0 0 0 22px rgba(255,75,99,.018),0 0 0 46px rgba(255,75,99,.012),0 0 72px rgba(229,22,57,.09)!important;
+ }
+ .auth-mobile-hero{margin-bottom:20px!important}
+ .auth-mobile-emblem{
+  width:78px!important;height:78px!important;border-radius:23px!important;
+  margin-bottom:13px!important;
+  background:linear-gradient(145deg,rgba(255,59,83,.13),rgba(31,12,20,.62))!important;
+  box-shadow:0 10px 30px rgba(212,17,52,.15),inset 0 1px rgba(255,255,255,.09)!important;
+ }
+ .auth-mobile-emblem img{width:62px!important;height:62px!important}
+ .auth-mobile-eyebrow{font-size:8px!important;letter-spacing:.22em!important;margin-bottom:8px!important}
+ .auth-mobile-hero h1{
+  font-size:clamp(29px,7.6vw,35px)!important;
+  line-height:1.06!important;letter-spacing:-.045em!important;
+ }
+ .auth-mobile-hero p{
+  max-width:300px!important;margin-top:9px!important;
+  font-size:11px!important;line-height:1.5!important;color:#9f96a0!important;
+ }
+ .auth-card{
+  max-width:430px!important;padding:22px 21px 20px!important;
+  border-radius:21px!important;
+  background:linear-gradient(150deg,rgba(24,16,23,.985),rgba(12,11,16,.99))!important;
+  border-color:rgba(255,105,128,.16)!important;
+  box-shadow:0 18px 52px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.045)!important;
+ }
+ .auth-card h2{font-size:28px!important;margin-top:9px!important}
+ .auth-subtitle{margin-bottom:18px!important}
+ .field-label{margin:13px 0!important}
+ .field-wrap{height:50px!important;margin-top:7px!important}
+ .auth-submit{min-height:52px!important;margin-top:13px!important}
+ .auth-switch{margin-top:17px!important}
+ .auth-divider{margin:19px 0 12px!important}
+ .auth-terms{font-size:9px!important}
+ .auth-bottom{margin-top:17px!important;font-size:8px!important}
+}
+@media(max-width:390px){
+ .auth-side{padding-top:74px!important}
+ .auth-mobile-emblem{width:70px!important;height:70px!important}
+ .auth-mobile-emblem img{width:56px!important;height:56px!important}
+ .auth-mobile-hero h1{font-size:29px!important}
+ .auth-card{padding:20px 17px 18px!important}
+}
