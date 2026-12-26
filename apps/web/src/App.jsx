@@ -66,7 +66,7 @@ function AuthScreen({ onAuthenticated }) {
 
   return <div className="auth-shell">
     <div className="auth-visual">
-      <div className="auth-brand"><div className="brand-mark"><b>A</b></div><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div>
+      <div className="auth-brand"><img className="auth-logo-image" src="/assets/alfred_ios/icons/logo.webp" alt="Alfred"/><div><b>Alfred <em>iOS</em></b><span>LIVE BOT MANAGER</span></div></div>
       <div className="auth-copy">
         <div className="auth-kicker"><span className="live-pulse" /> ALFRED iOS · ACCESO A LA PLATAFORMA</div>
         <h1>Administra tu plataforma.<br/><em>Todo en un solo lugar.</em></h1>
@@ -79,8 +79,8 @@ function AuthScreen({ onAuthenticated }) {
     </div>
     <div className="auth-side">
       <div className="auth-side-top"><span className={apiStatus === 'online' ? 'api-indicator online' : 'api-indicator'} /> {apiStatus === 'online' ? 'SISTEMA CONECTADO' : apiStatus === 'checking' ? 'CONECTANDO…' : 'SERVIDOR NO DISPONIBLE'}</div>
+      <div className="auth-mobile-hero"><div className="auth-mobile-emblem"><img src="/assets/alfred_ios/icons/logo.webp" alt="Logo oficial Alfred"/></div><div className="auth-mobile-eyebrow">TU PLATAFORMA · TU CONTROL</div><h1>Todo Alfred.<br/><em>En un solo lugar.</em></h1><p>Accede a tus herramientas y gestiona tu espacio desde cualquier lugar.</p></div>
       <div className="auth-card">
-        <div className="auth-mobile-brand"><div className="brand-mark"><b>A</b></div><div><b>Alfred <em>iOS</em></b><small>LIVE BOT MANAGER</small></div></div>
         <div className="auth-overline">{mode === 'login' ? 'BIENVENIDO DE NUEVO' : 'EMPIEZA AHORA'}</div>
         <h2>{mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
         <p className="auth-subtitle">{mode === 'login' ? 'Ingresa tus datos para continuar.' : 'Regístrate para acceder a tu espacio de trabajo.'}</p>
