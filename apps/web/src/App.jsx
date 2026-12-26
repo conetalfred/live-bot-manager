@@ -79,7 +79,7 @@ function AuthScreen({ onAuthenticated }) {
     </div>
     <div className="auth-side">
       <div className="auth-side-top"><span className={apiStatus === 'online' ? 'api-indicator online' : 'api-indicator'} /> {apiStatus === 'online' ? 'SISTEMA CONECTADO' : apiStatus === 'checking' ? 'CONECTANDO…' : 'SERVIDOR NO DISPONIBLE'}</div>
-      <div className="auth-mobile-hero"><div className="auth-mobile-emblem"><img src="/assets/alfred_ios/icons/logo.webp" alt="Logo oficial Alfred"/></div><div className="auth-mobile-eyebrow">TU PLATAFORMA · TU CONTROL</div><h1>Todo Alfred.<br/><em>En un solo lugar.</em></h1><p>Accede a tus herramientas y gestiona tu espacio desde cualquier lugar.</p></div>
+      <div className="auth-mobile-hero"><div className="auth-mobile-emblem"><img src="/assets/alfred_ios/icons/logo.webp" alt="Logo oficial Alfred"/></div><div className="auth-mobile-eyebrow">ALFRED · TU CENTRO DE CONTROL</div><h1>Tu mundo digital.<br/><em>Bajo tu control.</em></h1><p>Tus herramientas, servicios y espacios de trabajo. Todo conectado en una sola plataforma.</p></div>
       <div className="auth-card">
         <div className="auth-overline">{mode === 'login' ? 'BIENVENIDO DE NUEVO' : 'EMPIEZA AHORA'}</div>
         <h2>{mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
