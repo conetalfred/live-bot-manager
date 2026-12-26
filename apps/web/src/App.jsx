@@ -1756,6 +1756,11 @@ function App() {
   const toggleTheme = () => setTheme(current => { const next = current === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('lbm_theme', next); } catch {} return next; });
   const [session, setSession] = React.useState(null);
   const [checkingSession, setCheckingSession] = React.useState(true);
+  const [showEntryLoader, setShowEntryLoader] = React.useState(true);
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setShowEntryLoader(false), 1300);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [active, setActive] = React.useState('Panel principal');
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [dockSearchOpen, setDockSearchOpen] = React.useState(false);
@@ -1832,8 +1837,8 @@ function App() {
   }
   function logout() { localStorage.removeItem('lbm_token'); setSession(null); setActive('Panel principal'); }
 
+  if (showEntryLoader || checkingSession) return <div className="entry-loader" role="status" aria-label="Cargando Alfred"><div className="entry-loader-mark"><img src="/assets/alfred_ios/icons/logo.webp" alt="A"/></div><div className="entry-loader-track"><span/></div><p>ALFRED · LIVE BOT MANAGER</p></div>;
   if (window.location.pathname.replace(/\/$/, '') === '/tienda') return <FreeFireStorefront/>;
-  if (checkingSession) return <div className="auth-shell"><div className="auth-side"><div className="auth-card"><div className="auth-overline">LIVE BOT MANAGER</div><h2>Comprobando tu sesión</h2><p className="auth-subtitle">Estamos verificando tu acceso seguro.</p></div></div></div>;
   if (!session) return <AuthScreen onAuthenticated={setSession}/>;
 
   const user = session.user || {};
