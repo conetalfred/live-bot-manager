@@ -127,7 +127,6 @@ function AuthScreen({ onAuthenticated }) {
             <button type="button" aria-label="Producto siguiente" onClick={() => setCatalogSlide(current => (current + 1) % previewProducts.length)}>›</button>
           </div>}
         </div>}
-        {previewProducts.length > 4 && <button type="button" className="auth-catalog-more" onClick={() => setCatalogExpanded(value => !value)}>{catalogExpanded ? 'Mostrar menos' : 'Ver todos los productos'} <ArrowRight size={14}/></button>}
         <p className="auth-catalog-note">Crea tu cuenta para continuar con tus compras.</p>
       </section>
       <div className="auth-card">
