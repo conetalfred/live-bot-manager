@@ -1578,3 +1578,42 @@ footer button{color:#d96a72}
 .shell:not(.theme-light) .ipa-gbox-pill{background:#111d30!important;border-color:#344b6b!important;color:#8fc9ff!important}
 .shell.theme-light .ipa-gbox-shell{background:#fff!important;color:#202938!important}
 .shell.theme-light .ipa-gbox-header{background:#fff!important}
+
+
+/* Keep the Free Fire product editor inside the phone viewport. */
+@media(max-width:760px){
+ .shell .admin-section,.shell .sales-console,.shell .catalog-card,
+ .shell .catalog-card .sales-card-heading{min-width:0;max-width:100%}
+ .shell .catalog-card{overflow:hidden}
+ .shell .catalog-card .admin-table-scroll{
+  display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;
+  overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;touch-action:pan-x pan-y;
+ }
+ .shell .catalog-card .admin-table{
+  width:900px;min-width:900px;max-width:none;table-layout:fixed;
+ }
+ .shell .catalog-card .admin-table th:nth-child(1),
+ .shell .catalog-card .admin-table td:nth-child(1){width:150px}
+ .shell .catalog-card .admin-table th:nth-child(2),
+ .shell .catalog-card .admin-table td:nth-child(2){width:210px}
+ .shell .catalog-card .admin-table th:nth-child(3),
+ .shell .catalog-card .admin-table td:nth-child(3){width:95px}
+ .shell .catalog-card .admin-table th:nth-child(4),
+ .shell .catalog-card .admin-table td:nth-child(4){width:75px}
+ .shell .catalog-card .admin-table th:nth-child(5),
+ .shell .catalog-card .admin-table td:nth-child(5){width:250px}
+ .shell .catalog-card .admin-table th:nth-child(6),
+ .shell .catalog-card .admin-table td:nth-child(6){width:100px}
+ .shell .catalog-card .admin-table td{vertical-align:top;overflow-wrap:anywhere}
+ .shell .catalog-card .admin-table td input:not([type="checkbox"]){
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+ }
+ .shell .product-create-card,.shell .product-create-card .product-form-grid{
+  box-sizing:border-box;min-width:0;max-width:100%;
+ }
+ .shell .product-create-card .product-form-grid>*,
+ .shell .product-create-card label{min-width:0;max-width:100%}
+ .shell .product-create-card input[type="file"],
+ .shell .product-create-card textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+}
