@@ -1617,3 +1617,43 @@ footer button{color:#d96a72}
  .shell .product-create-card input[type="file"],
  .shell .product-create-card textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
 }
+
+
+/* Free Fire catalog editor: turn each product into a phone-friendly card.
+   No horizontal scrolling is required to edit any field on small screens. */
+@media(max-width:760px){
+ .shell .freefire-console .catalog-card{box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden}
+ .shell .freefire-console .catalog-card .admin-table-scroll{
+  display:block;width:100%;max-width:100%;overflow:visible!important;
+  touch-action:auto;-webkit-overflow-scrolling:auto;
+ }
+ .shell .freefire-console .catalog-card .admin-table{
+  display:block;width:100%!important;min-width:0!important;max-width:100%!important;
+  table-layout:auto!important;border-collapse:separate;border-spacing:0;
+ }
+ .shell .freefire-console .catalog-card .admin-table thead{display:none}
+ .shell .freefire-console .catalog-card .admin-table tbody{display:grid;gap:12px;width:100%}
+ .shell .freefire-console .catalog-card .admin-table tbody tr.product-admin-row{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:0;width:100%;
+  box-sizing:border-box;padding:8px 12px;border:1px solid var(--border,#334155);
+  border-radius:14px;background:var(--panel,#111827);overflow:hidden;
+ }
+ .shell .freefire-console .catalog-card .admin-table tbody tr.product-admin-row td{
+  display:grid;grid-template-columns:minmax(92px,30%) minmax(0,1fr);
+  align-items:center;gap:10px;width:100%;min-width:0;box-sizing:border-box;
+  padding:10px 0;border:0;border-bottom:1px solid var(--border,#334155);
+  white-space:normal;overflow-wrap:anywhere;
+ }
+ .shell .freefire-console .catalog-card .admin-table tbody tr.product-admin-row td:last-child{border-bottom:0}
+ .shell .freefire-console .catalog-card .admin-table tbody tr.product-admin-row td:before{
+  content:attr(data-label);font-size:12px;font-weight:750;color:var(--muted,#94a3b8);
+ }
+ .shell .freefire-console .catalog-card .admin-table tbody tr.product-admin-row td input:not([type="checkbox"]){
+  display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+ }
+ .shell .freefire-console .catalog-card .admin-table tbody tr.product-admin-row td input[type="file"]{
+  font-size:11px;overflow:hidden;
+ }
+ .shell .freefire-console .catalog-card .admin-table tbody tr.product-admin-row td input[type="checkbox"]{justify-self:start}
+ .shell .freefire-console .catalog-card .admin-table tbody tr.product-admin-row td button{width:100%;min-width:0}
+}
