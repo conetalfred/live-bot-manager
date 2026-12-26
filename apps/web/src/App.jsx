@@ -34,6 +34,17 @@ function AuthScreen({ onAuthenticated }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [apiStatus, setApiStatus] = React.useState('checking');
+  const [previewProducts, setPreviewProducts] = React.useState([]);
+  const [catalogExpanded, setCatalogExpanded] = React.useState(false);
+
+  React.useEffect(() => {
+    let alive = true;
+    fetch(API + '/api/v1/store/free-fire')
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('catalog_unavailable')))
+      .then(data => { if (alive) setPreviewProducts(Array.isArray(data.products) ? data.products : []); })
+      .catch(() => { if (alive) setPreviewProducts([]); });
+    return () => { alive = false; };
+  }, []);
 
   React.useEffect(() => {
     if (!API) { setApiStatus('missing'); return; }
@@ -80,6 +91,26 @@ function AuthScreen({ onAuthenticated }) {
     <div className="auth-side">
       <div className="auth-side-top"><span className={apiStatus === 'online' ? 'api-indicator online' : 'api-indicator'} /> {apiStatus === 'online' ? 'SISTEMA CONECTADO' : apiStatus === 'checking' ? 'CONECTANDO…' : 'SERVIDOR NO DISPONIBLE'}</div>
       <div className="auth-mobile-hero"><div className="auth-mobile-emblem"><img src="/assets/alfred_ios/icons/logo.webp" alt="Logo oficial Alfred"/></div><div className="auth-mobile-eyebrow">ALFRED · TU CENTRO DE CONTROL</div><h1>Tu mundo digital.<br/><em>Bajo tu control.</em></h1><p>Tus herramientas, servicios y espacios de trabajo. Todo conectado en una sola plataforma.</p></div>
+      {mode === 'register' && previewProducts.length > 0 && <section className="auth-catalog" aria-label="Catálogo de productos">
+        <div className="auth-catalog-heading"><div><span>ALFRED STORE</span><h2>Descubre nuestros productos</h2><p>Explora lo que tenemos disponible antes de crear tu cuenta.</p></div><b>{previewProducts.length} {previewProducts.length === 1 ? 'producto' : 'productos'}</b></div>
+        <div className={catalogExpanded ? 'auth-catalog-grid expanded' : 'auth-catalog-grid'}>
+          {(catalogExpanded ? previewProducts : previewProducts.slice(0, 4)).map(product => {
+            const preview = product.previews?.find(item => item?.url);
+            return <article className="auth-catalog-item" key={product.id}>
+              <div className="auth-catalog-media">
+                {preview?.kind === 'video'
+                  ? <video src={preview.url} muted playsInline preload="metadata"/>
+                  : preview?.url
+                    ? <img src={preview.url} alt={product.name} loading="lazy"/>
+                    : <img src="/assets/alfred_ios/icons/logo.webp" alt="" />}
+              </div>
+              <div className="auth-catalog-info"><strong>{product.name}</strong><span>{Number(product.price) > 0 ? 'US$ ' + Number(product.price).toFixed(2) : 'Consultar precio'}</span></div>
+            </article>;
+          })}
+        </div>
+        {previewProducts.length > 4 && <button type="button" className="auth-catalog-more" onClick={() => setCatalogExpanded(value => !value)}>{catalogExpanded ? 'Mostrar menos' : 'Ver todos los productos'} <ArrowRight size={14}/></button>}
+        <p className="auth-catalog-note">Crea tu cuenta para continuar con tus compras.</p>
+      </section>}
       <div className="auth-card">
         <div className="auth-overline">{mode === 'login' ? 'BIENVENIDO DE NUEVO' : 'EMPIEZA AHORA'}</div>
         <h2>{mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
