@@ -1751,6 +1751,73 @@ function FreeFireStorefront() {
   </div></main>;
 }
 
+function DashboardStoreCarousel() {
+  const [products, setProducts] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(false);
+  const [slide, setSlide] = React.useState(0);
+
+  React.useEffect(() => {
+    let alive = true;
+    fetch(API + '/api/v1/store/free-fire', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('catalog_unavailable')))
+      .then(data => {
+        if (alive) {
+          setProducts(Array.isArray(data.products) ? data.products : []);
+          setError(false);
+        }
+      })
+      .catch(() => { if (alive) { setProducts([]); setError(true); } })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+
+  React.useEffect(() => {
+    if (products.length < 2) return;
+    const timer = window.setInterval(() => setSlide(current => (current + 1) % products.length), 3200);
+    return () => window.clearInterval(timer);
+  }, [products.length]);
+
+  React.useEffect(() => {
+    if (slide >= products.length) setSlide(0);
+  }, [products.length, slide]);
+
+  return <section className="dashboard-store" aria-label="Productos activos de Alfred Store">
+    <div className="dashboard-store-head">
+      <div><span>ALFRED STORE</span><h3>Productos destacados</h3></div>
+      {!loading && !error && <b>{products.length} {products.length === 1 ? 'producto activo' : 'productos activos'}</b>}
+    </div>
+    {loading
+      ? <p className="dashboard-store-empty">Cargando productos…</p>
+      : error
+        ? <p className="dashboard-store-empty">No se pudo cargar el catálogo en este momento.</p>
+        : products.length === 0
+          ? <p className="dashboard-store-empty">No hay productos activos publicados.</p>
+          : <div className="dashboard-store-window">
+              <div className="dashboard-store-track" style={{ transform: `translateX(-${slide * 100}%)` }}>
+                {products.map(product => {
+                  const preview = product.previews?.find(item => item?.url);
+                  return <article className="dashboard-store-card" key={product.id}>
+                    <div className="dashboard-store-media">
+                      {preview?.kind === 'video'
+                        ? <video src={preview.url} muted playsInline autoPlay loop preload="metadata"/>
+                        : preview?.url
+                          ? <img src={preview.url} alt={product.name} loading="lazy"/>
+                          : <img src="/assets/alfred_ios/icons/logo.webp" alt="Alfred Store"/>}
+                    </div>
+                    <div className="dashboard-store-info"><strong>{product.name}</strong><span>Disponible en Alfred Store</span></div>
+                  </article>;
+                })}
+              </div>
+              {products.length > 1 && <div className="dashboard-store-controls">
+                <button type="button" aria-label="Producto anterior" onClick={() => setSlide(current => (current - 1 + products.length) % products.length)}>‹</button>
+                <div>{products.map((product,index) => <button type="button" key={product.id} aria-label={`Ver producto ${index + 1}`} className={index === slide ? 'active' : ''} onClick={() => setSlide(index)}/>)}</div>
+                <button type="button" aria-label="Producto siguiente" onClick={() => setSlide(current => (current + 1) % products.length)}>›</button>
+              </div>}
+            </div>}
+  </section>;
+}
+
 function App() {
   const [theme, setTheme] = React.useState(() => { try { return localStorage.getItem('lbm_theme') || 'dark'; } catch { return 'dark'; } });
   const toggleTheme = () => setTheme(current => { const next = current === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('lbm_theme', next); } catch {} return next; });
@@ -1869,7 +1936,7 @@ function App() {
             <div className="alfred-hero-mark"><div className="hero-ring"><span className="atlas-icon atlas-0"/></div></div>
             
           </section>
-          <div id="dashboard-modules" className="section-heading alfred-section-heading"><div><h3>Ventas y Herramientas</h3></div><span className="section-count">04 Herramientas</span></div>
+          <DashboardStoreCarousel/>\n          <div id="dashboard-modules" className="section-heading alfred-section-heading"><div><h3>Ventas y Herramientas</h3></div><span className="section-count">04 Herramientas</span></div>
           <div className="module-grid alfred-module-grid alfred-primary-grid">
             <article className="module-card alfred-module red-edge" role="button" tabIndex={0} onClick={()=>setActive('VENTAS FREE FIRE')} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setActive('VENTAS FREE FIRE');}}}><div className="module-icon red asset-icon"><img src="/assets/alfred_ios/icons/file_sales.webp" alt="Venta de archivos"/></div><div className="module-copy"><h4>Venta de Archivos</h4><p>Publica tus archivos de Free Fire, añade imágenes o videos de muestra y administra tus productos.</p><span className="state-pill is-active">TIENDA DIGITAL</span></div><button className="module-open" onClick={()=>setActive('VENTAS FREE FIRE')} aria-label="Abrir Venta de archivos"><ChevronRight/></button></article>
             <article className="module-card alfred-module gold-edge" role="button" tabIndex={0} onClick={()=>setActive('VENTAS NEX POXY')} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setActive('VENTAS NEX POXY');}}}><div className="module-icon gold asset-icon"><img src="/assets/alfred_ios/icons/nex_poxy_logo.webp" alt="NEX POXY"/></div><div className="module-copy"><h4>Ventas Nex Poxy</h4><p>Registra clientes, entrega IPA y KEY individuales, y controla ventas, renovaciones y duración del acceso.</p><span className="state-pill is-active">GESTIÓN DE KEY</span></div><button className="module-open" onClick={()=>setActive('VENTAS NEX POXY')} aria-label="Abrir Ventas NEX POXY"><ChevronRight/></button></article>
