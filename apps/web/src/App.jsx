@@ -94,7 +94,7 @@ function AuthScreen({ onAuthenticated }) {
     <div className="auth-side">
       <div className="auth-side-top"><span className={apiStatus === 'online' ? 'api-indicator online' : 'api-indicator'} /> {apiStatus === 'online' ? 'SISTEMA CONECTADO' : apiStatus === 'checking' ? 'CONECTANDO…' : 'SERVIDOR NO DISPONIBLE'}</div>
       <div className="auth-mobile-hero"><div className="auth-mobile-emblem"><img src="/assets/alfred_ios/icons/logo.webp" alt="Logo oficial Alfred"/></div><div className="auth-mobile-eyebrow">ALFRED · TU CENTRO DE CONTROL</div><h1>Tu mundo digital.<br/><em>Bajo tu control.</em></h1><p>Tus herramientas, servicios y espacios de trabajo. Todo conectado en una sola plataforma.</p></div>
-      {mode === 'register' && <section className="auth-catalog" aria-label="Catálogo de productos">
+      <section className="auth-catalog" aria-label="Catálogo de productos">
         <div className="auth-catalog-heading"><div><span>ALFRED STORE</span><h2>Descubre nuestros productos</h2><p>Explora lo que tenemos disponible antes de crear tu cuenta.</p></div><b>{catalogLoading ? 'Cargando…' : `${previewProducts.length} ${previewProducts.length === 1 ? 'producto' : 'productos'}`}</b></div>
         {catalogLoading ? <p className="auth-catalog-empty">Cargando catálogo…</p> : catalogError ? <p className="auth-catalog-empty">No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.</p> : previewProducts.length === 0 ? <p className="auth-catalog-empty">Próximamente encontrarás aquí nuestros productos.</p> : <div className={catalogExpanded ? 'auth-catalog-grid expanded' : 'auth-catalog-grid'}>
           {(catalogExpanded ? previewProducts : previewProducts.slice(0, 4)).map(product => {
@@ -113,7 +113,7 @@ function AuthScreen({ onAuthenticated }) {
         </div>}
         {previewProducts.length > 4 && <button type="button" className="auth-catalog-more" onClick={() => setCatalogExpanded(value => !value)}>{catalogExpanded ? 'Mostrar menos' : 'Ver todos los productos'} <ArrowRight size={14}/></button>}
         <p className="auth-catalog-note">Crea tu cuenta para continuar con tus compras.</p>
-      </section>}
+      </section>
       <div className="auth-card">
         <div className="auth-overline">{mode === 'login' ? 'BIENVENIDO DE NUEVO' : 'EMPIEZA AHORA'}</div>
         <h2>{mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
