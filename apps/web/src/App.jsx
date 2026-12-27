@@ -105,6 +105,12 @@ function AuthScreen({ onAuthenticated }) {
     <div className="auth-side">
       <div className="auth-side-top"><span className={apiStatus === 'online' ? 'api-indicator online' : 'api-indicator'} /> {apiStatus === 'online' ? 'SISTEMA CONECTADO' : apiStatus === 'checking' ? 'CONECTANDO…' : 'SERVIDOR NO DISPONIBLE'}</div>
       <div className="auth-mobile-hero"><div className="auth-mobile-emblem"><img src="/assets/alfred_ios/icons/logo.webp" alt="Logo oficial Alfred"/></div><div className="auth-mobile-eyebrow">ALFRED · TU CENTRO DE CONTROL</div><h1>Tu mundo digital.<br/><em>Bajo tu control.</em></h1><p>Tus herramientas, servicios y espacios de trabajo. Todo conectado en una sola plataforma.</p></div>
+      <section className="unity-public-preview" aria-label="Vista previa pública de Unity Workspace">
+        <div className="unity-public-heading"><span>UNITY WORKSPACE</span><h2>Conoce el espacio de trabajo antes de suscribirte</h2><p>Así se ve la herramienta que tendrás al activar tu plan.</p></div>
+        {unityPublicImage
+          ? <img className="unity-public-image" src={unityPublicImage} alt="Vista previa pública de Unity Workspace" loading="eager"/>
+          : <div className="unity-public-placeholder">La imagen de presentación de Unity Workspace se está cargando.</div>}
+      </section>
       <section className="auth-catalog" aria-label="Catálogo de productos">
         <div className="auth-catalog-heading"><div><span>ALFRED STORE</span><h2>Descubre nuestros productos</h2><p>Explora lo que tenemos disponible antes de crear tu cuenta.</p></div><b>{catalogLoading ? 'Cargando…' : `${catalogItems.length} ${catalogItems.length === 1 ? 'producto' : 'productos'}`}</b></div>
         {catalogLoading && catalogItems.length === 0 ? <p className="auth-catalog-empty">Cargando catálogo…</p> : catalogItems.length === 0 ? <p className="auth-catalog-empty">{catalogError ? 'No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.' : 'Próximamente encontrarás aquí nuestros productos.'}</p> : <div className="auth-carousel">
