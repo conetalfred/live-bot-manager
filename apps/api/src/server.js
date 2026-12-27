@@ -857,6 +857,43 @@ app.put('/api/v1/admin/nex-poxy/prices', requireDatabase, authenticate, requireS
     res.json({prices:Object.fromEntries(values.map(item=>[item.days,item.price]))});
   } catch(error){next(error);}
 });
+// Unity Workspace presentation image: public read, owner-only upload and management.
+app.get('/api/v1/store/unity-presentation', requireDatabase, async (_req,res,next)=>{
+  try {
+    const result=await pool.query('SELECT image_key FROM unity_presentation WHERE id=1');
+    const key=result.rows[0]?.image_key || null;
+    res.set('Cache-Control','no-store');
+    res.json({image:key?await freeFireReadUrl(key):null});
+  } catch(error){next(error);}
+});
+app.post('/api/v1/admin/unity/presentation/upload-url', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
+  try {
+    if(!freeFireStorage) return res.status(503).json({error:'storage_unavailable',message:'El almacenamiento multimedia no está configurado.'});
+    const fileName=String(req.body?.fileName||'unity-image').replace(/[\\\\/]/g,'_').slice(0,180);
+    const type=String(req.body?.contentType||'').toLowerCase(), size=Number(req.body?.size);
+    if(!type.startsWith('image/')||!Number.isSafeInteger(size)||size<1||size>15*1024*1024)
+      return res.status(400).json({error:'invalid_upload',message:'Selecciona una imagen de hasta 15 MB.'});
+    const key='unity/presentation/'+randomUUID()+'-'+fileName.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const url=await getSignedUrl(freeFireStorage,new PutObjectCommand({Bucket:freeFireBucket,Key:key,ContentType:type}),{expiresIn:900});
+    res.json({url,key});
+  } catch(error){next(error);}
+});
+app.put('/api/v1/admin/unity/presentation', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
+  try {
+    const key=String(req.body?.key||'');
+    if(!key.startsWith('unity/presentation/')||key.includes('..')||key.length>500)
+      return res.status(400).json({error:'invalid_image',message:'La imagen seleccionada no es válida.'});
+    await pool.query('UPDATE unity_presentation SET image_key=$1,updated_at=NOW() WHERE id=1',[key]);
+    res.json({saved:true});
+  } catch(error){next(error);}
+});
+app.delete('/api/v1/admin/unity/presentation', requireDatabase, authenticate, requireSuperadmin, async(_req,res,next)=>{
+  try {
+    await pool.query('UPDATE unity_presentation SET image_key=NULL,updated_at=NOW() WHERE id=1');
+    res.json({deleted:true});
+  } catch(error){next(error);}
+});
+
 app.get('/api/v1/store/nex-poxy', requireDatabase, async (_req,res,next)=>{
   try {
     const [result,pricesResult]=await Promise.all([pool.query('SELECT id,media_key,media_kind,caption FROM nex_poxy_media WHERE active=TRUE ORDER BY sort_order,id'),pool.query('SELECT duration_days,price_usd FROM nex_poxy_prices ORDER BY duration_days')]);
