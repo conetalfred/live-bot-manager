@@ -783,9 +783,11 @@ app.get('/api/v1/admin/nex-poxy', requireDatabase, authenticate, requireSuperadm
         FROM nex_poxy_sales s JOIN nex_poxy_customers c ON c.id = s.customer_id
         ORDER BY s.created_at DESC LIMIT 1000`)
     ]);
+    const pricesResult=await pool.query('SELECT duration_days,price_usd FROM nex_poxy_prices ORDER BY duration_days');
+    const prices=Object.fromEntries(pricesResult.rows.map(row=>[row.duration_days,Number(row.price_usd)]));
     const mediaResult=await pool.query('SELECT id,media_key,media_kind,caption,sort_order,active,created_at FROM nex_poxy_media ORDER BY sort_order,id');
     const media=await Promise.all(mediaResult.rows.map(async item=>({...item,url:await freeFireReadUrl(item.media_key)})));
-    res.json({ customers: customers.rows, sales: sales.rows, media });
+    res.json({ customers: customers.rows, sales: sales.rows, media, prices });
   } catch (error) { next(error); }
 });
 app.post('/api/v1/admin/nex-poxy/customers', requireDatabase, authenticate, requireSuperadmin, async (req, res, next) => {
@@ -843,11 +845,23 @@ app.post('/api/v1/admin/nex-poxy/sales', requireDatabase, authenticate, requireS
     next(error);
   } finally { client.release(); }
 });
+app.put('/api/v1/admin/nex-poxy/prices', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
+  try {
+    const values=[7,15,30].map(days=>({days,price:Number(req.body?.[days])}));
+    if(values.some(item=>!Number.isFinite(item.price)||item.price<0||item.price>1000000))
+      return res.status(400).json({error:'invalid_prices',message:'Introduce precios válidos desde 0 hasta 1,000,000 USD.'});
+    for(const item of values) await pool.query(
+      'INSERT INTO nex_poxy_prices(duration_days,price_usd,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(duration_days) DO UPDATE SET price_usd=EXCLUDED.price_usd,updated_at=NOW()',
+      [item.days,item.price]
+    );
+    res.json({prices:Object.fromEntries(values.map(item=>[item.days,item.price]))});
+  } catch(error){next(error);}
+});
 app.get('/api/v1/store/nex-poxy', requireDatabase, async (_req,res,next)=>{
   try {
-    const result=await pool.query('SELECT id,media_key,media_kind,caption FROM nex_poxy_media WHERE active=TRUE ORDER BY sort_order,id');
+    const [result,pricesResult]=await Promise.all([pool.query('SELECT id,media_key,media_kind,caption FROM nex_poxy_media WHERE active=TRUE ORDER BY sort_order,id'),pool.query('SELECT duration_days,price_usd FROM nex_poxy_prices ORDER BY duration_days')]);
     const media=await Promise.all(result.rows.map(async item=>({id:item.id,media_kind:item.media_kind,caption:item.caption,url:await freeFireReadUrl(item.media_key)})));
-    res.json({media:media.filter(item=>item.url)});
+    res.json({media:media.filter(item=>item.url),prices:Object.fromEntries(pricesResult.rows.map(row=>[row.duration_days,Number(row.price_usd)]))});
   } catch(error){next(error);}
 });
 app.post('/api/v1/admin/nex-poxy/media/upload-url', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
