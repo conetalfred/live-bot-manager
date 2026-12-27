@@ -61,18 +61,19 @@ export function FreeFireStore({ api }) {
   </div>;
 }
 
-const NEX_PRICES = { 7: import.meta.env.VITE_NEXPOXY_PRICE_7, 15: import.meta.env.VITE_NEXPOXY_PRICE_15, 30: import.meta.env.VITE_NEXPOXY_PRICE_30 };
+const NEX_PRICE_FALLBACK = { 7: import.meta.env.VITE_NEXPOXY_PRICE_7, 15: import.meta.env.VITE_NEXPOXY_PRICE_15, 30: import.meta.env.VITE_NEXPOXY_PRICE_30 };
 
 export function NexPoxyStore({ api }) {
   const [days, setDays] = React.useState(30);
   const [imgFailed, setImgFailed] = React.useState(false);
   const [media, setMedia] = React.useState([]);
+  const [prices, setPrices] = React.useState({});
   const [mediaError, setMediaError] = React.useState('');
-  const price = NEX_PRICES[days];
+  const price = prices[days] ?? NEX_PRICE_FALLBACK[days];
   React.useEffect(() => {
     if(!api)return;
     let alive=true;
-    fetch(api+'/api/v1/store/nex-poxy').then(async r=>{const body=await r.json().catch(()=>({}));if(!r.ok)throw new Error(body.message||'No se pudieron cargar los medios.');if(alive)setMedia(body.media||[]);})
+    fetch(api+'/api/v1/store/nex-poxy').then(async r=>{const body=await r.json().catch(()=>({}));if(!r.ok)throw new Error(body.message||'No se pudieron cargar los medios.');if(alive){setMedia(body.media||[]);setPrices(body.prices||{});}})
       .catch(e=>{if(alive)setMediaError(e.message);});
     return()=>{alive=false;};
   },[api]);
@@ -86,8 +87,8 @@ export function NexPoxyStore({ api }) {
         : <img src="/assets/alfred_ios/nex_poxy_combo.webp" alt="Combo completo Nex Poxy" onError={() => setImgFailed(true)}/>}</div>
       <div className="nex-order">
         <h3>¿Cuántos días necesitas?</h3>
-        <div className="nex-days">{[7, 15, 30].map(d => <button type="button" key={d} className={days === d ? 'nex-day on' : 'nex-day'} onClick={() => setDays(d)}><strong>{d}</strong><span>días</span><em>{NEX_PRICES[d] ? '$' + NEX_PRICES[d] : 'Consultar'}</em></button>)}</div>
-        <div className="nex-summary"><span>Tu selección</span><b>Nex Poxy · {days} días</b><em>{price ? '$' + price : 'Precio a consultar'}</em></div>
+        <div className="nex-days">{[7, 15, 30].map(d => <button type="button" key={d} className={days === d ? 'nex-day on' : 'nex-day'} onClick={() => setDays(d)}><strong>{d}</strong><span>días</span><em>{money(prices[d] ?? NEX_PRICE_FALLBACK[d])}</em></button>)}</div>
+        <div className="nex-summary"><span>Tu selección</span><b>Nex Poxy · {days} días</b><em>{money(price)}</em></div>
         <ul className="nex-includes"><li>IPA lista para instalar</li><li>KEY individual solo para ti</li><li>Renovaciones con KEY nueva</li></ul>
         <BuyButton text={'Hola, quiero Nex Poxy por ' + days + ' días'} label={'Comprar ' + days + ' días'}/>
       </div>
