@@ -197,6 +197,13 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS nex_poxy_media_active_idx ON nex_poxy_media(active, sort_order, id);
+    CREATE TABLE IF NOT EXISTS nex_poxy_prices (
+      duration_days INTEGER PRIMARY KEY CHECK (duration_days IN (7,15,30)),
+      price_usd NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (price_usd >= 0),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO nex_poxy_prices(duration_days,price_usd) VALUES (7,0),(15,0),(30,0)
+    ON CONFLICT (duration_days) DO NOTHING;
   `);
 
   await pool.query(`
