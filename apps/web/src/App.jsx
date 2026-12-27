@@ -886,10 +886,9 @@ function UnityPresentationAdmin({ token }) {
     e.preventDefault();if(!file)return;setBusy(true);setError('');setMessage('');
     try{
       if(!file.type.startsWith('image/')||file.size>15*1024*1024)throw new Error('Selecciona una imagen de hasta 15 MB.');
-      const signed=await fetch(API+'/api/v1/admin/unity/presentation/upload-url',{method:'POST',headers,body:JSON.stringify({fileName:file.name,contentType:file.type,size:file.size})});
-      const signedBody=await signed.json().catch(()=>({}));if(!signed.ok)throw new Error(signedBody.message||'No se pudo preparar la carga.');
-      const uploaded=await fetch(signedBody.url,{method:'PUT',headers:{'Content-Type':file.type},body:file});if(!uploaded.ok)throw new Error('No se pudo subir la imagen.');
-      const saved=await fetch(API+'/api/v1/admin/unity/presentation',{method:'PUT',headers,body:JSON.stringify({key:signedBody.key})});const savedBody=await saved.json().catch(()=>({}));if(!saved.ok)throw new Error(savedBody.message||'No se pudo publicar la imagen.');
+      const uploaded=await fetch(API+'/api/v1/admin/unity/presentation/upload',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':file.type,'X-Upload-Filename':encodeURIComponent(file.name)},body:file});
+      const uploadedBody=await uploaded.json().catch(()=>({}));if(!uploaded.ok)throw new Error(uploadedBody.message||'No se pudo subir la imagen.');
+      const saved=await fetch(API+'/api/v1/admin/unity/presentation',{method:'PUT',headers,body:JSON.stringify({key:uploadedBody.key})});const savedBody=await saved.json().catch(()=>({}));if(!saved.ok)throw new Error(savedBody.message||'No se pudo publicar la imagen.');
       setFile(null);const input=document.getElementById('unity-presentation-file');if(input)input.value='';setMessage('Imagen de Unity Workspace publicada.');await load();
     }catch(e){setError(e.message);}finally{setBusy(false);}
   }
