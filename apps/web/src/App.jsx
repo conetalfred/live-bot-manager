@@ -1843,9 +1843,9 @@ function DashboardStoreCarousel({ onSelect }) {
                 {items.map(item => <button type="button" className="dashboard-store-hero-slide" key={item.id} onClick={() => onSelect?.(item.target)} aria-label={`Ver todos: ${item.group}`}>
                   <div className="dashboard-store-hero-media">
                     {item.type === 'video'
-                      ? <video src={item.image} muted playsInline autoPlay loop preload="metadata"/>
+                      ? <video src={item.image} muted playsInline autoPlay loop preload="metadata" onLoadedMetadata={e=>{const video=e.currentTarget;const media=video.parentElement;if(video.videoWidth&&video.videoHeight)media.style.aspectRatio=`${video.videoWidth} / ${video.videoHeight}`;}}/>
                       : item.image
-                        ? <img src={item.image} alt={item.title} loading="lazy"/>
+                        ? <img src={item.image} alt={item.title} loading="lazy" onLoad={e=>{const image=e.currentTarget;const media=image.parentElement;if(image.naturalWidth&&image.naturalHeight)media.style.aspectRatio=`${image.naturalWidth} / ${image.naturalHeight}`;}}/>
                         : <span className={'dashboard-store-hero-fallback '+(item.type==='unity'?'unity':'service')}>{item.type==='unity'?'◆':item.type==='ipa'?'IPA':item.group==='NEX POXY'?'N':'A'}</span>}
                   </div>
                   <span className="dashboard-store-hero-group">{item.group}</span>
