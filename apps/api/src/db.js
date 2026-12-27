@@ -204,6 +204,12 @@ export async function initializeDatabase() {
     );
     INSERT INTO nex_poxy_prices(duration_days,price_usd) VALUES (7,0),(15,0),(30,0)
     ON CONFLICT (duration_days) DO NOTHING;
+    CREATE TABLE IF NOT EXISTS unity_presentation (
+      id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+      image_key TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO unity_presentation(id) VALUES (1) ON CONFLICT (id) DO NOTHING;
   `);
 
   await pool.query(`
