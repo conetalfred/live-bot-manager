@@ -154,7 +154,8 @@ const adminNavigation = [
   [Package, 'PATCH MANAGER'],
   [ShieldCheck, 'Administración'],
   [Users, 'Usuarios'],
-  [CreditCard, 'Planes y suscripciones']
+  [CreditCard, 'Planes y suscripciones'],
+  [ImageIcon, 'Imagen de Unity']
 ];
 
 function AdminSection({ section, token }) {
@@ -868,6 +869,34 @@ function UnityTextEditor({ onBack }) {
     </div>
   </div>;
 }
+function UnityPresentationAdmin({ token }) {
+  const [image,setImage]=React.useState(null);
+  const [file,setFile]=React.useState(null);
+  const [busy,setBusy]=React.useState(false);
+  const [error,setError]=React.useState('');
+  const [message,setMessage]=React.useState('');
+  const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+  const load=React.useCallback(async()=>{
+    setError('');
+    try{const response=await fetch(API+'/api/v1/store/unity-presentation',{cache:'no-store'});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.message||'No se pudo cargar la imagen.');setImage(body.image||null);}
+    catch(e){setError(e.message);}
+  },[]);
+  React.useEffect(()=>{load();},[load]);
+  async function save(e){
+    e.preventDefault();if(!file)return;setBusy(true);setError('');setMessage('');
+    try{
+      if(!file.type.startsWith('image/')||file.size>15*1024*1024)throw new Error('Selecciona una imagen de hasta 15 MB.');
+      const signed=await fetch(API+'/api/v1/admin/unity/presentation/upload-url',{method:'POST',headers,body:JSON.stringify({fileName:file.name,contentType:file.type,size:file.size})});
+      const signedBody=await signed.json().catch(()=>({}));if(!signed.ok)throw new Error(signedBody.message||'No se pudo preparar la carga.');
+      const uploaded=await fetch(signedBody.url,{method:'PUT',headers:{'Content-Type':file.type},body:file});if(!uploaded.ok)throw new Error('No se pudo subir la imagen.');
+      const saved=await fetch(API+'/api/v1/admin/unity/presentation',{method:'PUT',headers,body:JSON.stringify({key:signedBody.key})});const savedBody=await saved.json().catch(()=>({}));if(!saved.ok)throw new Error(savedBody.message||'No se pudo publicar la imagen.');
+      setFile(null);const input=document.getElementById('unity-presentation-file');if(input)input.value='';setMessage('Imagen de Unity Workspace publicada.');await load();
+    }catch(e){setError(e.message);}finally{setBusy(false);}
+  }
+  async function remove(){if(!window.confirm('¿Quieres borrar la imagen de presentación de Unity?'))return;setBusy(true);setError('');setMessage('');try{const response=await fetch(API+'/api/v1/admin/unity/presentation',{method:'DELETE',headers});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.message||'No se pudo borrar la imagen.');setMessage('Imagen eliminada.');await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+  return <div className="admin-section"><div className="admin-section-head"><div><span className="hero-tag">PRESENTACIÓN DEL PRODUCTO</span><h2>Imagen de Unity Workspace</h2><p>Sube la imagen que verán los clientes dentro de Unity Workspace. Se mostrará completa, sin recortarla. Máximo 15 MB.</p></div><button className="refresh-button" type="button" onClick={load}>Actualizar</button></div>{error&&<div className="auth-error">{error}</div>}{message&&<div className="admin-feedback">{message}</div>}<form className="panel assign-form" onSubmit={save}><h3>Vista previa para clientes</h3>{image?<img src={image} alt="Presentación de Unity Workspace" style={{display:'block',width:'100%',maxHeight:'520px',objectFit:'contain',borderRadius:'12px',background:'#111'}}/>:<p className="muted">Todavía no hay una imagen publicada.</p>}<label>Seleccionar imagen<input id="unity-presentation-file" type="file" accept="image/*" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>{file&&<p className="muted">{file.name} · {(file.size/1024/1024).toFixed(2)} MB</p>}<div style={{display:'flex',gap:'10px',flexWrap:'wrap'}}><button className="auth-submit" type="submit" disabled={busy||!file}>{busy?'Guardando…':image?'Reemplazar imagen':'Publicar imagen'}</button>{image&&<button className="refresh-button" type="button" disabled={busy} onClick={remove}>Borrar imagen</button>}</div></form></div>;
+}
+
 function UnityWorkspace({ token }) {
   const MAX_UPLOAD_BYTES = 800 * 1024 * 1024;
   const [originalForEqualizer, setOriginalForEqualizer] = React.useState(null);
@@ -1939,7 +1968,7 @@ function App() {
       {dockSearchOpen && <div className="dock-search-panel" role="dialog" aria-label="Buscar en Alfred"><div className="dock-search-field"><Search size={18}/><input autoFocus value={dockSearch} onChange={e=>setDockSearch(e.target.value)} placeholder="Buscar módulos y herramientas…"/><button type="button" onClick={()=>{setDockSearch('');setDockSearchOpen(false);}} aria-label="Cerrar búsqueda">×</button></div><div className="dock-search-results">{(user.role==='superadmin'?[...navigation,...adminNavigation]:navigation).filter(([,label])=>label.toLowerCase().includes(dockSearch.trim().toLowerCase())).slice(0,8).map(([Icon,label])=><button type="button" key={label} onClick={()=>{setActive(label);setDockSearchOpen(false);setDockSearch('');}}><Icon size={17}/><span>{label}</span><ChevronRight size={16}/></button>)}{!(user.role==='superadmin'?[...navigation,...adminNavigation]:navigation).some(([,label])=>label.toLowerCase().includes(dockSearch.trim().toLowerCase()))&&<p>No encontramos módulos con ese nombre.</p>}</div></div>}<section className="content">
         <div className="welcome-row dashboard-welcome"><div><p className="eyebrow">{user.role==='superadmin'?'CENTRO DE CONTROL':'MI ESPACIO'}</p><h1>{user.role!=='superadmin' && active==='VENTAS FREE FIRE' ? 'Venta de Archivos' : user.role!=='superadmin' && active==='VENTAS NEX POXY' ? 'Ventas Nex Poxy' : active}</h1></div><div className={`status api-status ${apiState}`}><span className="dot"/>{apiState==='online'?'Sistema conectado':apiState==='checking'?'Comprobando sistema…':'Sistema sin conexión'}</div></div>
         {!hasAccess && active!=='Panel principal' && active!=='VENTAS FREE FIRE' && active!=='VENTAS NEX POXY' && <div className="subscription-notice"><CreditCard size={20}/><div><b>Activa tu suscripción para desbloquear la plataforma.</b><p>Tu cuenta está creada. El acceso a las herramientas requiere un plan activo.</p></div></div>}
-        {active==='PATCH MANAGER' && user.role==='superadmin' ? <PatchManagerAdmin API={API} token={localStorage.getItem('lbm_token') || ''}/> : active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore api={API}/>) : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? ((user.role==='superadmin'||unityAccess) ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='ALFRED IPA SIGNER' ? <IpaSigner api={API} token={localStorage.getItem('lbm_token') || ''} isAdmin={user.role==='superadmin'}/> : active==='Panel principal'?<>
+        {active==='PATCH MANAGER' && user.role==='superadmin' ? <PatchManagerAdmin API={API} token={localStorage.getItem('lbm_token') || ''}/> : active==='VENTAS FREE FIRE' || active==='VENTAS NEX POXY' ? (user.role==='superadmin' ? <SalesSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='VENTAS FREE FIRE' ? <FreeFireStore api={API}/> : <NexPoxyStore api={API}/>) : active==='Imagen de Unity' && user.role==='superadmin' ? <UnityPresentationAdmin token={localStorage.getItem('lbm_token') || ''}/> : (active==='Administración' || active==='Usuarios' || active==='Planes y suscripciones') && user.role==='superadmin' ? <AdminSection key={active} section={active} token={localStorage.getItem('lbm_token')}/> : active==='Mi suscripción' ? <SubscriptionSection session={session} token={localStorage.getItem('lbm_token')} onSessionChange={setSession}/> : active==='Gestión de LIVE' ? <LiveManager token={localStorage.getItem('lbm_token')}/> : active==='Laboratorio Android' ? <AndroidLab/> : active==='UNITY WORKSPACE' ? ((user.role==='superadmin'||unityAccess) ? <UnityWorkspace token={localStorage.getItem('lbm_token') || ''}/> : <div className="panel" style={{display:'grid',gap:'12px',maxWidth:'680px'}}><span className="hero-tag">ACCESO BLOQUEADO · UNITY WORKSPACE</span><h2>Activa un plan para utilizar UNITY</h2><p className="muted">Esta herramienta está disponible únicamente para cuentas con una suscripción pagada y vigente. Activa un plan para desbloquear la integración, extracción, comparación y edición de archivos Unity.</p><button className="auth-submit" type="button" onClick={()=>setActive('Mi suscripción')}>Ver planes y activar mi suscripción <ArrowRight size={17}/></button></div>) : active==='LIVE Clipper' ? <LiveClipper/> : active==='ALFRED IPA SIGNER' ? <IpaSigner api={API} token={localStorage.getItem('lbm_token') || ''} isAdmin={user.role==='superadmin'}/> : active==='Panel principal'?<>
           <section className="alfred-hero" id="dashboard-hero">
             <div className="alfred-hero-copy">
               <span className="hero-tag"><i className="red-pulse"/> SISTEMA CONECTADO</span>
