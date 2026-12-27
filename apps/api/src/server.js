@@ -866,6 +866,21 @@ app.get('/api/v1/store/unity-presentation', requireDatabase, async (_req,res,nex
     res.json({image:key?await freeFireReadUrl(key):null});
   } catch(error){next(error);}
 });
+app.post('/api/v1/admin/unity/presentation/upload', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
+  try {
+    if(!freeFireStorage) return res.status(503).json({error:'storage_unavailable',message:'El almacenamiento multimedia no está configurado.'});
+    let fileName=String(req.headers['x-upload-filename']||'unity-image').slice(0,720);
+    try { fileName=decodeURIComponent(fileName); } catch {}
+    fileName=fileName.split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,180);
+    const contentType=String(req.headers['content-type']||'').toLowerCase();
+    const size=Number(req.headers['content-length']);
+    if(!fileName||!contentType.startsWith('image/')||!Number.isSafeInteger(size)||size<1||size>15*1024*1024)
+      return res.status(400).json({error:'invalid_upload',message:'Selecciona una imagen de hasta 15 MB.'});
+    const key='unity/presentation/'+randomUUID()+'-'+fileName;
+    await freeFireStorage.send(new PutObjectCommand({Bucket:freeFireBucket,Key:key,Body:req,ContentLength:size,ContentType:contentType}));
+    res.status(201).json({key,fileName,size});
+  } catch(error){next(error);}
+});
 app.post('/api/v1/admin/unity/presentation/upload-url', requireDatabase, authenticate, requireSuperadmin, async(req,res,next)=>{
   try {
     if(!freeFireStorage) return res.status(503).json({error:'storage_unavailable',message:'El almacenamiento multimedia no está configurado.'});
