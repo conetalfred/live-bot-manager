@@ -1513,7 +1513,7 @@ function UnityWorkspace({ token }) {
   }
 
   const unityTabs = <div className="unity-tabs" role="tablist">{[['extract','Explorador','Abre, edita, exporta e importa'],['compare','Detectar','Encuentra lo que cambió'],['equalize','Igualar','Mismo tamaño exacto'],['text','Editor','Edita archivos de texto']].map(([m,t,d],i)=><button type="button" role="tab" aria-selected={mode===m} key={m} className={mode===m?'unity-tab on':'unity-tab'} onClick={()=>setMode(m)}><i>{i+1}</i><b>{t}</b><small>{d}</small></button>)}</div>;
-  if (mode === 'equalize') return <div className="admin-section unity-mode">{unityPresentationImage&&<div className="panel" style={{padding:'12px',marginBottom:'16px'}}><img src={unityPresentationImage} alt="Contenido de Unity Workspace" style={{display:'block;width:'100%',maxHeight:'520px',objectFit:'contain',borderRadius:'10px'}}/></div>}{unityTabs}
+  if (mode === 'equalize') return <div className="admin-section unity-mode">{unityPresentationImage&&<div className="panel" style={{padding:'12px',marginBottom:'16px'}}><img src={unityPresentationImage} alt="Contenido de Unity Workspace" style={{display:"block",width:"100%",maxHeight:"520px",objectFit:"contain",borderRadius:"10px"}}/></div>}{unityTabs}
     <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
       <button className="refresh-button" type="button" onClick={()=>setMode('import')}>Volver a integración de archivos</button>
       <button className="refresh-button" type="button" onClick={()=>setMode('extract')}>Extraer dumps</button>
