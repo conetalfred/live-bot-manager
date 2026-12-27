@@ -293,6 +293,7 @@ function SalesSection({ section, token }) {
   const [productFile, setProductFile] = React.useState(null);
   const [productPreviews, setProductPreviews] = React.useState([]);
   const [nexMedia, setNexMedia] = React.useState([]);
+  const [nexPrices, setNexPrices] = React.useState({7:0,15:0,30:0});
   const [nexMediaFiles, setNexMediaFiles] = React.useState([]);
   const [error, setError] = React.useState('');
   const [message, setMessage] = React.useState('');
@@ -308,6 +309,7 @@ function SalesSection({ section, token }) {
         setCustomers(body.customers || []);
         setSales(body.sales || []);
         setNexMedia(body.media || []);
+        setNexPrices(body.prices || {7:0,15:0,30:0});
         setSaleForm(current => ({ ...current, customer_id: current.customer_id || String(body.customers?.[0]?.id || '') }));
       } else {
         const response = await fetch(API + '/api/v1/admin/free-fire-products', { headers });
@@ -415,6 +417,11 @@ function SalesSection({ section, token }) {
   if (section === 'VENTAS NEX POXY') return <div className="admin-section sales-console nex-console">
     <div className="admin-section-head"><div><span className="hero-tag">CONTROL DE ACCESOS · NEX POXY</span><h2>VENTAS NEX POXY</h2><p>Registra clientes, entrega una IPA compartida y asigna una KEY individual en cada venta. Las renovaciones usan una KEY nueva.</p></div><button className="refresh-button" onClick={load}>Actualizar</button></div>
     {error && <div className="auth-error">{error}</div>}{message && <div className="admin-feedback">{message}</div>}
+    <form className="panel assign-form sales-card nex-price-card" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{const response=await fetch(API+'/api/v1/admin/nex-poxy/prices',{method:'PUT',headers,body:JSON.stringify(nexPrices)});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.message||'No se pudieron guardar los precios.');setNexPrices(body.prices||nexPrices);setMessage('Precios de Nex Poxy actualizados.');}catch(err){setError(err.message);}finally{setBusy(false);}}}>
+      <div className="sales-card-heading"><span className="sales-card-icon">00</span><div><h3>Precios de Nex Poxy</h3><p className="muted">Configura lo que verán los clientes en la tienda.</p></div></div>
+      <div className="sales-workflow-grid">{[7,15,30].map(days=><label key={days}>{days} días · Precio USD<input type="number" min="0" max="1000000" step="0.01" required value={nexPrices[days]??0} onChange={e=>setNexPrices(v=>({...v,[days]:e.target.value}))}/></label>)}</div>
+      <button className="auth-submit" disabled={busy}>{busy?'Guardando…':'Guardar precios Nex Poxy'}</button>
+    </form>
     <form className="panel assign-form sales-card media-manager-card" onSubmit={addNexPoxyMedia}><div className="sales-card-heading"><span className="sales-card-icon">01</span><div><h3>Contenido promocional</h3><p className="muted">Imágenes y videos visibles en la tienda de Nex Poxy.</p></div></div><p className="muted">Sube material promocional que se mostrará en la tienda pública. Imágenes: hasta 15 MB; videos: hasta 200 MB.</p><label>Seleccionar imágenes o videos<input id="nex-poxy-media-input" type="file" accept="image/*,video/*" multiple onChange={e=>setNexMediaFiles(Array.from(e.target.files||[]))}/></label>{nexMediaFiles.length>0&&<p className="muted">{nexMediaFiles.length} archivo(s) seleccionados.</p>}<button className="auth-submit" disabled={busy||!nexMediaFiles.length}>{busy?'Subiendo…':'Publicar medios Nex Poxy'}</button></form>
     {nexMedia.length>0&&<div className="panel sales-card published-media-card"><div className="sales-card-heading"><span className="sales-card-icon">02</span><div><h3>Medios publicados</h3><p className="muted">Administra el material que aparece en la tienda.</p></div></div><div className="sales-media-grid">{nexMedia.map(item=><article className="sales-media-item" key={item.id}>{item.media_kind==='video'?<video src={item.url} controls playsInline style={{width:'100%',maxHeight:'180px',objectFit:'cover'}}/>:<img src={item.url} alt={item.caption||'Nex Poxy'} style={{width:'100%',maxHeight:'180px',objectFit:'cover'}}/>}<p>{item.caption}</p><button className="refresh-button" type="button" disabled={busy} onClick={()=>deleteNexPoxyMedia(item.id)}>Eliminar</button></article>)}</div></div>}
     <div className="sales-workflow-grid">
