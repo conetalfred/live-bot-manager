@@ -39,12 +39,14 @@ function AuthScreen({ onAuthenticated }) {
   const [catalogLoading, setCatalogLoading] = React.useState(true);
   const [catalogError, setCatalogError] = React.useState(false);
   const [catalogSlide, setCatalogSlide] = React.useState(0);
+  const [unityPublicImage, setUnityPublicImage] = React.useState(null);
+  const catalogItems = React.useMemo(() => [...previewProducts, ...(unityPublicImage ? [{id:'unity-workspace-preview',name:'Unity Workspace',unityImage:unityPublicImage}] : [])], [previewProducts, unityPublicImage]);
 
   React.useEffect(() => {
-    if (previewProducts.length < 2) return;
-    const timer = setInterval(() => setCatalogSlide(current => (current + 1) % previewProducts.length), 3200);
+    if (catalogItems.length < 2) return;
+    const timer = setInterval(() => setCatalogSlide(current => (current + 1) % catalogItems.length), 3200);
     return () => clearInterval(timer);
-  }, [previewProducts.length]);
+  }, [catalogItems.length]);
 
   React.useEffect(() => {
     let alive = true;
@@ -55,6 +57,8 @@ function AuthScreen({ onAuthenticated }) {
       .finally(() => { if (alive) setCatalogLoading(false); });
     return () => { alive = false; };
   }, []);
+
+  React.useEffect(() => { let alive=true; fetch(API+'/api/v1/store/unity-presentation',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{if(alive)setUnityPublicImage(data.image||null);}).catch(()=>{}); return()=>{alive=false;}; }, []);
 
   React.useEffect(() => {
     if (!API) { setApiStatus('missing'); return; }
@@ -102,15 +106,17 @@ function AuthScreen({ onAuthenticated }) {
       <div className="auth-side-top"><span className={apiStatus === 'online' ? 'api-indicator online' : 'api-indicator'} /> {apiStatus === 'online' ? 'SISTEMA CONECTADO' : apiStatus === 'checking' ? 'CONECTANDO…' : 'SERVIDOR NO DISPONIBLE'}</div>
       <div className="auth-mobile-hero"><div className="auth-mobile-emblem"><img src="/assets/alfred_ios/icons/logo.webp" alt="Logo oficial Alfred"/></div><div className="auth-mobile-eyebrow">ALFRED · TU CENTRO DE CONTROL</div><h1>Tu mundo digital.<br/><em>Bajo tu control.</em></h1><p>Tus herramientas, servicios y espacios de trabajo. Todo conectado en una sola plataforma.</p></div>
       <section className="auth-catalog" aria-label="Catálogo de productos">
-        <div className="auth-catalog-heading"><div><span>ALFRED STORE</span><h2>Descubre nuestros productos</h2><p>Explora lo que tenemos disponible antes de crear tu cuenta.</p></div><b>{catalogLoading ? 'Cargando…' : `${previewProducts.length} ${previewProducts.length === 1 ? 'producto' : 'productos'}`}</b></div>
-        {catalogLoading ? <p className="auth-catalog-empty">Cargando catálogo…</p> : catalogError ? <p className="auth-catalog-empty">No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.</p> : previewProducts.length === 0 ? <p className="auth-catalog-empty">Próximamente encontrarás aquí nuestros productos.</p> : <div className="auth-carousel">
+        <div className="auth-catalog-heading"><div><span>ALFRED STORE</span><h2>Descubre nuestros productos</h2><p>Explora lo que tenemos disponible antes de crear tu cuenta.</p></div><b>{catalogLoading ? 'Cargando…' : `${catalogItems.length} ${catalogItems.length === 1 ? 'producto' : 'productos'}`}</b></div>
+        {catalogLoading ? <p className="auth-catalog-empty">Cargando catálogo…</p> : catalogError ? <p className="auth-catalog-empty">No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.</p> : catalogItems.length === 0 ? <p className="auth-catalog-empty">Próximamente encontrarás aquí nuestros productos.</p> : <div className="auth-carousel">
           <div className="auth-carousel-window">
             <div className="auth-carousel-track" style={{transform: `translateX(-${catalogSlide * 100}%)`}}>
-              {previewProducts.map(product => {
+              {catalogItems.map(product => {
                 const preview = product.previews?.find(item => item?.url);
                 return <article className="auth-catalog-item auth-carousel-card" key={product.id}>
                   <div className="auth-catalog-media">
-                    {preview?.kind === 'video'
+                    {product.unityImage
+                      ? <img src={product.unityImage} alt="Vista previa de Unity Workspace" loading="lazy"/>
+                      : preview?.kind === 'video'
                       ? <video src={preview.url} muted playsInline autoPlay loop preload="metadata"/>
                       : preview?.url
                         ? <img src={preview.url} alt={product.name} loading="lazy"/>
@@ -121,10 +127,10 @@ function AuthScreen({ onAuthenticated }) {
               })}
             </div>
           </div>
-          {previewProducts.length > 1 && <div className="auth-carousel-controls">
-            <button type="button" aria-label="Producto anterior" onClick={() => setCatalogSlide(current => (current - 1 + previewProducts.length) % previewProducts.length)}>‹</button>
-            <div>{previewProducts.map((product,index) => <button type="button" key={product.id} aria-label={`Ver producto ${index+1}`} className={index === catalogSlide ? 'active' : ''} onClick={() => setCatalogSlide(index)}/>)}</div>
-            <button type="button" aria-label="Producto siguiente" onClick={() => setCatalogSlide(current => (current + 1) % previewProducts.length)}>›</button>
+          {catalogItems.length > 1 && <div className="auth-carousel-controls">
+            <button type="button" aria-label="Producto anterior" onClick={() => setCatalogSlide(current => (current - 1 + catalogItems.length) % catalogItems.length)}>‹</button>
+            <div>{catalogItems.map((product,index) => <button type="button" key={product.id} aria-label={`Ver producto ${index+1}`} className={index === catalogSlide ? 'active' : ''} onClick={() => setCatalogSlide(index)}/>)}</div>
+            <button type="button" aria-label="Producto siguiente" onClick={() => setCatalogSlide(current => (current + 1) % catalogItems.length)}>›</button>
           </div>}
         </div>}
         <p className="auth-catalog-note">Crea tu cuenta para continuar con tus compras.</p>
