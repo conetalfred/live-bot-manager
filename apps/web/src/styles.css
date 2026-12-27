@@ -2111,3 +2111,13 @@ footer button{color:#d96a72}
 .dashboard-store-hero-media img,.dashboard-store-hero-media video{object-fit:contain!important}
 .dashboard-store-hero-slide{background:transparent}
 .dashboard-store-hero-media{background:transparent}
+
+
+/* Unity Workspace: presentación pública independiente del carrusel */
+.unity-public-preview{display:block!important;visibility:visible!important;opacity:1!important;flex:0 0 auto;width:100%;max-width:440px;margin:0 auto 18px;padding:16px;border:1px solid rgba(255,105,128,.2);border-radius:18px;background:linear-gradient(150deg,#191116,#0b0a0e);position:relative;z-index:2}
+.unity-public-heading>span{font-size:9px;font-weight:800;letter-spacing:.18em;color:#ff7184}
+.unity-public-heading h2{margin:7px 0 5px;color:#fff;font:600 17px/1.3 'Space Grotesk'}
+.unity-public-heading p{margin:0 0 12px;color:#b9aeb5;font-size:11px;line-height:1.5}
+.unity-public-image{display:block;width:100%;height:auto;max-height:360px;object-fit:contain;background:#050505;border-radius:12px}
+.unity-public-placeholder{padding:24px 12px;text-align:center;border:1px dashed rgba(255,105,128,.25);border-radius:12px;color:#c0b2b9;font-size:11px}
+@media(max-width:760px){.unity-public-preview{max-width:440px;margin:0 auto 16px;padding:13px}.unity-public-heading h2{font-size:15px}.unity-public-image{max-height:280px}}
